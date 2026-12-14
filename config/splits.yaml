@@ -1,0 +1,23 @@
+# Evaluation design. Read by model/splits.py. Changing this file after the 2026 test has run
+# requires a decision record (docs/DECISIONS.md).
+
+first_training_session: 2016          # Phase 0 may move this earlier if older files are clean and consistent
+
+# Rolling-origin backtest: for each fold year S, train on sessions < S and predict S.
+# Folds are used for model selection, hyperparameters, recency half-life and calibration fitting.
+backtest_folds: [2019, 2020, 2021, 2022, 2023, 2024, 2025]
+
+# One-time test: used once, after model selection is frozen, then logged in docs/DECISIONS.md (D-06).
+test_session: 2026
+test_run_logged: false                # flipped to true only by the evaluation script that runs the test
+
+# Production model: retrained on every session through 2026, frozen before 2027 day 1.
+production_train_through: 2026
+live_session: 2027
+
+# Checkpoints scored on the public scorecard (see docs/PREREGISTRATION.md once written).
+checkpoints:
+  - at_filing       # each bill's first published forecast
+  - launch          # the last snapshot before day 1
+  - crossover_eve   # morning of crossover day
+  - adjournment_eve # morning of the last scheduled day

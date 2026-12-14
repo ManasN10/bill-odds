@@ -1,0 +1,64 @@
+# Session calendar: the single source of truth for dates.
+# Code reads dates from this file and never hardcodes them.
+#
+# status: official  = adopted by resolution, fixed by the Constitution, or confirmed by a primary source
+#         estimated = projected from the 2025 short-session pattern; replace on Jan 13, 2027
+#         verify    = taken from a secondary source; Phase 0 confirms it against LIS data or DLS calendars
+#
+# Updating an estimate to its official value is a data correction, not a model change.
+# Log every update in docs/DECISIONS.md (D-17).
+
+sessions:
+  "20271":
+    year: 2027
+    kind: regular
+    scheduled_length_days: 46          # Odd-year sessions: 30 days by constitution, normally extended to 46
+    can_continue_bills: false          # Odd-year bills cannot be carried over to the next General Assembly
+    dates:
+      prefiling_opens:          {date: 2026-07-20, status: official, source: "DLS 2027 prefiling calendar (2026 HJ 30)"}
+      carryover_action_deadline: {date: 2026-11-16, status: official, source: "DLS 2026 session calendar: last day to act on continued legislation"}
+      prefiling_ends:           {datetime: "2027-01-13T10:00:00-05:00", status: official, source: "2026 HJ 30"}
+      day_1:                    {date: 2027-01-13, status: official, source: "Constitution: second Wednesday in January; DLS calendar marks Jan 13 as day 1"}
+      bill_filing_deadline:     {date: 2027-01-22, status: estimated, basis: "session day 10, as in 2025 (Jan 17) and 2026 (Jan 23)"}
+      crossover:                {date: 2027-02-09, status: estimated, basis: "session day 28, as in 2025 (Feb 4)"}
+      committee_action_deadline: {date: 2027-02-22, status: estimated, basis: "session day 41, as in 2025 (Feb 17)"}
+      adjournment_sine_die:     {date: 2027-02-27, status: estimated, basis: "46-day session"}
+      governor_action_deadline: {date: 2027-03-29, status: estimated, basis: "adjournment + 30 days"}
+      reconvened_session:       {date: 2027-04-07, status: estimated, basis: "sixth Wednesday after adjournment"}
+      final_outcomes_settled:   {date: 2027-05-07, status: estimated, basis: "governor gets 30 more days on bills returned from the reconvened session"}
+      laws_effective:           {date: 2027-07-01, status: official, basis: "default effective date for regular-session acts"}
+    update_on: 2027-01-13   # replace estimates with the 2027 procedural resolution adopted on day 1
+
+  "20261":
+    year: 2026
+    kind: regular
+    scheduled_length_days: 60
+    can_continue_bills: true
+    dates:
+      day_1:                    {date: 2026-01-14, status: official, source: "DLS 2026 session calendar (HJ 29)"}
+      bill_filing_deadline:     {date: 2026-01-23, status: verify, source: "VACo key dates for 2026 session"}
+      crossover:                {date: 2026-02-17, status: verify, source: "City of Richmond crossover update, Feb 18, 2026"}
+      adjournment_sine_die:     {date: 2026-03-14, status: verify, source: "scheduled end per DLS/GMU calendars"}
+      governor_action_deadline: {date: 2026-04-13, status: verify, source: "GMU legislative calendar"}
+      reconvened_session:       {date: 2026-04-22, status: official, source: "DLS 2026 session calendar"}
+    notes: "First session of the Spanberger trifecta. The 2026-28 budget (HB 30) was finished in 2026 Special Session I (20262); Phase 0 checks whether that session holds anything besides budget legislation."
+
+  "20251":
+    year: 2025
+    kind: regular
+    scheduled_length_days: 46
+    can_continue_bills: false
+    dates:
+      day_1:                    {date: 2025-01-08, status: official, source: "DLS 2025 session calendar (HJ 430)"}
+      bill_filing_deadline:     {date: 2025-01-17, status: verify, source: "DLS 2025 calendar grid (session day 10)"}
+      crossover:                {date: 2025-02-04, status: official, source: "Cozen O'Connor, Jan 17, 2025; Arlington Chamber crossover report"}
+      committee_action_deadline: {date: 2025-02-17, status: verify, source: "Cozen O'Connor, Jan 17, 2025"}
+      adjournment_sine_die:     {date: 2025-02-22, status: official, source: "DLS 2025 session calendar"}
+      governor_action_deadline: {date: 2025-03-24, status: verify, source: "Governor's HB 1600 amendments dated Mar 24, 2025"}
+      reconvened_session:       {date: 2025-04-02, status: official, source: "DLS 2025 session calendar"}
+    notes: "Opening business was delayed several days by the Richmond water crisis; the deadlines held."
+
+  # Phase 0 fills in every earlier session used for training (target: 2016 onward, or earlier if the
+  # files are clean). Sources: DLS calendars (https://dls.virginia.gov/pubs/calendar/cal{YYYY}_2.pdf),
+  # cross-checked against the dates of crossover-day and sine die actions in History.csv.
+  # Special case: 2021 = 20211 (Jan 13 to Feb 8) + 20212 Special Session I (from Feb 10), treated as one session.

@@ -1,0 +1,12 @@
+# Bills outside the forecast scope even though they are HB/SB.
+# Primary rule: a bill whose introduced title starts with "Budget Bill" is excluded automatically.
+# This list is a belt-and-braces check; Phase 0 confirms each entry and adds earlier sessions.
+# Budget bill numbers change every year, so never hardcode them in code.
+
+budget_bills:
+  "20251": [HB1600, SB800]            # 2025 amendments to the 2024-26 budget (HB 1600 became Chapter 725)
+  "20261": [HB29, HB30, SB29, SB30]   # 2026 caboose (HB 29 became Chapter 7) and the 2026-28 biennial budget; SB29 and SB30: verify
+  "20271": []                         # Fill in once the 2027 budget bills are introduced (title "Budget Bill")
+
+# Other exclusions, each with a written reason. Keep this list short.
+other: []

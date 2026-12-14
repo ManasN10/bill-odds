@@ -1,0 +1,34 @@
+# Who held power in each session year.
+# Used for the regime features: patron_is_majority, patron_matches_governor_party, unified_government.
+# Phase 0 checks every row against LIS Members.csv party codes and records any discrepancy in docs/RECON.md.
+#
+# Governors take office in mid-January, a few days after session day 1. The governor who acts on the
+# session's bills is the one inaugurated that January (2018, 2022, 2026).
+
+governors:
+  - {name: Terry McAuliffe,   party: D, from: 2014-01-11, to: 2018-01-13}
+  - {name: Ralph Northam,     party: D, from: 2018-01-13, to: 2022-01-15}
+  - {name: Glenn Youngkin,    party: R, from: 2022-01-15, to: 2026-01-17}
+  - {name: Abigail Spanberger, party: D, from: 2026-01-17, to: null}
+
+sessions:
+  2016: {house_majority: R, senate_majority: R, governor_party: D, unified_government: false}
+  2017: {house_majority: R, senate_majority: R, governor_party: D, unified_government: false}
+  2018: {house_majority: R, senate_majority: R, governor_party: D, unified_government: false}
+  2019: {house_majority: R, senate_majority: R, governor_party: D, unified_government: false}
+  2020: {house_majority: D, senate_majority: D, governor_party: D, unified_government: true}
+  2021: {house_majority: D, senate_majority: D, governor_party: D, unified_government: true}
+  2022: {house_majority: R, senate_majority: D, governor_party: R, unified_government: false}
+  2023: {house_majority: R, senate_majority: D, governor_party: R, unified_government: false}
+  2024: {house_majority: D, senate_majority: D, governor_party: R, unified_government: false}
+  2025: {house_majority: D, senate_majority: D, governor_party: R, unified_government: false}
+  2026: {house_majority: D, senate_majority: D, governor_party: D, unified_government: true, house_seats: "64-36", senate_seats: "21-19"}
+  2027: {house_majority: D, senate_majority: D, governor_party: D, unified_government: true, house_seats: "64-36", senate_seats: "21-19"}
+
+# Context for the governor-stage model (reported figures; Phase 0 reconciles them with LIS):
+#   2020 (Northam, unified): 4 vetoes, about 100 bills amended.
+#   2021 Special Session I (Northam, unified): 552 bills acted on, no vetoes.
+#   2024 (Youngkin, divided): 201 vetoes.  2025 (Youngkin, divided): 157 vetoes.
+#   2026 (Spanberger, unified): 8 vetoes at the April deadline, 31 in total after the reconvened session;
+#        about 180 bills amended; 1,125 of 1,156 passed bills approved.
+# Elections: all 100 House and all 40 Senate seats are on the ballot in November 2027.
