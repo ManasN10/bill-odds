@@ -1,0 +1,221 @@
+{
+ "era": "legacy",
+ "file": "CiParentChildSubjects",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "Parent_Subject",
+    "P_Subject_Id",
+    "Child_Subject",
+    "C_Subject_Id"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 26614,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Parent_Subject",
+    "P_Subject_Id",
+    "Child_Subject",
+    "C_Subject_Id"
+   ],
+   "rows": 451,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Parent_Subject": 0.0,
+    "P_Subject_Id": 0.0,
+    "Child_Subject": 0.0,
+    "C_Subject_Id": 0.0
+   },
+   "keys": {
+    "first_column(Parent_Subject)": {
+     "unique": false,
+     "duplicate_rows": 408
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Administration of Government",
+     "4",
+     "Administration, Secretary of",
+     "505"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Administrative Process Act",
+     "506"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Aging and Rehabilitative Services, Department for",
+     "513"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Auditor of Public Accounts",
+     "539"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Budget, State",
+     "568"
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 26614,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Parent_Subject",
+    "P_Subject_Id",
+    "Child_Subject",
+    "C_Subject_Id"
+   ],
+   "rows": 451,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Parent_Subject": 0.0,
+    "P_Subject_Id": 0.0,
+    "Child_Subject": 0.0,
+    "C_Subject_Id": 0.0
+   },
+   "keys": {
+    "first_column(Parent_Subject)": {
+     "unique": false,
+     "duplicate_rows": 408
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Administration of Government",
+     "4",
+     "Administration, Secretary of",
+     "505"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Administrative Process Act",
+     "506"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Aging and Rehabilitative Services, Department for",
+     "513"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Auditor of Public Accounts",
+     "539"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Budget, State",
+     "568"
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 26614,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Parent_Subject",
+    "P_Subject_Id",
+    "Child_Subject",
+    "C_Subject_Id"
+   ],
+   "rows": 451,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Parent_Subject": 0.0,
+    "P_Subject_Id": 0.0,
+    "Child_Subject": 0.0,
+    "C_Subject_Id": 0.0
+   },
+   "keys": {
+    "first_column(Parent_Subject)": {
+     "unique": false,
+     "duplicate_rows": 408
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Administration of Government",
+     "4",
+     "Administration, Secretary of",
+     "505"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Administrative Process Act",
+     "506"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Aging and Rehabilitative Services, Department for",
+     "513"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Auditor of Public Accounts",
+     "539"
+    ],
+    [
+     "Administration of Government",
+     "4",
+     "Budget, State",
+     "568"
+    ]
+   ]
+  }
+ }
+}

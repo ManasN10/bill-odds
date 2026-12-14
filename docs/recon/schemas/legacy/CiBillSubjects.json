@@ -1,0 +1,205 @@
+{
+ "era": "legacy",
+ "file": "CiBillSubjects",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "Bill_Number",
+    "Subject_Name",
+    "Subject_Id"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 34961,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "non-ascii chars: '’'x1 'á'x1"
+   ],
+   "header": [
+    "Bill_Number",
+    "Subject_Name",
+    "Subject_Id"
+   ],
+   "rows": 812,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_Number": 0.0,
+    "Subject_Name": 0.0,
+    "Subject_Id": 0.0
+   },
+   "keys": {
+    "first_column(Bill_Number)": {
+     "unique": false,
+     "duplicate_rows": 452
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB29",
+     "Administration of Government",
+     "4"
+    ],
+    [
+     "HB29",
+     "Appropriations",
+     "24"
+    ],
+    [
+     "HB29",
+     "Budget, State",
+     "568"
+    ],
+    [
+     "HB29",
+     "Uncodified Legislation",
+     "1282"
+    ],
+    [
+     "HB30",
+     "Administration of Government",
+     "4"
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 314409,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "non-ascii chars: 'ñ'x2 '–'x2 'é'x2 '’'x1 '®'x1 'á'x1"
+   ],
+   "header": [
+    "Bill_Number",
+    "Subject_Name",
+    "Subject_Id"
+   ],
+   "rows": 7675,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_Number": 0.0,
+    "Subject_Name": 0.0,
+    "Subject_Id": 0.0
+   },
+   "keys": {
+    "first_column(Bill_Number)": {
+     "unique": false,
+     "duplicate_rows": 4647
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB53",
+     "Agriculture, Animal Care and Food",
+     "6"
+    ],
+    [
+     "HB53",
+     "Zoos or Petting Zoos",
+     "13632"
+    ],
+    [
+     "HB98",
+     "Persons With Disabilities",
+     "338"
+    ],
+    [
+     "HB98",
+     "Welfare (Social Services)",
+     "478"
+    ],
+    [
+     "HB98",
+     "Aging and Rehabilitative Services, Department for",
+     "513"
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 361270,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "non-ascii chars: '®'x2 '’'x2 'é'x2"
+   ],
+   "header": [
+    "Bill_Number",
+    "Subject_Name",
+    "Subject_Id"
+   ],
+   "rows": 8925,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_Number": 0.0,
+    "Subject_Name": 0.0,
+    "Subject_Id": 0.0
+   },
+   "keys": {
+    "first_column(Bill_Number)": {
+     "unique": false,
+     "duplicate_rows": 5330
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1",
+     "Labor and Employment",
+     "258"
+    ],
+    [
+     "HB1",
+     "Wages",
+     "1142"
+    ],
+    [
+     "HB2",
+     "Appropriations",
+     "24"
+    ],
+    [
+     "HB2",
+     "Counties, Cities, and Towns",
+     "122"
+    ],
+    [
+     "HB2",
+     "Crimes and Offenses Generally",
+     "132"
+    ]
+   ]
+  }
+ }
+}

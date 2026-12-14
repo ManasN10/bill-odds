@@ -1,0 +1,487 @@
+{
+ "era": "new",
+ "file": "Summaries",
+ "sessions": [
+  "20241",
+  "20242",
+  "20251",
+  "20261",
+  "20262",
+  "20271"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "SUM_BILNO",
+    "SUMMARY_DOCID",
+    "SUMMARY_TYPE",
+    "SUMMARY_TEXT"
+   ],
+   "sessions": [
+    "20241",
+    "20242",
+    "20251",
+    "20261",
+    "20262",
+    "20271"
+   ]
+  }
+ ],
+ "by_session": {
+  "20241": {
+   "bytes": 3240523,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "SUM_BILNO",
+    "SUMMARY_DOCID",
+    "SUMMARY_TYPE",
+    "SUMMARY_TEXT"
+   ],
+   "rows": 6235,
+   "rows_wrong_width": 2733,
+   "wrong_width_counts": {
+    "7": 166,
+    "6": 234,
+    "12": 88,
+    "14": 45,
+    "3": 125,
+    "1": 940,
+    "2": 190,
+    "5": 177,
+    "10": 110,
+    "17": 28,
+    "15": 43,
+    "9": 119,
+    "8": 155,
+    "30": 4,
+    "0": 39,
+    "16": 23,
+    "24": 7,
+    "19": 8,
+    "11": 95,
+    "18": 24,
+    "21": 6,
+    "13": 72,
+    "20": 6,
+    "28": 1,
+    "23": 3,
+    "34": 1,
+    "33": 3,
+    "35": 1,
+    "27": 4,
+    "45": 1,
+    "25": 4,
+    "31": 3,
+    "22": 2,
+    "36": 1,
+    "29": 1,
+    "26": 3,
+    "41": 1
+   },
+   "wrong_width_examples": [
+    [
+     "HB1",
+     "HB1S      ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext\"><b>Minimum wage.</b> Increases the minimum wage from the curre",
+     " 2025",
+     " and to $15.00 per hour effective January 1",
+     " 2026. The bill satisfies a reenactment clause included in Chapters 1204 and 124"
+    ],
+    [
+     "HB1002",
+     "HB1002SE  ",
+     "SUMMARY AS PASSED HOUSE",
+     "<p class=sumtext\"><b>Division of Renewable Energy and Energy Efficiency; powers ",
+     " loan programs",
+     " or other opportunities for federal funding to further the Commonwealth's energy"
+    ],
+    [
+     "HB1004",
+     "HB1004S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext\"><b>Real property tax; notice of summary budget.</b> Directs th",
+     " along with the annual property tax bill",
+     " a summary of the locality's budget for each of the two previous fiscal years. I",
+     " the budget summary may be mailed to the taxpayer separately. </p>"
+    ]
+   ],
+   "rows_with_embedded_newline": 3684,
+   "null_rate": {
+    "SUM_BILNO": 0.0,
+    "SUMMARY_DOCID": 0.0,
+    "SUMMARY_TYPE": 0.0,
+    "SUMMARY_TEXT": 0.0006
+   },
+   "keys": {
+    "first_column(SUM_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 148
+    },
+    "full_row": {
+     "unique": false,
+     "duplicate_rows": 6
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "\nHB10\"",
+     "HB10S     ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext>\r\n<b>High school graduation requirements;  passing\r\nscore on se"
+    ],
+    [
+     "HB100",
+     "HB100S    ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext>\r\n<b>Child labor offenses; civil penalties.</b> Increases\r\nfrom"
+    ],
+    [
+     "HB100",
+     "HB100SE   ",
+     "SUMMARY AS PASSED HOUSE",
+     "<p class=sumtext>\r\n<b>Child labor offenses; civil penalties.</b> Increases\r\nfrom"
+    ],
+    [
+     "HB100",
+     "HB100SER  ",
+     "SUMMARY AS PASSED",
+     "<p class=sumtext>\r\n<b>Child labor offenses; civil penalties.</b> Increases\r\nfrom"
+    ],
+    [
+     "HB1000",
+     "HB1000S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext>\r\n<b>Environmental Justice Task Force; report.</b>\r\nEstablishes"
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 46003,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "SUM_BILNO",
+    "SUMMARY_DOCID",
+    "SUMMARY_TYPE",
+    "SUMMARY_TEXT"
+   ],
+   "rows": 290,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 107,
+   "null_rate": {
+    "SUM_BILNO": 0.0,
+    "SUMMARY_DOCID": 0.0,
+    "SUMMARY_TYPE": 0.0,
+    "SUMMARY_TEXT": 0.0
+   },
+   "keys": {
+    "first_column(SUM_BILNO)": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB6001",
+     "HB6001S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext>\r\n<b>Budget Bill.</b>  Provides for all appropriations\r\nof  the"
+    ],
+    [
+     "HB6002",
+     "HB6002S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext>\r\n<b>Budget Bill.</b>  Amends  Chapter 2 of the Acts\r\nof Assemb"
+    ],
+    [
+     "HB6003",
+     "HB6003S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>General appropriation act</b><b>;  repeal of modifications t"
+    ],
+    [
+     "HB6004",
+     "HB6004S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>General appropriation act; designation of additional  surplu"
+    ],
+    [
+     "HJ6001",
+     "HJ6001S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Limiting legislation to be considered by the 2024 Special \r\n"
+    ]
+   ]
+  },
+  "20251": {
+   "bytes": 3172593,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "SUM_BILNO",
+    "SUMMARY_DOCID",
+    "SUMMARY_TYPE",
+    "SUMMARY_TEXT"
+   ],
+   "rows": 4567,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 453,
+   "null_rate": {
+    "SUM_BILNO": 0.0,
+    "SUMMARY_DOCID": 0.0,
+    "SUMMARY_TYPE": 0.0,
+    "SUMMARY_TEXT": 0.0
+   },
+   "keys": {
+    "first_column(SUM_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 1055
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB0009",
+     "HB9S      ",
+     "SUMMARY AS INTRODUCED",
+     "<p class='sumtext'><strong>Animal control officers; additional training.</strong"
+    ],
+    [
+     "HB0019",
+     "HB19S     ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext>\r\n<b>Virginia Institute of Marine Science, Marine\r\nResources Co"
+    ],
+    [
+     "HB0020",
+     "HB20S     ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext>\r\n<b>Photo speed monitoring devices;  location. </b>Authorizes\r"
+    ],
+    [
+     "HB0033",
+     "HB33S     ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext>\r\n<b>Commissioner of Health; work group to study\r\nthe occurrenc"
+    ],
+    [
+     "HB0038",
+     "HB38S     ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext>\r\n<b>Virginia Retirement System; enhanced  retirement\r\nbenefits"
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 4253904,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "SUM_BILNO",
+    "SUMMARY_DOCID",
+    "SUMMARY_TYPE",
+    "SUMMARY_TEXT"
+   ],
+   "rows": 5776,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 3,
+   "null_rate": {
+    "SUM_BILNO": 0.0,
+    "SUMMARY_DOCID": 0.0,
+    "SUMMARY_TYPE": 0.0,
+    "SUMMARY_TEXT": 0.0
+   },
+   "keys": {
+    "first_column(SUM_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 2139
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB0001",
+     "HB1S      ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Minimum wage.</b> Increases the minimum wage incrementally  "
+    ],
+    [
+     "HB0001",
+     "HB1SER    ",
+     "SUMMARY AS PASSED",
+     "<p class='sumtext'><b>Minimum wage.</b> Increases the minimum wage incrementally"
+    ],
+    [
+     "HB0002",
+     "HB2S      ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Phase I and Phase II Utilities; energy efficiency upgrades; "
+    ],
+    [
+     "HB0002",
+     "HB2SCH    ",
+     "SUMMARY AS ENACTED WITH GOVERNOR'S RECOMMENDATION",
+     "<p class='sumtext'><b>Phase I and Phase II Utilities; energy efficiency upgrades"
+    ],
+    [
+     "HB0002",
+     "HB2SE     ",
+     "SUMMARY AS PASSED HOUSE",
+     "<p class='sumtext'><b>Phase I and Phase II Utilities; energy efficiency upgrades"
+    ]
+   ]
+  },
+  "20262": {
+   "bytes": 38669,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "SUM_BILNO",
+    "SUMMARY_DOCID",
+    "SUMMARY_TYPE",
+    "SUMMARY_TEXT"
+   ],
+   "rows": 313,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "SUM_BILNO": 0.0,
+    "SUMMARY_DOCID": 0.0,
+    "SUMMARY_TYPE": 0.0,
+    "SUMMARY_TEXT": 0.0
+   },
+   "keys": {
+    "first_column(SUM_BILNO)": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB0030",
+     "HB30S     ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Budget Bill.</b> Provides for all  appropriations of the Bud"
+    ],
+    [
+     "HJ4001",
+     "HJ4001S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Limiting legislation to be considered by the 2026 Special  S"
+    ],
+    [
+     "HR2001",
+     "HR2001S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Commending Brigadier General Terrence A. Adams, USAF.</b>"
+    ],
+    [
+     "HR2002",
+     "HR2002S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Commending the University of Mary Washington men's  basketba"
+    ],
+    [
+     "HR2003",
+     "HR2003S   ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Celebrating the life of Chief Master Sergeant John Patrick  "
+    ]
+   ]
+  },
+  "20271": {
+   "bytes": 507263,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "SUM_BILNO",
+    "SUMMARY_DOCID",
+    "SUMMARY_TYPE",
+    "SUMMARY_TEXT"
+   ],
+   "rows": 577,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "SUM_BILNO": 0.0,
+    "SUMMARY_DOCID": 0.0,
+    "SUMMARY_TYPE": 0.0,
+    "SUMMARY_TEXT": 0.0
+   },
+   "keys": {
+    "first_column(SUM_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 81
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB0009",
+     "HB9S      ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Time zone; permanent daylight saving time in the  Commonweal"
+    ],
+    [
+     "HB0011",
+     "HB11S     ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Emergency custody orders; transportation to treatment  cente"
+    ],
+    [
+     "HB0013",
+     "HB13S     ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Sales and use tax; food purchased for human consumption and "
+    ],
+    [
+     "HB0028",
+     "HB28S     ",
+     "SUMMARY AS INTRODUCED",
+     "<p class=sumtext><b>Voter registration, regular periodic review of registration "
+    ],
+    [
+     "HB0028",
+     "HB28SE    ",
+     "SUMMARY AS PASSED HOUSE",
+     "<p class='sumtext'><b>Voter registration; regular periodic review of registratio"
+    ]
+   ]
+  }
+ }
+}

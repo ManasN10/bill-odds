@@ -1,0 +1,235 @@
+{
+ "era": "legacy",
+ "file": "Section",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "Bill_Number",
+    "CodeSection",
+    "Subjects"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 10307,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "utf-8 BOM present",
+    "non-ascii chars: '§'x153"
+   ],
+   "header": [
+    "Bill_Number",
+    "CodeSection",
+    "Subjects"
+   ],
+   "rows": 360,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_Number": 0.0,
+    "CodeSection": 0.875,
+    "Subjects": 0.875
+   },
+   "keys": {
+    "first_column(Bill_Number)": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB29",
+     "Chapter 1, 2021 Sp. II Acts",
+     " Administration of Government; Appropriations; Budget, State; Uncodified Legisla"
+    ],
+    [
+     "HB30",
+     "",
+     ""
+    ],
+    [
+     "HB86",
+     "§ 24.2-946.1",
+     " Elections; Campaign Practices; Databases"
+    ],
+    [
+     "HB90",
+     "§ 58.1-603.1,§ 58.1-603.2,§ 58.1-604.01,§ 58.1-605.1,§ 58.1-606.1,§ 58.1-611.1,§",
+     " Sales and Use Tax; Taxation; Retail Sales and Use Tax"
+    ],
+    [
+     "HB103",
+     "§ 58.1-322.03",
+     " Education; Income Tax; Taxation"
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 246004,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "utf-8 BOM present",
+    "non-ascii chars: '§'x5808"
+   ],
+   "header": [
+    "Bill_Number",
+    "CodeSection",
+    "Subjects"
+   ],
+   "rows": 3029,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_Number": 0.0,
+    "CodeSection": 0.3595,
+    "Subjects": 0.3595
+   },
+   "keys": {
+    "first_column(Bill_Number)": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB53",
+     "§ 3.2-6500,§ 3.2-6558,§ 3.2-6568,§ 3.2-6569",
+     " Agriculture, Animal Care and Food; Zoos or Petting Zoos"
+    ],
+    [
+     "HB98",
+     "§ 2.2-3802,§ 51.5-148,§ 51.5-148.1,§ 51.5-148.2,§ 63.2-1605,§ 63.2-1605.1,§ 63.2",
+     " Persons With Disabilities; Welfare (Social Services); Aging and Rehabilitative "
+    ],
+    [
+     "HB105",
+     "",
+     ""
+    ],
+    [
+     "HB116",
+     "§ 15.2-1747",
+     " Counties, Cities, and Towns; Pulaski, Town of"
+    ],
+    [
+     "HB221",
+     "§ 22.1-253.13:1,§ 22.1-367",
+     " Commissions, Boards, and Institutions Generally; Education; Study Commissions, "
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 258703,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "utf-8 BOM present",
+    "non-ascii chars: '§'x5805"
+   ],
+   "header": [
+    "Bill_Number",
+    "CodeSection",
+    "Subjects"
+   ],
+   "rows": 3595,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_Number": 0.0,
+    "CodeSection": 0.4117,
+    "Subjects": 0.4117
+   },
+   "keys": {
+    "first_column(Bill_Number)": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1",
+     "§ 40.1-28.10",
+     " Labor and Employment; Wages"
+    ],
+    [
+     "HB2",
+     "§ 15.2-915.5,§ 18.2-287.4:1,§ 18.2-287.4:2,§ 18.2-308.09,§ 18.2-308.1:9,§ 18.2-3",
+     " Appropriations; Counties, Cities, and Towns; Crimes and Offenses Generally; Cri"
+    ],
+    [
+     "HB3",
+     "§ 10.1-1307,§ 10.1-1307.05,second, third, fourth, and fifth enactments of Chapte",
+     " Commissions, Boards, and Institutions Generally; Conservation; Motor Vehicles; "
+    ],
+    [
+     "HB4",
+     "§ 58.1-1745",
+     " Counties, Cities, and Towns; Taxation; Plastic Bags"
+    ],
+    [
+     "HB5",
+     "",
+     ""
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 43,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "utf-8 BOM present"
+   ],
+   "header": [
+    "Bill_Number",
+    "CodeSection",
+    "Subjects"
+   ],
+   "rows": 0,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_Number": null,
+    "CodeSection": null,
+    "Subjects": null
+   },
+   "keys": {},
+   "date_columns": {},
+   "examples": []
+  }
+ }
+}

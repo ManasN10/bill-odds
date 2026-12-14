@@ -1,0 +1,355 @@
+{
+ "era": "new",
+ "file": "SubCommitteeMembers",
+ "sessions": [
+  "20242",
+  "20251",
+  "20261",
+  "20262",
+  "20271"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "CHAMBER",
+    "COMMITTEE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "sessions": [
+    "20242",
+    "20251",
+    "20261",
+    "20262",
+    "20271"
+   ]
+  }
+ ],
+ "by_session": {
+  "20242": {
+   "bytes": 13099,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COMMITTEE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "rows": 543,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COMMITTEE_NUMBER": 0.0,
+    "SUBCOMMITTEE_NUMBER": 0.0,
+    "MEMBER_NUMBER": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 541
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H01",
+     "001",
+     "H0317"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0327"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0349"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0336"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0366"
+    ]
+   ]
+  },
+  "20251": {
+   "bytes": 12043,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COMMITTEE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "rows": 499,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COMMITTEE_NUMBER": 0.0,
+    "SUBCOMMITTEE_NUMBER": 0.0,
+    "MEMBER_NUMBER": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 497
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H01",
+     "001",
+     "H0327"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0349"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0281"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0371"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0231"
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 13915,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COMMITTEE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "rows": 577,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COMMITTEE_NUMBER": 0.0,
+    "SUBCOMMITTEE_NUMBER": 0.0,
+    "MEMBER_NUMBER": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 575
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H01",
+     "001",
+     "H0327"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0349"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0281"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0371"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0231"
+    ]
+   ]
+  },
+  "20262": {
+   "bytes": 13915,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COMMITTEE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "rows": 577,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COMMITTEE_NUMBER": 0.0,
+    "SUBCOMMITTEE_NUMBER": 0.0,
+    "MEMBER_NUMBER": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 575
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H01",
+     "001",
+     "H0327"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0349"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0281"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0371"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0231"
+    ]
+   ]
+  },
+  "20271": {
+   "bytes": 13915,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COMMITTEE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "rows": 577,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COMMITTEE_NUMBER": 0.0,
+    "SUBCOMMITTEE_NUMBER": 0.0,
+    "MEMBER_NUMBER": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 575
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H01",
+     "001",
+     "H0327"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0349"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0281"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0371"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0231"
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,472 @@
+{
+ "era": "new",
+ "file": "VoteStatements",
+ "sessions": [
+  "20241",
+  "20242",
+  "20251",
+  "20261",
+  "20262"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "sessions": [
+    "20241",
+    "20242",
+    "20251",
+    "20261",
+    "20262"
+   ]
+  }
+ ],
+ "by_session": {
+  "20241": {
+   "bytes": 115304,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "rows": 951,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_ID": 0.0,
+    "History_RefID": 0.0,
+    "Vote_Date": 0.0,
+    "Legislator_ID": 0.0,
+    "Recorded_Vote": 0.0,
+    "Vote_Statement": 0.0
+   },
+   "keys": {
+    "first_column(Bill_ID)": {
+     "unique": false,
+     "duplicate_rows": 338
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Vote_Date": {
+     "shapes": {
+      "9999-99-99T99:99:99": 951
+     },
+     "min": "2024-01-11T00:00:00",
+     "max": "2024-04-17T00:00:00",
+     "example": "2024-01-11T00:00:00"
+    }
+   },
+   "examples": [
+    [
+     "HJ49",
+     "HV0004    ",
+     "2024-01-11T00:00:00",
+     "H0351",
+     "Y",
+     "Delegate Seibold was recorded as not voting. Intended to vote  yea."
+    ],
+    [
+     "HJ48",
+     "HV0005    ",
+     "2024-01-11T00:00:00",
+     "H0351",
+     "Y",
+     "Delegate Seibold was recorded as not voting. Intended to vote  yea.   "
+    ],
+    [
+     "HB124",
+     "HV0007    ",
+     "2024-01-22T00:00:00",
+     "H0380",
+     "X",
+     "Delegate Reaser was recorded as not voting. Intended to vote  yea.   "
+    ],
+    [
+     "HB25",
+     "HV0010    ",
+     "2024-01-23T00:00:00",
+     "H0380",
+     "X",
+     "Delegate Reaser was recorded as not voting. Intended to vote  yea   "
+    ],
+    [
+     "HB66",
+     "HV0011    ",
+     "2024-01-23T00:00:00",
+     "H0380",
+     "X",
+     "Delegate Reaser was recorded as not voting. Intended to vote  yea   "
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 14112,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "rows": 65,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 46,
+   "null_rate": {
+    "Bill_ID": 0.0,
+    "History_RefID": 0.0,
+    "Vote_Date": 0.0,
+    "Legislator_ID": 0.0,
+    "Recorded_Vote": 0.0,
+    "Vote_Statement": 0.0
+   },
+   "keys": {
+    "first_column(Bill_ID)": {
+     "unique": false,
+     "duplicate_rows": 54
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Vote_Date": {
+     "shapes": {
+      "9999-99-99T99:99:99": 65
+     },
+     "min": "2024-05-13T00:00:00",
+     "max": "2025-10-29T11:49:43",
+     "example": "2025-02-22T14:31:46"
+    }
+   },
+   "examples": [
+    [
+     "HJ6004",
+     "2429165",
+     "2025-02-22T14:31:46",
+     "H0285",
+     "X",
+     "Delegate Hayes was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HJ6005",
+     "2429246",
+     "2025-04-02T12:58:55",
+     "H0315",
+     "X",
+     "Delegate Coyner was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HR921",
+     "2429247",
+     "2025-04-02T13:43:04",
+     "H0150",
+     "X",
+     "Delegate Marshall was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HR921",
+     "2429247",
+     "2025-04-02T13:43:04",
+     "H0315",
+     "X",
+     "Delegate Coyner was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HR922",
+     "2429248",
+     "2025-04-02T13:43:25",
+     "H0150",
+     "X",
+     "Delegate Marshall was recorded as not voting. Intended to vote yea."
+    ]
+   ]
+  },
+  "20251": {
+   "bytes": 643991,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "rows": 3609,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_ID": 0.0,
+    "History_RefID": 0.0,
+    "Vote_Date": 0.0,
+    "Legislator_ID": 0.0,
+    "Recorded_Vote": 0.0,
+    "Vote_Statement": 0.0008
+   },
+   "keys": {
+    "first_column(Bill_ID)": {
+     "unique": false,
+     "duplicate_rows": 2555
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Vote_Date": {
+     "shapes": {
+      "9999-99-99T99:99:99": 3609
+     },
+     "min": "2025-01-08T13:36:49",
+     "max": "2025-04-02T20:32:03",
+     "example": "2025-01-08T13:36:49"
+    }
+   },
+   "examples": [
+    [
+     "HJ430",
+     "2518165",
+     "2025-01-08T13:36:49",
+     "H0150",
+     "X",
+     "Delegate Marshall was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HJ429",
+     "2518166",
+     "2025-01-08T13:36:49",
+     "H0150",
+     "X",
+     "Delegate Marshall was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HJ430",
+     "2518167",
+     "2025-01-08T13:36:49",
+     "H0150",
+     "X",
+     "Delegate Marshall was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HJ476",
+     "2518173",
+     "2025-01-14T15:17:57",
+     "H0150",
+     "X",
+     "Delegate Marshall was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HJ1",
+     "2518174",
+     "2025-01-14T15:17:57",
+     "H0150",
+     "X",
+     "Delegate Marshall was recorded as not voting. Intended to vote nay."
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 372074,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "rows": 2638,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_ID": 0.0,
+    "History_RefID": 0.0,
+    "Vote_Date": 0.0,
+    "Legislator_ID": 0.0,
+    "Recorded_Vote": 0.0,
+    "Vote_Statement": 0.0
+   },
+   "keys": {
+    "first_column(Bill_ID)": {
+     "unique": false,
+     "duplicate_rows": 1434
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Vote_Date": {
+     "shapes": {
+      "9999-99-99T99:99:99": 2638
+     },
+     "min": "2026-01-14T12:31:04",
+     "max": "2026-04-22T18:11:41",
+     "example": "2026-02-05T08:44:37"
+    }
+   },
+   "examples": [
+    [
+     "HB286",
+     "26110000",
+     "2026-02-05T08:44:37",
+     "H0206",
+     "X",
+     "Delegate Knight was recorded as not voting. Intended to vote nay."
+    ],
+    [
+     "HB325",
+     "26110001",
+     "2026-02-05T08:45:00",
+     "H0206",
+     "X",
+     "Delegate Knight was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HB325",
+     "26110001",
+     "2026-02-05T08:45:00",
+     "H0336",
+     "X",
+     "Delegate Clark was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HB388",
+     "26110002",
+     "2026-02-05T08:45:30",
+     "H0206",
+     "X",
+     "Delegate Knight was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HB553",
+     "26110003",
+     "2026-02-05T08:45:53",
+     "H0206",
+     "X",
+     "Delegate Knight was recorded as not voting. Intended to vote nay."
+    ]
+   ]
+  },
+  "20262": {
+   "bytes": 5875,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "rows": 36,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_ID": 0.0,
+    "History_RefID": 0.0,
+    "Vote_Date": 0.0,
+    "Legislator_ID": 0.0,
+    "Recorded_Vote": 0.0,
+    "Vote_Statement": 0.0
+   },
+   "keys": {
+    "first_column(Bill_ID)": {
+     "unique": false,
+     "duplicate_rows": 35
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Vote_Date": {
+     "shapes": {
+      "9999-99-99T99:99:99": 36
+     },
+     "min": "2026-06-22T12:27:34",
+     "max": "2026-06-29T13:31:54",
+     "example": "2026-06-29T12:22:07"
+    }
+   },
+   "examples": [
+    [
+     "HB30",
+     "26211491",
+     "2026-06-29T12:22:07",
+     "H0108",
+     "X",
+     "Delegate Watts was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HB30",
+     "26211491",
+     "2026-06-29T12:22:07",
+     "H0173",
+     "X",
+     "Delegate Ward was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HB30",
+     "26211491",
+     "2026-06-29T12:22:07",
+     "H0401",
+     "X",
+     "Delegate Whittle was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HB30",
+     "26211492",
+     "2026-06-29T12:23:40",
+     "H0108",
+     "X",
+     "Delegate Watts was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HB30",
+     "26211492",
+     "2026-06-29T12:23:40",
+     "H0173",
+     "X",
+     "Delegate Ward was recorded as not voting. Intended to vote yea."
+    ]
+   ]
+  }
+ }
+}

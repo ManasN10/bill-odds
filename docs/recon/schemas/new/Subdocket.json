@@ -1,0 +1,172 @@
+{
+ "era": "new",
+ "file": "Subdocket",
+ "sessions": [
+  "20251",
+  "20261"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "Com_no",
+    "Sub_no",
+    "Doc_date",
+    "Bill_no"
+   ],
+   "sessions": [
+    "20251",
+    "20261"
+   ]
+  }
+ ],
+ "by_session": {
+  "20251": {
+   "bytes": 10917,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Com_no",
+    "Sub_no",
+    "Doc_date",
+    "Bill_no"
+   ],
+   "rows": 322,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Com_no": 0.0,
+    "Sub_no": 0.0,
+    "Doc_date": 0.0,
+    "Bill_no": 0.0
+   },
+   "keys": {
+    "first_column(Com_no)": {
+     "unique": false,
+     "duplicate_rows": 319
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Doc_date": {
+     "shapes": {
+      "99/99/9999": 322
+     },
+     "min": "01/14/2025",
+     "max": "02/11/2025",
+     "example": "01/14/2025"
+    }
+   },
+   "examples": [
+    [
+     "S01",
+     "002",
+     "01/14/2025",
+     "SB903"
+    ],
+    [
+     "S01",
+     "002",
+     "01/14/2025",
+     "SB907"
+    ],
+    [
+     "S01",
+     "002",
+     "01/14/2025",
+     "SB916"
+    ],
+    [
+     "S01",
+     "002",
+     "01/21/2025",
+     "SB903"
+    ],
+    [
+     "S01",
+     "002",
+     "01/21/2025",
+     "SB1051"
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 12595,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Com_no",
+    "Sub_no",
+    "Doc_date",
+    "Bill_no"
+   ],
+   "rows": 380,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Com_no": 0.0,
+    "Sub_no": 0.0,
+    "Doc_date": 0.0,
+    "Bill_no": 0.0
+   },
+   "keys": {
+    "first_column(Com_no)": {
+     "unique": false,
+     "duplicate_rows": 377
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Doc_date": {
+     "shapes": {
+      "99/99/9999": 380
+     },
+     "min": "01/15/2026",
+     "max": "03/03/2026",
+     "example": "01/20/2026"
+    }
+   },
+   "examples": [
+    [
+     "S01",
+     "002",
+     "01/20/2026",
+     "SB261"
+    ],
+    [
+     "S01",
+     "002",
+     "01/20/2026",
+     "SB266"
+    ],
+    [
+     "S01",
+     "002",
+     "02/03/2026",
+     "SB707"
+    ],
+    [
+     "S01",
+     "002",
+     "02/03/2026",
+     "SB792"
+    ],
+    [
+     "S01",
+     "002",
+     "02/24/2026",
+     "HB1016"
+    ]
+   ]
+  }
+ }
+}

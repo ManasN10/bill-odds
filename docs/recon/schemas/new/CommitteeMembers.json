@@ -1,0 +1,283 @@
+{
+ "era": "new",
+ "file": "CommitteeMembers",
+ "sessions": [
+  "20242",
+  "20251",
+  "20261",
+  "20262",
+  "20271"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "sessions": [
+    "20242",
+    "20251",
+    "20261",
+    "20262",
+    "20271"
+   ]
+  }
+ ],
+ "by_session": {
+  "20242": {
+   "bytes": 6590,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "rows": 469,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CMB_COMNO": 0.0,
+    "CMB_MBRNO": 0.0
+   },
+   "keys": {
+    "first_column(CMB_COMNO)": {
+     "unique": false,
+     "duplicate_rows": 444
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H01",
+     "H0239"
+    ],
+    [
+     "H01",
+     "H0336"
+    ],
+    [
+     "H01",
+     "H0177"
+    ],
+    [
+     "H01",
+     "H0305"
+    ],
+    [
+     "H01",
+     "H0317"
+    ]
+   ]
+  },
+  "20251": {
+   "bytes": 5610,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "rows": 399,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CMB_COMNO": 0.0,
+    "CMB_MBRNO": 0.0
+   },
+   "keys": {
+    "first_column(CMB_COMNO)": {
+     "unique": false,
+     "duplicate_rows": 374
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H01",
+     "H0239"
+    ],
+    [
+     "H01",
+     "H0336"
+    ],
+    [
+     "H01",
+     "H0305"
+    ],
+    [
+     "H01",
+     "H0323"
+    ],
+    [
+     "H01",
+     "H0327"
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 6520,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "rows": 464,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CMB_COMNO": 0.0,
+    "CMB_MBRNO": 0.0
+   },
+   "keys": {
+    "first_column(CMB_COMNO)": {
+     "unique": false,
+     "duplicate_rows": 439
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H01",
+     "H0239"
+    ],
+    [
+     "H01",
+     "H0336"
+    ],
+    [
+     "H01",
+     "H0305"
+    ],
+    [
+     "H01",
+     "H0323"
+    ],
+    [
+     "H01",
+     "H0327"
+    ]
+   ]
+  },
+  "20262": {
+   "bytes": 6520,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "rows": 464,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CMB_COMNO": 0.0,
+    "CMB_MBRNO": 0.0
+   },
+   "keys": {
+    "first_column(CMB_COMNO)": {
+     "unique": false,
+     "duplicate_rows": 439
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H01",
+     "H0239"
+    ],
+    [
+     "H01",
+     "H0336"
+    ],
+    [
+     "H01",
+     "H0305"
+    ],
+    [
+     "H01",
+     "H0323"
+    ],
+    [
+     "H01",
+     "H0327"
+    ]
+   ]
+  },
+  "20271": {
+   "bytes": 6548,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "rows": 466,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CMB_COMNO": 0.0,
+    "CMB_MBRNO": 0.0
+   },
+   "keys": {
+    "first_column(CMB_COMNO)": {
+     "unique": false,
+     "duplicate_rows": 441
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H01",
+     "H0239"
+    ],
+    [
+     "H01",
+     "H0336"
+    ],
+    [
+     "H01",
+     "H0305"
+    ],
+    [
+     "H01",
+     "H0323"
+    ],
+    [
+     "H01",
+     "H0327"
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,156 @@
+{
+ "era": "legacy",
+ "file": "Docket",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "Com_no",
+    "Doc_date",
+    "Doc_no",
+    "Bill_no"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 40,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Com_no",
+    "Doc_date",
+    "Doc_no",
+    "Bill_no"
+   ],
+   "rows": 0,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Com_no": null,
+    "Doc_date": null,
+    "Doc_no": null,
+    "Bill_no": null
+   },
+   "keys": {},
+   "date_columns": {
+    "Doc_date": {
+     "shapes": {},
+     "min": null,
+     "max": null,
+     "example": null
+    }
+   },
+   "examples": []
+  },
+  "20231": {
+   "bytes": 40,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Com_no",
+    "Doc_date",
+    "Doc_no",
+    "Bill_no"
+   ],
+   "rows": 0,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Com_no": null,
+    "Doc_date": null,
+    "Doc_no": null,
+    "Bill_no": null
+   },
+   "keys": {},
+   "date_columns": {
+    "Doc_date": {
+     "shapes": {},
+     "min": null,
+     "max": null,
+     "example": null
+    }
+   },
+   "examples": []
+  },
+  "20241": {
+   "bytes": 40,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Com_no",
+    "Doc_date",
+    "Doc_no",
+    "Bill_no"
+   ],
+   "rows": 0,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Com_no": null,
+    "Doc_date": null,
+    "Doc_no": null,
+    "Bill_no": null
+   },
+   "keys": {},
+   "date_columns": {
+    "Doc_date": {
+     "shapes": {},
+     "min": null,
+     "max": null,
+     "example": null
+    }
+   },
+   "examples": []
+  },
+  "20242": {
+   "bytes": 40,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Com_no",
+    "Doc_date",
+    "Doc_no",
+    "Bill_no"
+   ],
+   "rows": 0,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Com_no": null,
+    "Doc_date": null,
+    "Doc_no": null,
+    "Bill_no": null
+   },
+   "keys": {},
+   "date_columns": {
+    "Doc_date": {
+     "shapes": {},
+     "min": null,
+     "max": null,
+     "example": null
+    }
+   },
+   "examples": []
+  }
+ }
+}

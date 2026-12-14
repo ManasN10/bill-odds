@@ -1,0 +1,200 @@
+{
+ "era": "legacy",
+ "file": "Amendments",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 3261,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "rows": 77,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "BILL_NUMBER": 0.0,
+    "TXT_DOCID": 0.0
+   },
+   "keys": {
+    "first_column(BILL_NUMBER)": {
+     "unique": false,
+     "duplicate_rows": 39
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB103          ",
+     "HB103AC             "
+    ],
+    [
+     "HB103          ",
+     "HB103AH             "
+    ],
+    [
+     "HB103          ",
+     "HB103AHR            "
+    ],
+    [
+     "HB103          ",
+     "HB103AS             "
+    ],
+    [
+     "HB103          ",
+     "HB103ASE            "
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 34887,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "rows": 830,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "BILL_NUMBER": 0.0,
+    "TXT_DOCID": 0.0
+   },
+   "keys": {
+    "first_column(BILL_NUMBER)": {
+     "unique": false,
+     "duplicate_rows": 350
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1064         ",
+     "HB1064AH            "
+    ],
+    [
+     "HB1366         ",
+     "HB1366AH            "
+    ],
+    [
+     "HB1366         ",
+     "HB1366AS            "
+    ],
+    [
+     "HB1375         ",
+     "HB1375AH            "
+    ],
+    [
+     "HB1375         ",
+     "HB1375AHC           "
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 45555,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "rows": 1084,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "BILL_NUMBER": 0.0,
+    "TXT_DOCID": 0.0
+   },
+   "keys": {
+    "first_column(BILL_NUMBER)": {
+     "unique": false,
+     "duplicate_rows": 413
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1            ",
+     "HB1AG               "
+    ],
+    [
+     "HB100          ",
+     "HB100AS             "
+    ],
+    [
+     "HB100          ",
+     "HB100ASE            "
+    ],
+    [
+     "HB1002         ",
+     "HB1002AH            "
+    ],
+    [
+     "HB1019         ",
+     "HB1019AH            "
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 27,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "rows": 0,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "BILL_NUMBER": null,
+    "TXT_DOCID": null
+   },
+   "keys": {},
+   "date_columns": {},
+   "examples": []
+  }
+ }
+}

@@ -1,0 +1,1105 @@
+{
+ "history_freshness": [
+  {
+   "source": "legacy",
+   "session_code": "20231",
+   "history_last_modified": "",
+   "history_rows": 46180,
+   "history_max_date": "2023-07-12",
+   "bills": 3029,
+   "bills_without_history": 0,
+   "bills_with_last_action_after_history_max": 0,
+   "max_bills_last_action": "2023-07-12"
+  },
+  {
+   "source": "legacy",
+   "session_code": "20241",
+   "history_last_modified": "",
+   "history_rows": 55237,
+   "history_max_date": "2024-11-07",
+   "bills": 3595,
+   "bills_without_history": 0,
+   "bills_with_last_action_after_history_max": 0,
+   "max_bills_last_action": "2024-11-07"
+  },
+  {
+   "source": "blob",
+   "session_code": "20251",
+   "history_last_modified": "Thu, 20 Nov 2025 02:00:30 GMT",
+   "history_rows": 54136,
+   "history_max_date": "2025-05-31",
+   "bills": 3512,
+   "bills_without_history": 0,
+   "bills_with_last_action_after_history_max": 2,
+   "max_bills_last_action": "2026-12-09"
+  },
+  {
+   "source": "blob",
+   "session_code": "20261",
+   "history_last_modified": "Wed, 29 Jul 2026 01:00:34 GMT",
+   "history_rows": 65414,
+   "history_max_date": "2026-06-29",
+   "bills": 3646,
+   "bills_without_history": 1,
+   "bills_with_last_action_after_history_max": 445,
+   "max_bills_last_action": "2026-11-17"
+  },
+  {
+   "source": "legacy",
+   "session_code": "20221",
+   "history_last_modified": "",
+   "history_rows": 3915,
+   "history_max_date": "2022-09-07",
+   "bills": 363,
+   "bills_without_history": 0,
+   "bills_with_last_action_after_history_max": 0,
+   "max_bills_last_action": "2022-09-07"
+  },
+  {
+   "source": "legacy",
+   "session_code": "20242",
+   "history_last_modified": "",
+   "history_rows": 1336,
+   "history_max_date": "2024-07-19",
+   "bills": 290,
+   "bills_without_history": 0,
+   "bills_with_last_action_after_history_max": 0,
+   "max_bills_last_action": "2024-07-19"
+  },
+  {
+   "source": "blob",
+   "session_code": "20241",
+   "history_last_modified": "Wed, 21 Aug 2024 00:01:58 GMT",
+   "history_rows": 55161,
+   "history_max_date": "2024-05-17",
+   "bills": 3595,
+   "bills_without_history": 0,
+   "bills_with_last_action_after_history_max": 405,
+   "max_bills_last_action": "2024-08-27"
+  },
+  {
+   "source": "blob",
+   "session_code": "20242",
+   "history_last_modified": "Mon, 26 Jan 2026 02:00:09 GMT",
+   "history_rows": 2434,
+   "history_max_date": "2025-12-03",
+   "bills": 158,
+   "bills_without_history": 0,
+   "bills_with_last_action_after_history_max": 0,
+   "max_bills_last_action": "2025-07-13"
+  },
+  {
+   "source": "blob",
+   "session_code": "20262",
+   "history_last_modified": "Thu, 30 Jul 2026 01:00:02 GMT",
+   "history_rows": 1318,
+   "history_max_date": "2026-07-01",
+   "bills": 312,
+   "bills_without_history": 13,
+   "bills_with_last_action_after_history_max": 12,
+   "max_bills_last_action": "2026-10-30"
+  },
+  {
+   "source": "blob",
+   "session_code": "20271",
+   "history_last_modified": "Thu, 30 Jul 2026 01:00:01 GMT",
+   "history_rows": 4973,
+   "history_max_date": "2026-03-11",
+   "bills": 496,
+   "bills_without_history": 53,
+   "bills_with_last_action_after_history_max": 496,
+   "max_bills_last_action": "2026-12-10"
+  }
+ ],
+ "carryovers": [
+  {
+   "session_code": "20231",
+   "carried_in_all_types": 166,
+   "carried_in_hb_sb": 156,
+   "carried_over_flag_y": 166,
+   "failed_flag_y_among_carried": 166,
+   "failed_flag_y_among_carried_hb_sb": 156,
+   "latest_action_hb_sb": [
+    {
+     "date": "2022-11-21",
+     "action": "left_in",
+     "bills": 86
+    },
+    {
+     "date": "2022-11-22",
+     "action": "left_in",
+     "bills": 70
+    }
+   ],
+   "latest_action": [
+    {
+     "date": "2022-11-21",
+     "action": "left_in",
+     "bills": 96
+    },
+    {
+     "date": "2022-11-22",
+     "action": "left_in",
+     "bills": 70
+    }
+   ]
+  },
+  {
+   "session_code": "20251",
+   "carried_in_all_types": 405,
+   "carried_in_hb_sb": 370,
+   "carried_over_flag_y": 405,
+   "failed_flag_y_among_carried": 402,
+   "failed_flag_y_among_carried_hb_sb": 370,
+   "latest_action_hb_sb": [
+    {
+     "date": "2024-11-18",
+     "action": "left_in",
+     "bills": 236
+    },
+    {
+     "date": "2024-11-19",
+     "action": "left_in",
+     "bills": 134
+    }
+   ],
+   "latest_action": [
+    {
+     "date": "2024-11-18",
+     "action": "left_in",
+     "bills": 260
+    },
+    {
+     "date": "2024-11-19",
+     "action": "left_in",
+     "bills": 142
+    },
+    {
+     "date": "2025-03-24",
+     "action": "Assigned Chapter 600 (Effective 07/01/25",
+     "bills": 1
+    },
+    {
+     "date": "2025-03-24",
+     "action": "Assigned Chapter 601 (Effective 07/01/25",
+     "bills": 1
+    },
+    {
+     "date": "2025-03-24",
+     "action": "Assigned Chapter 602 (Effective 07/01/25",
+     "bills": 1
+    }
+   ]
+  },
+  {
+   "session_code": "20271",
+   "carried_in_all_types": 443,
+   "carried_in_hb_sb": 429,
+   "carried_over_flag_y": 443,
+   "failed_flag_y_among_carried": 443,
+   "failed_flag_y_among_carried_hb_sb": 429,
+   "latest_action_hb_sb": [
+    {
+     "date": "2026-11-17",
+     "action": "left_in",
+     "bills": 429
+    }
+   ],
+   "latest_action": [
+    {
+     "date": "2026-11-17",
+     "action": "left_in",
+     "bills": 443
+    }
+   ]
+  }
+ ],
+ "left_in_spikes": {
+  "legacy:20231": {
+   "2022-11-21": 86,
+   "2022-11-22": 70,
+   "2023-02-07": 475,
+   "2023-02-08": 12,
+   "2023-02-22": 102,
+   "2023-02-24": 6
+  },
+  "legacy:20241": {
+   "2024-02-13": 477,
+   "2024-02-14": 10,
+   "2024-03-04": 8,
+   "2024-03-05": 6,
+   "2024-03-06": 3,
+   "2024-03-09": 8
+  },
+  "blob:20251": {
+   "2024-11-18": 236,
+   "2024-11-19": 134,
+   "2025-02-04": 377,
+   "2025-02-05": 260,
+   "2025-02-18": 48,
+   "2025-02-22": 3
+  },
+  "blob:20261": {
+   "2026-02-17": 11,
+   "2026-02-18": 416,
+   "2026-03-10": 26,
+   "2026-03-14": 6
+  }
+ },
+ "governor_deadlines": {
+  "legacy:20231": {
+   "11:59 p.m., March 27, 2023": 819,
+   "11:59 p.m., May 12, 2023": 8
+  },
+  "legacy:20241": {
+   "11:59 p.m., April 8, 2024": 962,
+   "11:59 p.m., March 8, 2024": 84,
+   "11:59 p.m., May 17, 2024": 55
+  },
+  "blob:20251": {
+   "11:59 p.m., March 24, 2025": 873,
+   "11:59 p.m., May 2, 2025": 92,
+   "11:59 p.m., March 24, 2024": 24,
+   "11:59 p.m.,  March 24, 2025": 14
+  },
+  "blob:20261": {
+   "11:59 p.m., April 13, 2026": 1145,
+   "11:59 p.m., May 23, 2026": 53,
+   "11:59 p.m., February 11, 2026": 6,
+   "11:59 p.m., March 05, 2026": 2
+  },
+  "legacy:20242": {
+   "11:59 p.m., July 25, 2024": 2
+  },
+  "blob:20262": {
+   "11:59 p.m., June 29, 2026": 1
+  }
+ },
+ "veto_rounds": {
+  "legacy:20231": {
+   "reconvened_session": "2023-04-12",
+   "before_reconvened": 3,
+   "after_reconvened": 5,
+   "total": 8,
+   "by_date": {
+    "2023-03-27": 3,
+    "2023-05-12": 5
+   }
+  },
+  "legacy:20241": {
+   "reconvened_session": "2024-04-17",
+   "before_reconvened": 153,
+   "after_reconvened": 48,
+   "total": 201,
+   "by_date": {
+    "2024-03-08": 8,
+    "2024-03-14": 13,
+    "2024-03-20": 13,
+    "2024-03-26": 22,
+    "2024-03-27": 24,
+    "2024-03-28": 7,
+    "2024-04-02": 4,
+    "2024-04-05": 11,
+    "2024-04-08": 51,
+    "2024-05-17": 48
+   }
+  },
+  "blob:20251": {
+   "reconvened_session": "2025-04-02",
+   "before_reconvened": 157,
+   "after_reconvened": 38,
+   "total": 195,
+   "by_date": {
+    "2025-03-24": 142,
+    "2025-03-25": 12,
+    "2025-03-26": 3,
+    "2025-05-02": 38
+   }
+  },
+  "blob:20261": {
+   "reconvened_session": "2026-04-22",
+   "before_reconvened": 8,
+   "after_reconvened": 23,
+   "total": 31,
+   "by_date": {
+    "2026-04-11": 1,
+    "2026-04-13": 6,
+    "2026-04-14": 1,
+    "2026-05-14": 2,
+    "2026-05-19": 18,
+    "2026-05-20": 3
+   }
+  }
+ },
+ "reversed_terminals": {
+  "legacy:20231": {
+   "bills": 5,
+   "by_event": {
+    "committee_pbi": 1,
+    "floor_defeated": 2,
+    "committee_defeated": 2
+   },
+   "ended_enacted": 3,
+   "examples": [
+    {
+     "bill": "HB1452",
+     "date": "02/16/23",
+     "event": "committee_pbi",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB1649",
+     "date": "02/21/23",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB1973",
+     "date": "02/01/23",
+     "event": "committee_defeated",
+     "later": "committee_reported_amended"
+    },
+    {
+     "bill": "HB2294",
+     "date": "02/01/23",
+     "event": "committee_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "SB1467",
+     "date": "01/26/23",
+     "event": "floor_defeated",
+     "later": "committee_reported"
+    }
+   ]
+  },
+  "legacy:20241": {
+   "bills": 14,
+   "by_event": {
+    "floor_defeated": 10,
+    "continued": 4
+   },
+   "ended_enacted": 9,
+   "examples": [
+    {
+     "bill": "HB54",
+     "date": "02/07/24",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB90",
+     "date": "02/23/24",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB285",
+     "date": "02/27/24",
+     "event": "continued",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB385",
+     "date": "02/07/24",
+     "event": "floor_defeated",
+     "later": "enrolled"
+    },
+    {
+     "bill": "HB446",
+     "date": "02/20/24",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB474",
+     "date": "03/06/24",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB690",
+     "date": "01/31/24",
+     "event": "continued",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB742",
+     "date": "02/02/24",
+     "event": "continued",
+     "later": "passed_chamber"
+    },
+    {
+     "bill": "HB798",
+     "date": "03/05/24",
+     "event": "floor_defeated",
+     "later": "enrolled"
+    },
+    {
+     "bill": "HB830",
+     "date": "01/31/24",
+     "event": "continued",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB861",
+     "date": "03/04/24",
+     "event": "floor_defeated",
+     "later": "enrolled"
+    },
+    {
+     "bill": "HB1071",
+     "date": "02/20/24",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    }
+   ]
+  },
+  "blob:20251": {
+   "bills": 6,
+   "by_event": {
+    "continued": 1,
+    "floor_defeated": 4,
+    "committee_defeated": 1
+   },
+   "ended_enacted": 1,
+   "examples": [
+    {
+     "bill": "HB742",
+     "date": "2/2/2024",
+     "event": "continued",
+     "later": "passed_chamber"
+    },
+    {
+     "bill": "HB1796",
+     "date": "2/20/2025",
+     "event": "floor_defeated",
+     "later": "enrolled"
+    },
+    {
+     "bill": "HB1921",
+     "date": "2/20/2025",
+     "event": "floor_defeated",
+     "later": "enrolled"
+    },
+    {
+     "bill": "HB2138",
+     "date": "2/12/2025",
+     "event": "floor_defeated",
+     "later": "passed_chamber"
+    },
+    {
+     "bill": "SB893",
+     "date": "2/18/2025",
+     "event": "floor_defeated",
+     "later": "enrolled"
+    },
+    {
+     "bill": "SB1199",
+     "date": "1/20/2025",
+     "event": "committee_defeated",
+     "later": "chapter_text"
+    }
+   ]
+  },
+  "blob:20261": {
+   "bills": 21,
+   "by_event": {
+    "continued_to_special_session": 1,
+    "floor_defeated": 13,
+    "continued": 4,
+    "committee_pbi": 2,
+    "committee_defeated": 1
+   },
+   "ended_enacted": 16,
+   "examples": [
+    {
+     "bill": "HB30",
+     "date": "3/14/2026",
+     "event": "continued_to_special_session",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB55",
+     "date": "3/3/2026",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB161",
+     "date": "2/17/2026",
+     "event": "floor_defeated",
+     "later": "committee_reported_amended"
+    },
+    {
+     "bill": "HB187",
+     "date": "2/25/2026",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB496",
+     "date": "2/6/2026",
+     "event": "continued",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB994",
+     "date": "3/6/2026",
+     "event": "continued",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB1053",
+     "date": "2/5/2026",
+     "event": "floor_defeated",
+     "later": "passed_chamber"
+    },
+    {
+     "bill": "HB1111",
+     "date": "3/11/2026",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB1342",
+     "date": "2/25/2026",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "HB1448",
+     "date": "3/10/2026",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "SB59",
+     "date": "3/11/2026",
+     "event": "floor_defeated",
+     "later": "chapter_text"
+    },
+    {
+     "bill": "SB118",
+     "date": "2/16/2026",
+     "event": "floor_defeated",
+     "later": "committee_reported"
+    }
+   ]
+  }
+ },
+ "special_session_continuations": {
+  "legacy:20221": {
+   "rows": 47,
+   "bills": 47,
+   "hb_sb": [
+    "HB103",
+    "HB1046",
+    "HB1053",
+    "HB1128",
+    "HB1206",
+    "HB1245",
+    "HB1257",
+    "HB1261",
+    "HB128",
+    "HB1306",
+    "HB1319",
+    "HB1339",
+    "HB1353",
+    "HB177",
+    "HB191",
+    "HB29",
+    "HB30",
+    "HB305",
+    "HB346",
+    "HB349",
+    "HB563",
+    "HB653",
+    "HB680",
+    "HB736",
+    "HB764",
+    "HB833",
+    "HB86",
+    "HB90",
+    "HB935",
+    "HB993",
+    "SB273",
+    "SB324",
+    "SB371",
+    "SB38",
+    "SB440",
+    "SB451",
+    "SB47",
+    "SB471",
+    "SB473",
+    "SB487",
+    "SB490",
+    "SB498",
+    "SB528",
+    "SB579",
+    "SB598",
+    "SB652",
+    "SB727"
+   ],
+   "wording": [
+    "H Continued to 2022 Sp. Sess. 1 pursuant to HJR455",
+    "S Continued to 2022 Sp. Sess. 1 pursuant to HJR455"
+   ],
+   "special_file_bills": 363,
+   "special_file_hb_sb": 49,
+   "same_number_in_special_session_file": [
+    {
+     "bill": "HB103",
+     "chapter_id": "CHAP0006"
+    },
+    {
+     "bill": "HB1046",
+     "chapter_id": "CHAP0012"
+    },
+    {
+     "bill": "HB1053",
+     "chapter_id": "CHAP0013"
+    },
+    {
+     "bill": "HB1128",
+     "chapter_id": "CHAP0014"
+    },
+    {
+     "bill": "HB1206",
+     "chapter_id": "CHAP0016"
+    },
+    {
+     "bill": "HB1245",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB1257",
+     "chapter_id": "CHAP0017"
+    },
+    {
+     "bill": "HB1261",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB128",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB1306",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB1319",
+     "chapter_id": "CHAP0018"
+    },
+    {
+     "bill": "HB1339",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB1353",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB177",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB191",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB29",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB30",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB305",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB346",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB349",
+     "chapter_id": "CHAP0007"
+    },
+    {
+     "bill": "HB563",
+     "chapter_id": "CHAP0008"
+    },
+    {
+     "bill": "HB653",
+     "chapter_id": "CHAP0010"
+    },
+    {
+     "bill": "HB680",
+     "chapter_id": "CHAP0011"
+    },
+    {
+     "bill": "HB736",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB764",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB833",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB86",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB90",
+     "chapter_id": "CHAP0005"
+    },
+    {
+     "bill": "HB935",
+     "chapter_id": ""
+    },
+    {
+     "bill": "HB993",
+     "chapter_id": ""
+    },
+    {
+     "bill": "SB273",
+     "chapter_id": ""
+    },
+    {
+     "bill": "SB324",
+     "chapter_id": "CHAP0019"
+    },
+    {
+     "bill": "SB371",
+     "chapter_id": ""
+    },
+    {
+     "bill": "SB38",
+     "chapter_id": ""
+    },
+    {
+     "bill": "SB440",
+     "chapter_id": ""
+    },
+    {
+     "bill": "SB451",
+     "chapter_id": "CHAP0004"
+    },
+    {
+     "bill": "SB47",
+     "chapter_id": "CHAP0003"
+    },
+    {
+     "bill": "SB471",
+     "chapter_id": "CHAP0020"
+    },
+    {
+     "bill": "SB473",
+     "chapter_id": "CHAP0009"
+    },
+    {
+     "bill": "SB487",
+     "chapter_id": ""
+    },
+    {
+     "bill": "SB490",
+     "chapter_id": "CHAP0021"
+    },
+    {
+     "bill": "SB498",
+     "chapter_id": ""
+    },
+    {
+     "bill": "SB528",
+     "chapter_id": "CHAP0015"
+    },
+    {
+     "bill": "SB579",
+     "chapter_id": "CHAP0022"
+    },
+    {
+     "bill": "SB598",
+     "chapter_id": ""
+    },
+    {
+     "bill": "SB652",
+     "chapter_id": ""
+    },
+    {
+     "bill": "SB727",
+     "chapter_id": ""
+    }
+   ]
+  },
+  "legacy:20241": {
+   "rows": 0,
+   "bills": 0,
+   "hb_sb": [],
+   "wording": [],
+   "special_file_bills": 290,
+   "special_file_hb_sb": 16,
+   "same_number_in_special_session_file": []
+  },
+  "blob:20261": {
+   "rows": 1,
+   "bills": 1,
+   "hb_sb": [
+    "HB30"
+   ],
+   "wording": [
+    "H Continued to 2026 Sp. Sess. 1 pursuant to HJR 316"
+   ],
+   "special_file_bills": 312,
+   "special_file_hb_sb": 5,
+   "same_number_in_special_session_file": [
+    {
+     "bill": "HB30",
+     "chapter_id": "CHAP0001"
+    }
+   ]
+  }
+ },
+ "vote_join": {
+  "legacy:20231": {
+   "tally_rows": 10058,
+   "with_refid": 8648,
+   "refid_in_vote_csv": 8648,
+   "share": 1.0
+  },
+  "legacy:20241": {
+   "tally_rows": 11788,
+   "with_refid": 10033,
+   "refid_in_vote_csv": 10033,
+   "share": 1.0
+  },
+  "blob:20251": {
+   "tally_rows": 9463,
+   "with_refid": 9408,
+   "refid_in_vote_csv": 8789,
+   "share": 0.9342
+  },
+  "blob:20261": {
+   "tally_rows": 11408,
+   "with_refid": 11374,
+   "refid_in_vote_csv": 11332,
+   "share": 0.9963
+  },
+  "blob:20241": {
+   "tally_rows": 11794,
+   "with_refid": 10124,
+   "refid_in_vote_csv": 10032,
+   "share": 0.9909
+  }
+ },
+ "ordering": {
+  "date_order_violations:legacy:20231": 0,
+  "date_order_violations:legacy:20241": 0,
+  "date_order_violations:blob:20251": 0,
+  "date_order_violations:blob:20261": 0,
+  "date_order_violations:legacy:20221": 0,
+  "date_order_violations:legacy:20242": 0,
+  "date_order_violations:blob:20241": 0,
+  "date_order_violations:blob:20242": 0,
+  "date_order_violations:blob:20262": 0,
+  "date_order_violations:blob:20271": 0,
+  "carryover_bills_in_20261_and_20271": 443,
+  "20271_copy_is_exact_prefix_of_20261": 443,
+  "20271_copy_ends_where": {
+   "S Continued to next session in Finance and Ap": 152,
+   "H Continued to next session in Rules (Voice V": 39,
+   "H Continued to next session in Counties, Citi": 24
+  }
+ },
+ "history_2024_copies": {
+  "different_content": 1253,
+  "identical": 2327,
+  "blob_is_truncated_prefix": 5,
+  "same_rows_different_order": 7,
+  "blob_subset_reordered": 3
+ },
+ "identity": {
+  "patron_id_zero_pad_rule_agrees_2024": "3593/3595",
+  "members_20241_20251": {
+   "shared_ids": 138,
+   "same_surname": 138,
+   "differences": []
+  },
+  "members_20251_20261": {
+   "shared_ids": 123,
+   "same_surname": 122,
+   "differences": [
+    [
+     "H0350",
+     "Ellen H. Campbell",
+     "Ellen H. McLaughlin"
+    ]
+   ]
+  },
+  "members_20261_20271": {
+   "shared_ids": 139,
+   "same_surname": 139,
+   "differences": []
+  },
+  "committee_ids_that_change": {
+   "H12": {
+    "20231": "Health, Welfare and Institutions",
+    "20241": "-",
+    "20251": "-",
+    "20261": "-",
+    "20271": "-"
+   },
+   "H23": {
+    "20231": "Commerce and Energy",
+    "20241": "-",
+    "20251": "-",
+    "20261": "-",
+    "20271": "-"
+   },
+   "H24": {
+    "20231": "-",
+    "20241": "Health and Human Services",
+    "20251": "Health and Human Services",
+    "20261": "Health and Human Services",
+    "20271": "Health and Human Services"
+   },
+   "S03": {
+    "20231": "Judiciary",
+    "20241": "-",
+    "20251": "-",
+    "20261": "-",
+    "20271": "-"
+   },
+   "S06": {
+    "20231": "-",
+    "20241": "-",
+    "20251": "General Laws",
+    "20261": "-",
+    "20271": "-"
+   },
+   "S13": {
+    "20231": "-",
+    "20241": "Courts of Justice",
+    "20251": "Courts of Justice",
+    "20261": "Courts of Justice",
+    "20271": "Courts of Justice"
+   }
+  }
+ },
+ "fis_join": {
+  "20251": "3148/3317",
+  "20261": "4313/4317"
+ },
+ "docket": {
+  "docket:20251": {
+   "rows": 2025,
+   "chambers": {
+    "S": 2025
+   },
+   "dates": [
+    "2025-01-13",
+    "2025-02-17"
+   ]
+  },
+  "subdocket:20251": {
+   "rows": 322,
+   "chambers": {
+    "S": 322
+   },
+   "dates": [
+    "2025-01-14",
+    "2025-02-11"
+   ]
+  },
+  "docket:20261": {
+   "rows": 2525,
+   "chambers": {
+    "S": 2525
+   },
+   "dates": [
+    "2026-01-14",
+    "2026-03-09"
+   ]
+  },
+  "subdocket:20261": {
+   "rows": 380,
+   "chambers": {
+    "S": 380
+   },
+   "dates": [
+    "2026-01-15",
+    "2026-03-03"
+   ]
+  }
+ },
+ "examples": {
+  "approval_2026": {
+   "bill": "HB1",
+   "rows": [
+    "3/14/2026 H Enrolled Bill communicated to Governor on March 14, 2026 []",
+    "3/14/2026 Governor's Action Deadline 11:59 p.m., April 13, 2026 []",
+    "4/8/2026 Approved by Governor-Chapter 350 (effective 7/1/2026) []",
+    "4/8/2026 Acts of Assembly Chapter text (CHAP0350) [26101997D]"
+   ]
+  },
+  "approval_2024_legacy": {
+   "bill": "HB5",
+   "rows": [
+    "03/11/24 H Enrolled Bill communicated to Governor on March 11, 2024",
+    "03/11/24 G Governor's Action Deadline 11:59 p.m., April 8, 2024",
+    "04/02/24 G Approved by Governor-Chapter 265 (effective 7/1/24)",
+    "04/02/24 G Acts of Assembly Chapter text (CHAP0265)"
+   ]
+  },
+  "continued_reversed_HB496": [
+   "2/6/2026 H Continued to next session in Counties, Cities and Towns (Voice Vote)",
+   "2/13/2026 H Reconsidered by Counties, Cities and Towns",
+   "2/13/2026 H Reported from Counties, Cities and Towns with substitute (20-Y 1-N)",
+   "3/2/2026 S Reported from Local Government with substitute (11-Y 4-N)",
+   "3/14/2026 Conference Report released",
+   "3/30/2026 H Enrolled",
+   "3/31/2026 H Enrolled Bill communicated to Governor on March 31, 2026",
+   "4/13/2026 Approved by Governor - Chapter 623 (effective - 1/1/2027)"
+  ],
+  "enrolled_typo_SB1453": [
+   "01/26/23 S Reported from Education and Health (15-Y 0-N)",
+   "02/01/23 S Reported from Finance and Appropriations (16-Y 0-N)",
+   "02/15/23 H Reported from Education (21-Y 0-N)",
+   "03/07/23 S Enrolleds7210",
+   "03/13/23 S Enrolled Bill Communicated to Governor on March 13, 2023",
+   "04/12/23 H Enacted, Chapter 767 (effective 7/1/23)"
+  ],
+  "reversed_bills_bills_csv_flags": {
+   "HB496": {
+    "Carried_over": "Y",
+    "Passed": "Y",
+    "Approved": "Y",
+    "Chapter_id": "CHAP0623"
+   },
+   "HB994": {
+    "Carried_over": "N",
+    "Passed": "Y",
+    "Approved": "Y",
+    "Chapter_id": "CHAP0968"
+   },
+   "SB328": {
+    "Carried_over": "Y",
+    "Passed": "Y",
+    "Approved": "Y",
+    "Chapter_id": "CHAP0079"
+   },
+   "SB729": {
+    "Carried_over": "N",
+    "Passed": "Y",
+    "Approved": "Y",
+    "Chapter_id": "CHAP0038"
+   }
+  }
+ }
+}

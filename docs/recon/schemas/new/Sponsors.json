@@ -1,0 +1,422 @@
+{
+ "era": "new",
+ "file": "Sponsors",
+ "sessions": [
+  "20241",
+  "20242",
+  "20251",
+  "20261",
+  "20262",
+  "20271"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "sessions": [
+    "20241",
+    "20242",
+    "20251",
+    "20261",
+    "20262",
+    "20271"
+   ]
+  }
+ ],
+ "by_session": {
+  "20241": {
+   "bytes": 1244068,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 18221,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 18080
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Jeion A. Ward                 ",
+     "H0173",
+     "HB1",
+     "1 - Chief Patron"
+    ],
+    [
+     "Adele Y. McClure              ",
+     "H0375",
+     "HB1",
+     "1999 - Co-Patron"
+    ],
+    [
+     "Betsy B. Carr                 ",
+     "H0212",
+     "HB1",
+     "1999 - Co-Patron"
+    ],
+    [
+     "Delores L. McQuinn            ",
+     "H0207",
+     "HB1",
+     "1999 - Co-Patron"
+    ],
+    [
+     "Elizabeth B. Bennett-Parker   ",
+     "H0334",
+     "HB1",
+     "1999 - Co-Patron"
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 189198,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 2809,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 2667
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Luke E. Torian                ",
+     "H0227",
+     "HB6001",
+     "1 - Chief Patron"
+    ],
+    [
+     "Luke E. Torian                ",
+     "H0227",
+     "HB6002",
+     "1 - Chief Patron"
+    ],
+    [
+     "Luke E. Torian                ",
+     "H0227",
+     "HB6003",
+     "1 - Chief Patron"
+    ],
+    [
+     "Mike A. Cherry                ",
+     "H0335",
+     "HB6003",
+     "2 - Chief Co-Patron"
+    ],
+    [
+     "Joshua G. Cole                ",
+     "H0314",
+     "HB6003",
+     "3 - Chief Co-Patron"
+    ]
+   ]
+  },
+  "20251": {
+   "bytes": 1099670,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 16402,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 16261
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Amy J. Laufer                 ",
+     "H0371",
+     "HB1013",
+     "1 - Chief Patron"
+    ],
+    [
+     "Karen Keys-Gamarra            ",
+     "H0370",
+     "HB1013",
+     "1999 - Co-Patron"
+    ],
+    [
+     "Nadarius E. Clark             ",
+     "H0336",
+     "HB1013",
+     "1999 - Co-Patron"
+    ],
+    [
+     "Chris S. Runion               ",
+     "H0321",
+     "HB1029",
+     "1 - Chief Patron"
+    ],
+    [
+     "Elizabeth B. Bennett-Parker   ",
+     "H0334",
+     "HB1031",
+     "1 - Chief Patron"
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 1054466,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 15876,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 15731
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Jeion A. Ward                 ",
+     "H0173",
+     "HB1",
+     "1 - Chief Patron"
+    ],
+    [
+     "Elizabeth R. Guzman           ",
+     "H0297",
+     "HB1",
+     "2 - Chief Co-Patron"
+    ],
+    [
+     "Phil M. Hernandez             ",
+     "H0366",
+     "HB1",
+     "3 - Chief Co-Patron"
+    ],
+    [
+     "Adele Y. McClure              ",
+     "H0375",
+     "HB1",
+     "4 - Chief Co-Patron"
+    ],
+    [
+     " Jessica L. Anderson          ",
+     "H0386",
+     "HB1",
+     "5 - Co-Patron"
+    ]
+   ]
+  },
+  "20262": {
+   "bytes": 115923,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 1722,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 1582
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Luke E. Torian                ",
+     "H0227",
+     "HB30",
+     "1 - Chief Patron"
+    ],
+    [
+     "Charniele L. Herring          ",
+     "H0208",
+     "HJ4001",
+     "1 - Chief Patron"
+    ],
+    [
+     "Nicole Cole                   ",
+     "H0389",
+     "HR2001",
+     "1 - Chief Patron"
+    ],
+    [
+     "Bonita G. Anthony             ",
+     "H0353",
+     "HR2001",
+     "2 - Co-Patron"
+    ],
+    [
+     "Alex Q. Askew                 ",
+     "H0311",
+     "HR2001",
+     "3 - Co-Patron"
+    ]
+   ]
+  },
+  "20271": {
+   "bytes": 91583,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 1367,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 1233
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Kathy K.L. Tran               ",
+     "H0305",
+     "HB1003",
+     "1 - Chief Patron"
+    ],
+    [
+     "Kelly K. Convirs-Fowler       ",
+     "H0295",
+     "HB1003",
+     "2 - Co-Patron"
+    ],
+    [
+     "Adele Y. McClure              ",
+     "H0375",
+     "HB1003",
+     "3 - Co-Patron"
+    ],
+    [
+     "May Nivar                     ",
+     "H0397",
+     "HB1003",
+     "4 - Co-Patron"
+    ],
+    [
+     "Atoosa R. Reaser              ",
+     "H0380",
+     "HB1003",
+     "5 - Co-Patron"
+    ]
+   ]
+  }
+ }
+}

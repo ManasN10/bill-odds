@@ -1,0 +1,288 @@
+{
+ "era": "legacy",
+ "file": "Members",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME",
+    "MBR_MBRID"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 7562,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME",
+    "MBR_MBRID"
+   ],
+   "rows": 139,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0,
+    "MBR_MBRID": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 137
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0289",
+     "Adams, Dawn M.                ",
+     "H289 "
+    ],
+    [
+     "H",
+     "H0252",
+     "Adams, Les R.                 ",
+     "H252 "
+    ],
+    [
+     "H",
+     "H0332",
+     "Anderson, Timothy V.          ",
+     "H332 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Austin, Terry L.              ",
+     "H253 "
+    ],
+    [
+     "H",
+     "H0312",
+     "Avoli, G. \"John\"              ",
+     "H312 "
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 7670,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME",
+    "MBR_MBRID"
+   ],
+   "rows": 141,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0,
+    "MBR_MBRID": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 139
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0289",
+     "Adams, Dawn M.                ",
+     "H289 "
+    ],
+    [
+     "H",
+     "H0252",
+     "Adams, Les R.                 ",
+     "H252 "
+    ],
+    [
+     "H",
+     "H0332",
+     "Anderson, Timothy V.          ",
+     "H332 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Austin, Terry L.              ",
+     "H253 "
+    ],
+    [
+     "H",
+     "H0312",
+     "Avoli, G. \"John\"              ",
+     "H312 "
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 7668,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME",
+    "MBR_MBRID"
+   ],
+   "rows": 141,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0,
+    "MBR_MBRID": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 139
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0353",
+     "Anthony, Bonita G.            ",
+     "H353 "
+    ],
+    [
+     "H",
+     "H0352",
+     "Arnold, Jonathan, E. P.       ",
+     "H352 "
+    ],
+    [
+     "H",
+     "H0311",
+     "Askew, Alex Q.                ",
+     "H311 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Austin, Terry L.              ",
+     "H253 "
+    ],
+    [
+     "H",
+     "H0333",
+     "Ballard, Jason S.             ",
+     "H333 "
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 7614,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME",
+    "MBR_MBRID"
+   ],
+   "rows": 140,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0,
+    "MBR_MBRID": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 138
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0353",
+     "Anthony, Bonita G.            ",
+     "H353 "
+    ],
+    [
+     "H",
+     "H0352",
+     "Arnold, Jonathan, E. P.       ",
+     "H352 "
+    ],
+    [
+     "H",
+     "H0311",
+     "Askew, Alex Q.                ",
+     "H311 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Austin, Terry L.              ",
+     "H253 "
+    ],
+    [
+     "H",
+     "H0333",
+     "Ballard, Jason S.             ",
+     "H333 "
+    ]
+   ]
+  }
+ }
+}

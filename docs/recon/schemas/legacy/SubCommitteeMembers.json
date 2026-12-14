@@ -1,0 +1,288 @@
+{
+ "era": "legacy",
+ "file": "SubCommitteeMembers",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "CHAMBER",
+    "COMMITTE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 15692,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COMMITTE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "rows": 625,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COMMITTE_NUMBER": 0.0,
+    "SUBCOMMITTEE_NUMBER": 0.0,
+    "MEMBER_NUMBER": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 623
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H01",
+     "001",
+     "H0073"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0124"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0136"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0231"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0235"
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 15342,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COMMITTE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "rows": 611,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COMMITTE_NUMBER": 0.0,
+    "SUBCOMMITTEE_NUMBER": 0.0,
+    "MEMBER_NUMBER": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 609
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H01",
+     "001",
+     "H0073"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0124"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0136"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0231"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0235"
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 15392,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COMMITTE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "rows": 613,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COMMITTE_NUMBER": 0.0,
+    "SUBCOMMITTEE_NUMBER": 0.0,
+    "MEMBER_NUMBER": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 611
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H01",
+     "001",
+     "H0231"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0239"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0247"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0259"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0317"
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 15392,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COMMITTE_NUMBER",
+    "SUBCOMMITTEE_NUMBER",
+    "MEMBER_NUMBER"
+   ],
+   "rows": 613,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COMMITTE_NUMBER": 0.0,
+    "SUBCOMMITTEE_NUMBER": 0.0,
+    "MEMBER_NUMBER": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 611
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H01",
+     "001",
+     "H0231"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0239"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0247"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0259"
+    ],
+    [
+     "H",
+     "H01",
+     "001",
+     "H0317"
+    ]
+   ]
+  }
+ }
+}

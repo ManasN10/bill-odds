@@ -1,0 +1,205 @@
+{
+ "era": "new",
+ "file": "FiscalImpactStatements",
+ "sessions": [
+  "20241",
+  "20251",
+  "20261"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "HST_BILNO",
+    "HST_REFID",
+    "HST_URL"
+   ],
+   "sessions": [
+    "20241",
+    "20251",
+    "20261"
+   ]
+  }
+ ],
+ "by_session": {
+  "20241": {
+   "bytes": 389589,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "header names contain quotes: ['HST_BILNO', ' \"HST_REFID\"', ' \"HST_URL\"']"
+   ],
+   "header": [
+    "HST_BILNO",
+    "HST_REFID",
+    "HST_URL"
+   ],
+   "rows": 3621,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "HST_BILNO": 0.0,
+    "HST_REFID": 0.0,
+    "HST_URL": 0.0
+   },
+   "keys": {
+    "first_column(HST_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 1836
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1",
+     "241HB1F122",
+     "https://test.lis.virginia.gov/bill-details/20241/HB1/text/HB1/241HB1F122"
+    ],
+    [
+     "HB1",
+     "241HB1FER122",
+     "https://test.lis.virginia.gov/bill-details/20241/HB1/text/HB1ER/241HB1FER122"
+    ],
+    [
+     "HB2",
+     "241HB2F160",
+     "https://test.lis.virginia.gov/bill-details/20241/HB2/text/HB2/241HB2F160"
+    ],
+    [
+     "HB2",
+     "241HB2F122",
+     "https://test.lis.virginia.gov/bill-details/20241/HB2/text/HB2/241HB2F122"
+    ],
+    [
+     "HB2",
+     "241HB2FER122",
+     "https://test.lis.virginia.gov/bill-details/20241/HB2/text/HB2ER/241HB2FER122"
+    ]
+   ]
+  },
+  "20251": {
+   "bytes": 254452,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "header names contain quotes: ['HST_BILNO', ' \"HST_REFID\"', ' \"HST_URL\"']"
+   ],
+   "header": [
+    "HST_BILNO",
+    "HST_REFID",
+    "HST_URL"
+   ],
+   "rows": 3317,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "HST_BILNO": 0.0,
+    "HST_REFID": 0.0,
+    "HST_URL": 0.0
+   },
+   "keys": {
+    "first_column(HST_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 1667
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1548",
+     "HB1548F122",
+     "https://lis.blob.core.windows.net/files/1021145.PDF"
+    ],
+    [
+     "HB1549",
+     "HB1549F122",
+     "https://lis.blob.core.windows.net/files/1023023.PDF"
+    ],
+    [
+     "HB1549",
+     "HB1549ERF122",
+     "https://lis.blob.core.windows.net/files/1069713.PDF"
+    ],
+    [
+     "HB1549",
+     "HB1549H1F122",
+     "https://lis.blob.core.windows.net/files/1050416.PDF"
+    ],
+    [
+     "HB1550",
+     "HB1550F161",
+     "https://lis.blob.core.windows.net/files/1028368.PDF"
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 325033,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "header names contain quotes: ['HST_BILNO', ' \"HST_REFID\"', ' \"HST_URL\"']"
+   ],
+   "header": [
+    "HST_BILNO",
+    "HST_REFID",
+    "HST_URL"
+   ],
+   "rows": 4317,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "HST_BILNO": 0.0,
+    "HST_REFID": 0.0,
+    "HST_URL": 0.0
+   },
+   "keys": {
+    "first_column(HST_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 2389
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1",
+     "HB1F122",
+     "https://lis.blob.core.windows.net/files/1091483.PDF"
+    ],
+    [
+     "HB1",
+     "HB1F122",
+     "https://lis.blob.core.windows.net/files/1095197.PDF"
+    ],
+    [
+     "HB1",
+     "HB1ERF122",
+     "https://lis.blob.core.windows.net/files/1206636.PDF"
+    ],
+    [
+     "HB2",
+     "HB2ERF171",
+     "https://lis.blob.core.windows.net/files/1196086.PDF"
+    ],
+    [
+     "HB2",
+     "HB2ERF171",
+     "https://lis.blob.core.windows.net/files/1196082.PDF"
+    ]
+   ]
+  }
+ }
+}

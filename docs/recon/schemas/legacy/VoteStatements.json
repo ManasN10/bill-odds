@@ -1,0 +1,344 @@
+{
+ "era": "legacy",
+ "file": "VoteStatements",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 275,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "rows": 1,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 1,
+   "null_rate": {
+    "Bill_ID": 0.0,
+    "History_RefID": 0.0,
+    "Vote_Date": 0.0,
+    "Legislator_ID": 0.0,
+    "Recorded_Vote": 0.0,
+    "Vote_Statement": 0.0
+   },
+   "keys": {
+    "first_column(Bill_ID)": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Vote_Date": {
+     "shapes": {
+      "9999-99-99": 1
+     },
+     "min": "2022-03-10",
+     "max": "2022-03-10",
+     "example": "2022-03-10"
+    }
+   },
+   "examples": [
+    [
+     "SB0652",
+     "HC1727",
+     "2022-03-10",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Hope was recorded as not voting. Intended to vote nay."
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 1577,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "rows": 8,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 8,
+   "null_rate": {
+    "Bill_ID": 0.0,
+    "History_RefID": 0.0,
+    "Vote_Date": 0.0,
+    "Legislator_ID": 0.0,
+    "Recorded_Vote": 0.0,
+    "Vote_Statement": 0.0
+   },
+   "keys": {
+    "first_column(Bill_ID)": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Vote_Date": {
+     "shapes": {
+      "9999-99-99": 8
+     },
+     "min": "2023-02-22",
+     "max": "2023-02-24",
+     "example": "2023-02-22"
+    }
+   },
+   "examples": [
+    [
+     "HB1911",
+     "HV2226",
+     "2023-02-22",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Hope was recorded as nay. Intended to vote yea."
+    ],
+    [
+     "HB1630",
+     "HV2327",
+     "2023-02-24",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Hope was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HB1691",
+     "HV2328",
+     "2023-02-24",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Hope was recorded as not voting. Intended to vote nay."
+    ],
+    [
+     "HB1735",
+     "HV2329",
+     "2023-02-24",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Hope was recorded as not voting. Intended to vote yea."
+    ],
+    [
+     "HB2032",
+     "HV2331",
+     "2023-02-24",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Hope was recorded as not voting. Intended to vote yea."
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 158166,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "non-ascii chars: '\\xa0'x9"
+   ],
+   "header": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "rows": 118,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 118,
+   "null_rate": {
+    "Bill_ID": 0.0,
+    "History_RefID": 0.0,
+    "Vote_Date": 0.0,
+    "Legislator_ID": 0.0,
+    "Recorded_Vote": 0.0,
+    "Vote_Statement": 0.0
+   },
+   "keys": {
+    "first_column(Bill_ID)": {
+     "unique": false,
+     "duplicate_rows": 11
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Vote_Date": {
+     "shapes": {
+      "9999-99-99": 118
+     },
+     "min": "2024-01-23",
+     "max": "2024-04-17",
+     "example": "2024-02-23"
+    }
+   },
+   "examples": [
+    [
+     "SB0405",
+     "HV1121",
+     "2024-02-23",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Austin was recorded as yea. Intended to vote nay."
+    ],
+    [
+     "HB0909",
+     "HV1399",
+     "2024-03-01",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Austin was recorded as yea. Intended to vote nay."
+    ],
+    [
+     "HB1395",
+     "HV1402",
+     "2024-03-01",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Austin was recorded as yea. Intended to vote nay."
+    ],
+    [
+     "SB0093",
+     "HV1434",
+     "2024-03-04",
+     "Index and length must refer to a location within the string.\r\nParameter name",
+     " length",
+     "Delegate Austin was recorded as yea. Intended to vote nay."
+    ],
+    [
+     "SB0085",
+     "SV0077",
+     "2024-01-23",
+     "A network-related or instance-specific error occurred while establishing a conne",
+     " Named Pipes Provider, error: 40 - Could not open a connection to SQL Server)",
+     "<p class=vote>YEAS--Aird, Bagby, Boysko, Carroll Foy, Craig, Diggs, Durant,\r\nEbb"
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 14418,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_ID",
+    "History_RefID",
+    "Vote_Date",
+    "Legislator_ID",
+    "Recorded_Vote",
+    "Vote_Statement"
+   ],
+   "rows": 4,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 4,
+   "null_rate": {
+    "Bill_ID": 0.0,
+    "History_RefID": 0.0,
+    "Vote_Date": 0.0,
+    "Legislator_ID": 0.0,
+    "Recorded_Vote": 0.0,
+    "Vote_Statement": 0.0
+   },
+   "keys": {
+    "first_column(Bill_ID)": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "Vote_Date": {
+     "shapes": {
+      "9999-99-99": 4
+     },
+     "min": "2024-05-13",
+     "max": "2024-05-13",
+     "example": "2024-05-13"
+    }
+   },
+   "examples": [
+    [
+     "SB6001",
+     "SV0009",
+     "2024-05-13",
+     "A network-related or instance-specific error occurred while establishing a conne",
+     " Named Pipes Provider, error: 40 - Could not open a connection to SQL Server)",
+     "<p class=vote>YEAS--Aird, Bagby, Boysko, Carroll Foy, Craig, Deeds, DeSteph,\r\nDi"
+    ],
+    [
+     "SB6002",
+     "SV0012",
+     "2024-05-13",
+     "A network-related or instance-specific error occurred while establishing a conne",
+     " Named Pipes Provider, error: 40 - Could not open a connection to SQL Server)",
+     "<p class=vote>YEAS--Aird, Bagby, Boysko, Carroll Foy, Craig, Deeds, DeSteph,\r\nDi"
+    ],
+    [
+     "HB6001",
+     "SV0024",
+     "2024-05-13",
+     "A network-related or instance-specific error occurred while establishing a conne",
+     " Named Pipes Provider, error: 40 - Could not open a connection to SQL Server)",
+     "<p class=vote>YEAS--Aird, Bagby, Boysko, Carroll Foy, Craig, Deeds, DeSteph,\r\nDi"
+    ],
+    [
+     "HB6002",
+     "SV0026",
+     "2024-05-13",
+     "A network-related or instance-specific error occurred while establishing a conne",
+     " Named Pipes Provider, error: 40 - Could not open a connection to SQL Server)",
+     "<p class=vote>YEAS--Aird, Bagby, Boysko, Carroll Foy, Craig, Deeds, DeSteph,\r\nDi"
+    ]
+   ]
+  }
+ }
+}

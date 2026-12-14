@@ -9,6 +9,9 @@ Each decision has an ID that code comments and prompts can cite. **Owner** means
 4. **Labels.** Approve D-01: incorporated bills count as "not enacted" on the headline forecast, with a separate "policy enacted" view.
 5. **Regime handling.** Approve D-07, which replaces the fixed 5x weight on 2026.
 6. **dbt.** Plain SQL files or dbt? See D-11.
+7. **Historical range.** LIS has no files before 2023 (see D-05). Register a free LegiScan API key for a 2016-2022 backfill (Option B), or train on 2023-2025 only (Option A)?
+8. **Member party source.** LIS files carry no party codes (D-25). Use LegiScan people records or a hand-built member seed?
+9. **Odd-year carryovers.** Approve D-24: carryovers that died at the fall deadline are shown as resolved and excluded from training rows.
 
 ---
 
@@ -31,8 +34,13 @@ HB and SB only. Excluded: resolutions (HJ, HR, SJ, SR), because most are commend
 ### D-04 Raw LIS archive — owner (provider)
 The LIS terms allow keeping copies for research but not redistributing the original CSV files, so the raw archive must be private. Default: a private Cloudflare R2 bucket (S3-compatible, free tier). Alternative: a private GitHub repo. Derived tables (rates, features, forecasts) may be public.
 
-### D-05 Historical range — set in Phase 0
+### D-05 Historical range — set in Phase 0 (2026-12-14); owner choice between A and B
 Use the earliest session whose files are complete and consistent, targeting 2016 or earlier. LegiScan (CC BY 4.0) is the fallback for any session where legacy LIS files are missing. Phase 0 records the choice here.
+
+**Phase 0 finding (docs/RECON.md, Availability):** LIS CSV files exist only for 2022 (a fragment), 2023, 2024, 2025, 2026 and 2027. Every session from 1994 to 2021 returns 404 on both the legacy host and the blob, and the Internet Archive holds no older copies. The legacy "221" folder holds 2022 Special Session I, not the 2022 regular session.
+- **Option A, LIS only (the default until the owner decides):** training sessions 2023, 2024 (legacy copy) and 2025; backtest folds 2024 and 2025; one-time test 2026; production trained through 2026. Two folds are thin for choosing a model, and there is no 2020-2021 unified-government analog for D-07.
+- **Option B, LIS plus LegiScan for 2016-2022 (recommended):** restores the 2019-2025 folds and the 2020-2021 analog. Requires a free LegiScan API key, a second ingestion path, mapping LegiScan action text onto `sql/seeds/action_patterns.csv`, and an overlap check on 2023-2024 showing that both sources give the same labels.
+- `config/splits.yaml` is unchanged until the owner chooses; under A, `first_training_session` becomes 2023 and `backtest_folds` becomes [2024, 2025].
 
 ### D-06 Validation design and the one-time 2026 test — decided
 - **Backtest:** rolling origin. For each fold year 2019–2025, train on all earlier sessions and predict that year. These folds choose the model, hyperparameters, recency half-life and calibrator.
@@ -102,7 +110,58 @@ Neon Postgres, through the Vercel Marketplace integration. Supabase's free tier 
 ### D-20 Bill text source — decided
 Official LIS summaries come from `Summaries.csv`. When full text is needed, it comes from LegiScan's API (CC BY 4.0; the free tier allows 30,000 queries a month) with attribution. Bill text is not fetched through the LIS API, whose terms are personal use only.
 
+### D-21 2024 data comes from the legacy host — decided (Phase 0)
+2024 is served by both hosts. The blob copy is a migrated re-export: its History ends 2024-05-17 (the legacy copy runs to 2024-11-07), and its action wording is rewritten for 1,253 bills. Its Bills.csv `Passed` flag also disagrees with History on 112 bills, while the legacy copy agrees. Use legacylis `241` for 2024 and the blob for 2025 onward.
+
+### D-22 Same-day event order is file order — decided (Phase 0)
+History has no sequence number or time of day. In every file, each bill's rows are in non-decreasing date order. Regenerated copies keep the same order (all 443 carryover histories in 20271 match 20261 row for row), and within a day the order follows the process (report, then rereferral, then reading). `event_seq` is therefore the row's position within the bill in the source file. It is not comparable across hosts: 10 bills are ordered differently in the two 2024 copies, which is one more reason for D-21.
+
+### D-23 Live events when History is stale — decided (Phase 0), built in Phase 1
+Every blob HISTORY.CSV was last regenerated on or before 2026-07-30, and 20271 History contains no 2027 actions. Phase 1 therefore:
+1. archives every hourly fetch of the blob files from now on (private bucket), so interim and prefiling changes are captured with fetch timestamps;
+2. derives provisional events from changes in Bills.csv `Last_*_action`, `Last_*_action_date` and `Last_*_actid`, Vote.csv, Docket and Subdocket, dated by the action date (never later than the fetch time) and superseded by History rows when History catches up;
+3. adds HISTORY.CSV Last-Modified to the freshness checks. Like every other freshness failure, a stale History **stops publishing** (invariant 9): the last good forecasts stay live with a visible "stale" notice and a GitHub issue opens. The provisional path does not exempt it.
+
+Consequence: if LIS does not resume regenerating History when the session opens, forecasts freeze until it does. The provisional events from point 2 still feed the warehouse and the archive, so they are ready when publishing resumes. The freshness threshold for History during session is set in Phase 1.
+
+### D-24 Odd-year carryovers are resolved before day 1 — owner, proposed (Phase 0)
+In each of the last three carryover rounds, every carried-over HB/SB was left in committee at the fall deadline: 156 of 156 into 2023, 370 of 370 into 2025, and 429 of 429 into 2027, all dated 2026-11-17. Counting resolutions, the 2027 figure is 443 of 443.
+
+Two other 2026 counts are not carryovers, and the warehouse must not use them to define carryovers:
+- 431 bills have `Carried_over = Y` in 20261 Bills.csv. Two of them, HB496 and SB328, were reconsidered and enacted, and their flag was never cleared.
+- 434 bills have any "continued" event. This adds those two, HB994 and SB729 (also reversed and enacted), and HB30 (continued to the special session).
+
+So `is_carryover` is defined as "present in the odd-year file with an introduction date before July 1 of the prior year". It is not defined by the flag.
+
+Proposal:
+- 2027 carryovers stay in the warehouse with `is_carryover` (invariant 3) and appear on the site as resolved ("Left in committee, Nov 17, 2026"), with no forecast.
+- They are not scored, which the open-bills-only rule of D-10 already implies.
+- They are excluded from odd-year training rows.
+- Revisit only if a future carryover survives the fall deadline.
+
+### D-25 Member party is not in LIS — owner (Phase 0)
+Members.csv has house, id and name only, in both eras, and no other LIS file carries party. Patron party, majority status and party-line votes need a member-party table keyed by `member_id` (the padded `H0173` form) for every training session. Options: LegiScan people records (party, CC BY 4.0) or a hand-built public seed from the House and Senate rosters (about 140 members a session).
+
+### D-26 Recon User-Agent contact — decided (Phase 0), pending open question 1
+Phase 0 fetched with `BillOdds-Research/0.1 (+contact: placeholder-pending-owner)`. `scripts/recon/common.py` reads the `BILLODDS_CONTACT` environment variable so the real contact can be set without a code change.
+
+### D-27 A bill's outcome is its final state — decided (Phase 0), built in Phase 2
+Terminal-looking actions are sometimes undone. In 2026, 21 HB/SB had a continuance, a kill or a floor defeat followed by later progress, and 16 of them were enacted. HB496 is an example: continued on Feb 6, reconsidered on Feb 13, then Chapter 623. The label code therefore:
+1. takes each bill's outcome from its **last** terminal event, never its first;
+2. treats "Reconsidered by …" (seed event `reconsidered`) as reopening the bill;
+3. does not use Bills.csv `Carried_over` as a label or as the carryover definition (see D-24);
+4. for a bill continued into a special session (`Continued to <year> Sp. Sess.`), takes the outcome from the special-session file under the same bill number. In scope this affects only 2022 (47 bills, needed only if LegiScan adds 2022); the 2026 case, HB30, is a budget bill.
+
+Phase 2 adds a label test for each kind, using HB496, HB994, SB328 and SB729 as fixtures.
+
 ---
 
 ## Log
 _(Append dated entries here: decision ID, change, reason, who approved.)_
+- 2026-12-14 · D-05 · Filled in from Phase 0: LIS has no files before 2023; Options A and B recorded; owner to choose. · Phase 0 recon
+- 2026-12-14 · D-21, D-22, D-23, D-26 · New decisions from Phase 0 evidence (docs/RECON.md). · Phase 0 recon
+- 2026-12-14 · D-24, D-25 · Proposed, awaiting owner. · Phase 0 recon
+- 2026-12-14 · D-23 · Point 3 changed on owner review: a stale History is a freshness failure like any other and stops publishing; no exemption for the provisional path. · owner
+- 2026-12-14 · D-24 · Counts restated as HB/SB (429) with the 443/431/434 reconciliation; `is_carryover` defined by presence in the odd-year file, not the `Carried_over` flag. · Phase 0 review
+- 2026-12-14 · D-27 · New: outcome is the final state; reversed continuances and special-session continuations. · Phase 0 review
+- 2026-12-14 · D-17 · `config/session_calendar.yaml`: 2016-2026 dates added from DLS calendars and History; 20251/20261 entries moved from `verify` to `official` where History confirms them; 20271 estimates unchanged. · Phase 0 recon

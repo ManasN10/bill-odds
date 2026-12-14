@@ -1,0 +1,540 @@
+{
+ "era": "new",
+ "file": "History",
+ "sessions": [
+  "20241",
+  "20242",
+  "20251",
+  "20261",
+  "20262",
+  "20271"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "Bill_id",
+    "History_date",
+    "History_description",
+    "History_refid"
+   ],
+   "sessions": [
+    "20241",
+    "20242",
+    "20251",
+    "20261",
+    "20262",
+    "20271"
+   ]
+  }
+ ],
+ "by_session": {
+  "20241": {
+   "bytes": 5259742,
+   "encoding": "utf-8-sig",
+   "notes": [
+    "header names contain quotes: ['Bill_id', 'History_date', ' \"History_description\"', ' \"History_refid\"']"
+   ],
+   "header": [
+    "Bill_id",
+    "History_date",
+    "History_description",
+    "History_refid"
+   ],
+   "rows": 55161,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_id": 0.0,
+    "History_date": 0.0,
+    "History_description": 0.0,
+    "History_refid": 0.5082
+   },
+   "keys": {
+    "bill_id+history_date+history_description": {
+     "unique": false,
+     "duplicate_rows": 157
+    },
+    "bill_id+history_date+history_description+history_refid": {
+     "unique": false,
+     "duplicate_rows": 104
+    },
+    "first_column(Bill_id)": {
+     "unique": false,
+     "duplicate_rows": 51566
+    },
+    "full_row": {
+     "unique": false,
+     "duplicate_rows": 104
+    }
+   },
+   "date_columns": {
+    "History_date": {
+     "shapes": {
+      "9999-99-99T99:99:99": 55161
+     },
+     "min": "2023-11-20T00:00:00",
+     "max": "2024-05-17T00:00:00",
+     "example": "2023-11-20T00:00:00"
+    }
+   },
+   "examples": [
+    [
+     "HB1",
+     "2023-11-20T00:00:00",
+     "H Prefiled and ordered printed; offered 01/10/24 24100469D",
+     "HB1                 "
+    ],
+    [
+     "HB2",
+     "2023-11-20T00:00:00",
+     "H Prefiled and ordered printed; offered 01/10/24 24101034D",
+     "HB2                 "
+    ],
+    [
+     "HB3",
+     "2023-11-20T00:00:00",
+     "H Prefiled and ordered printed; offered 01/10/24 24100445D",
+     "HB3                 "
+    ],
+    [
+     "HJ1",
+     "2023-11-20T00:00:00",
+     "H Prefiled and ordered printed; offered 01/10/24 24101028D",
+     "HJ1                 "
+    ],
+    [
+     "HJ2",
+     "2023-11-20T00:00:00",
+     "H Prefiled and ordered printed; offered 01/10/24 24101042D",
+     "HJ2                 "
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 172106,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_id",
+    "History_date",
+    "History_description",
+    "History_refid"
+   ],
+   "rows": 2434,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_id": 0.0,
+    "History_date": 0.0,
+    "History_description": 0.0,
+    "History_refid": 0.4766
+   },
+   "keys": {
+    "bill_id+history_date+history_description": {
+     "unique": false,
+     "duplicate_rows": 24
+    },
+    "bill_id+history_date+history_description+history_refid": {
+     "unique": false,
+     "duplicate_rows": 9
+    },
+    "first_column(Bill_id)": {
+     "unique": false,
+     "duplicate_rows": 1903
+    },
+    "full_row": {
+     "unique": false,
+     "duplicate_rows": 9
+    }
+   },
+   "date_columns": {
+    "History_date": {
+     "shapes": {
+      "9/99/9999": 1361,
+      "9/9/9999": 725,
+      "99/99/9999": 285,
+      "99/9/9999": 63
+     },
+     "min": "10/24/2025",
+     "max": "8/28/2025",
+     "example": "5/11/2024"
+    }
+   },
+   "examples": [
+    [
+     "HB6001",
+     "5/11/2024",
+     "H Prefiled and ordered printed; offered 05/13/24 24200099D",
+     "B202421             "
+    ],
+    [
+     "HB6001",
+     "5/11/2024",
+     "H Referred to Committee on Appropriations",
+     ""
+    ],
+    [
+     "HB6001",
+     "5/13/2024",
+     "H Reported from Appropriations (22-Y 0-N)",
+     "H02V0002            "
+    ],
+    [
+     "HB6001",
+     "5/13/2024",
+     "H Read first time",
+     "                    "
+    ],
+    [
+     "HB6001",
+     "5/13/2024",
+     "H Constitutional readings dispensed (99-Y 0-N)",
+     "                    "
+    ]
+   ]
+  },
+  "20251": {
+   "bytes": 3937016,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_id",
+    "History_date",
+    "History_description",
+    "History_refid"
+   ],
+   "rows": 54136,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 4,
+   "null_rate": {
+    "Bill_id": 0.0,
+    "History_date": 0.0,
+    "History_description": 0.0,
+    "History_refid": 0.4347
+   },
+   "keys": {
+    "bill_id+history_date+history_description": {
+     "unique": false,
+     "duplicate_rows": 151
+    },
+    "bill_id+history_date+history_description+history_refid": {
+     "unique": false,
+     "duplicate_rows": 109
+    },
+    "first_column(Bill_id)": {
+     "unique": false,
+     "duplicate_rows": 50624
+    },
+    "full_row": {
+     "unique": false,
+     "duplicate_rows": 108
+    }
+   },
+   "date_columns": {
+    "History_date": {
+     "shapes": {
+      "9/99/9999": 37219,
+      "9/9/9999": 16199,
+      "99/99/9999": 701,
+      "99/9/9999": 17
+     },
+     "min": "1/1/2024",
+     "max": "9/25/2024",
+     "example": "12/4/2023"
+    }
+   },
+   "examples": [
+    [
+     "HB9",
+     "12/4/2023",
+     "H Prefiled and ordered printed; offered 01/10/24 24103918D",
+     "HB9                 "
+    ],
+    [
+     "HB9",
+     "12/4/2023",
+     "H Referred to Committee on Agriculture, Chesapeake and Natural Resources",
+     "                    "
+    ],
+    [
+     "HB9",
+     "1/15/2024",
+     "H Assigned ACNR sub: Agriculture",
+     "001                 "
+    ],
+    [
+     "HB9",
+     "1/15/2024",
+     "H Impact statement from DPB (HB9)",
+     "HB9F122.PDF         "
+    ],
+    [
+     "HB9",
+     "1/15/2024",
+     "H Impact statement from DHCD/CLG (HB9)",
+     "HB9F164.PDF         "
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 4738051,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_id",
+    "History_date",
+    "History_description",
+    "History_refid"
+   ],
+   "rows": 65414,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_id": 0.0,
+    "History_date": 0.0,
+    "History_description": 0.0,
+    "History_refid": 0.418
+   },
+   "keys": {
+    "bill_id+history_date+history_description": {
+     "unique": false,
+     "duplicate_rows": 311
+    },
+    "bill_id+history_date+history_description+history_refid": {
+     "unique": false,
+     "duplicate_rows": 263
+    },
+    "first_column(Bill_id)": {
+     "unique": false,
+     "duplicate_rows": 61769
+    },
+    "full_row": {
+     "unique": false,
+     "duplicate_rows": 263
+    }
+   },
+   "date_columns": {
+    "History_date": {
+     "shapes": {
+      "9/99/9999": 45265,
+      "9/9/9999": 19728,
+      "99/99/9999": 402,
+      "99/9/9999": 19
+     },
+     "min": "1/1/2026",
+     "max": "6/29/2026",
+     "example": "11/17/2025"
+    }
+   },
+   "examples": [
+    [
+     "HB1",
+     "11/17/2025",
+     "H Prefiled and ordered printed; Offered 01-14-2026 26101997D",
+     "26101997D"
+    ],
+    [
+     "HB1",
+     "11/17/2025",
+     "H Referred to Committee on Labor and Commerce",
+     "H14"
+    ],
+    [
+     "HB1",
+     "1/19/2026",
+     "H Placed on Labor and Commerce Agenda",
+     "5141"
+    ],
+    [
+     "HB1",
+     "1/20/2026",
+     "H Fiscal Impact Statement from Department of Planning and Budget (HB1)",
+     "HB1F122"
+    ],
+    [
+     "HB1",
+     "1/20/2026",
+     "H Reported from Labor and Commerce and referred to Appropriations (15-Y 7-N)",
+     "H14V2610034"
+    ]
+   ]
+  },
+  "20262": {
+   "bytes": 90181,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_id",
+    "History_date",
+    "History_description",
+    "History_refid"
+   ],
+   "rows": 1318,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_id": 0.0,
+    "History_date": 0.0,
+    "History_description": 0.0,
+    "History_refid": 0.4196
+   },
+   "keys": {
+    "bill_id+history_date+history_description": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "bill_id+history_date+history_description+history_refid": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "first_column(Bill_id)": {
+     "unique": false,
+     "duplicate_rows": 1018
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {
+    "History_date": {
+     "shapes": {
+      "9/99/9999": 1246,
+      "9/9/9999": 70,
+      "99/99/9999": 2
+     },
+     "min": "1/22/2026",
+     "max": "7/1/2026",
+     "example": "12/17/2025"
+    }
+   },
+   "examples": [
+    [
+     "HB30",
+     "12/17/2025",
+     "H Prefiled and ordered printed; Offered 01-14-2026 26104427D (HB30)",
+     ""
+    ],
+    [
+     "HB30",
+     "12/17/2025",
+     "H Referred to Committee on Appropriations",
+     "H02"
+    ],
+    [
+     "HB30",
+     "1/22/2026",
+     "H Budget amendments available (HB30)",
+     ""
+    ],
+    [
+     "HB30",
+     "2/19/2026",
+     "H Placed on Appropriations Agenda",
+     "5504"
+    ],
+    [
+     "HB30",
+     "2/22/2026",
+     "H Reported from Appropriations with amendment(s) (22-Y 0-N)",
+     "H02V2613506"
+    ]
+   ]
+  },
+  "20271": {
+   "bytes": 396471,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "Bill_id",
+    "History_date",
+    "History_description",
+    "History_refid"
+   ],
+   "rows": 4973,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "Bill_id": 0.0,
+    "History_date": 0.0,
+    "History_description": 0.0,
+    "History_refid": 0.2678
+   },
+   "keys": {
+    "bill_id+history_date+history_description": {
+     "unique": false,
+     "duplicate_rows": 24
+    },
+    "bill_id+history_date+history_description+history_refid": {
+     "unique": false,
+     "duplicate_rows": 22
+    },
+    "first_column(Bill_id)": {
+     "unique": false,
+     "duplicate_rows": 4530
+    },
+    "full_row": {
+     "unique": false,
+     "duplicate_rows": 22
+    }
+   },
+   "date_columns": {
+    "History_date": {
+     "shapes": {
+      "9/99/9999": 3368,
+      "9/9/9999": 1543,
+      "99/99/9999": 60,
+      "99/9/9999": 2
+     },
+     "min": "1/1/2026",
+     "max": "3/9/2026",
+     "example": "12/19/2025"
+    }
+   },
+   "examples": [
+    [
+     "HB9",
+     "12/19/2025",
+     "H Prefiled and ordered printed; Offered 01-14-2026 26101668D",
+     "26101668D"
+    ],
+    [
+     "HB9",
+     "12/19/2025",
+     "H Referred to Committee on Rules",
+     "H20"
+    ],
+    [
+     "HB9",
+     "1/30/2026",
+     "H Assigned HRUL sub: Studies Subcommittee",
+     "001"
+    ],
+    [
+     "HB9",
+     "1/31/2026",
+     "H Placed on Rules Agenda",
+     "5354"
+    ],
+    [
+     "HB9",
+     "2/2/2026",
+     "H Subcommittee recommends continuing to  (Voice Vote)",
+     ""
+    ]
+   ]
+  }
+ }
+}

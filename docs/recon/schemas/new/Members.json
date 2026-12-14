@@ -1,0 +1,379 @@
+{
+ "era": "new",
+ "file": "Members",
+ "sessions": [
+  "20241",
+  "20242",
+  "20251",
+  "20261",
+  "20262",
+  "20271"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME"
+   ],
+   "sessions": [
+    "20241",
+    "20242",
+    "20251",
+    "20261",
+    "20262",
+    "20271"
+   ]
+  }
+ ],
+ "by_session": {
+  "20241": {
+   "bytes": 6345,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME"
+   ],
+   "rows": 140,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 138
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0353",
+     "Bonita G. Anthony             "
+    ],
+    [
+     "H",
+     "H0352",
+     "Jonathan \"Jed\" Arnold         "
+    ],
+    [
+     "H",
+     "H0311",
+     "Alex Q. Askew                 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Terry L. Austin               "
+    ],
+    [
+     "H",
+     "H0333",
+     "Jason S. Ballard              "
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 6480,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME"
+   ],
+   "rows": 143,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 141
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0353",
+     "Bonita G. Anthony             "
+    ],
+    [
+     "H",
+     "H0352",
+     "Jonathan \"Jed\" Arnold         "
+    ],
+    [
+     "H",
+     "H0311",
+     "Alex Q. Askew                 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Terry L. Austin               "
+    ],
+    [
+     "H",
+     "H0333",
+     "Jason S. Ballard              "
+    ]
+   ]
+  },
+  "20251": {
+   "bytes": 6390,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME"
+   ],
+   "rows": 141,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 139
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0353",
+     "Bonita G. Anthony             "
+    ],
+    [
+     "H",
+     "H0352",
+     "Jonathan \"Jed\" Arnold         "
+    ],
+    [
+     "H",
+     "H0311",
+     "Alex Q. Askew                 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Terry L. Austin               "
+    ],
+    [
+     "H",
+     "H0333",
+     "Jason S. Ballard              "
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 6705,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME"
+   ],
+   "rows": 148,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 146
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0386",
+     " Jessica L. Anderson          "
+    ],
+    [
+     "H",
+     "H0353",
+     "Bonita G. Anthony             "
+    ],
+    [
+     "H",
+     "H0311",
+     "Alex Q. Askew                 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Terry L. Austin               "
+    ],
+    [
+     "H",
+     "H0333",
+     "Jason S. Ballard              "
+    ]
+   ]
+  },
+  "20262": {
+   "bytes": 7067,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME"
+   ],
+   "rows": 156,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 154
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0386",
+     " Jessica L. Anderson          "
+    ],
+    [
+     "H",
+     "H0353",
+     "Bonita G. Anthony             "
+    ],
+    [
+     "H",
+     "H0352",
+     "Jonathan \"Jed\" Arnold         "
+    ],
+    [
+     "H",
+     "H0311",
+     "Alex Q. Askew                 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Terry L. Austin               "
+    ]
+   ]
+  },
+  "20271": {
+   "bytes": 6345,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MBR_HOU",
+    "MBR_MBRNO",
+    "MBR_NAME"
+   ],
+   "rows": 140,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MBR_HOU": 0.0,
+    "MBR_MBRNO": 0.0,
+    "MBR_NAME": 0.0
+   },
+   "keys": {
+    "first_column(MBR_HOU)": {
+     "unique": false,
+     "duplicate_rows": 138
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "H0386",
+     " Jessica L. Anderson          "
+    ],
+    [
+     "H",
+     "H0353",
+     "Bonita G. Anthony             "
+    ],
+    [
+     "H",
+     "H0311",
+     "Alex Q. Askew                 "
+    ],
+    [
+     "H",
+     "H0253",
+     "Terry L. Austin               "
+    ],
+    [
+     "H",
+     "H0333",
+     "Jason S. Ballard              "
+    ]
+   ]
+  }
+ }
+}

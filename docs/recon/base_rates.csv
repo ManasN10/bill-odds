@@ -1,0 +1,9 @@
+source,session_code,introduced_hb_sb,introduced_hb,introduced_sb,excluded_budget,excluded_carryover_in,passed_both,passed_both_share,passed_both_hb_share,enacted,enacted_share,vetoed_flag,h_passed_both,h_enacted,h_incorporated,h_continued,h_vetoed,carried_over_flag,no_history
+legacy,20231,1904,1135,769,2,156,818,0.4296,0.3982,810,0.4254,8,818,810,36,0,8,0,0
+legacy,20241,2280,1545,735,4,0,1044,0.4579,0.4233,843,0.3697,201,1044,843,108,370,201,370,0
+blob,20241,2280,1545,735,4,0,951,0.4171,0.3909,863,0.3785,203,1044,843,108,367,201,0,0
+legacy,20242,12,2,10,4,0,1,0.0833,0.0,2,0.1667,0,2,2,0,0,0,0,0
+blob,20251,1992,1235,757,2,370,915,0.4593,0.434,720,0.3614,195,915,720,65,0,195,0,0
+blob,20261,2362,1528,834,4,0,1155,0.489,0.4745,1124,0.4759,31,1155,1124,86,429,31,431,0
+blob,20262,4,0,4,1,0,0,0.0,,0,0.0,0,0,0,0,0,0,0,4
+blob,20271,47,6,41,0,429,0,0.0,0.0,0,0.0,0,0,0,0,0,0,0,47

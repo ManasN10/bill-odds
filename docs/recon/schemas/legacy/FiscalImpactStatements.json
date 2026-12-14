@@ -1,0 +1,200 @@
+{
+ "era": "legacy",
+ "file": "FiscalImpactStatements",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "HST_BILNO",
+    "HST_REFID"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 4051,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "HST_BILNO",
+    "HST_REFID"
+   ],
+   "rows": 122,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "HST_BILNO": 0.0,
+    "HST_REFID": 0.0
+   },
+   "keys": {
+    "first_column(HST_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 77
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB0086",
+     "HB86F122.PDF        "
+    ],
+    [
+     "HB0090",
+     "HB90F161.PDF        "
+    ],
+    [
+     "HB0090",
+     "HB90FH1161.PDF      "
+    ],
+    [
+     "HB0090",
+     "HB90FS1161.PDF      "
+    ],
+    [
+     "HB0090",
+     "HB90FER161.PDF      "
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 114337,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "HST_BILNO",
+    "HST_REFID"
+   ],
+   "rows": 3464,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "HST_BILNO": 0.0,
+    "HST_REFID": 0.0
+   },
+   "keys": {
+    "first_column(HST_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 1679
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB0053",
+     "HB53F122.PDF        "
+    ],
+    [
+     "HB0053",
+     "HB53FH1122.PDF      "
+    ],
+    [
+     "HB0098",
+     "HB98F122.PDF        "
+    ],
+    [
+     "HB0105",
+     "HB105F122.PDF       "
+    ],
+    [
+     "HB0105",
+     "HB105FH1122.PDF     "
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 119683,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "HST_BILNO",
+    "HST_REFID"
+   ],
+   "rows": 3626,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "HST_BILNO": 0.0,
+    "HST_REFID": 0.0
+   },
+   "keys": {
+    "first_column(HST_BILNO)": {
+     "unique": false,
+     "duplicate_rows": 1841
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB0001",
+     "HB1F122.PDF         "
+    ],
+    [
+     "HB0001",
+     "HB1FER122.PDF       "
+    ],
+    [
+     "HB0002",
+     "HB2F160.PDF         "
+    ],
+    [
+     "HB0002",
+     "HB2F122.PDF         "
+    ],
+    [
+     "HB0002",
+     "HB2FH1160.PDF       "
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 25,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "HST_BILNO",
+    "HST_REFID"
+   ],
+   "rows": 0,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "HST_BILNO": null,
+    "HST_REFID": null
+   },
+   "keys": {},
+   "date_columns": {},
+   "examples": []
+  }
+ }
+}

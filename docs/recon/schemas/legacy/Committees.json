@@ -1,0 +1,259 @@
+{
+ "era": "legacy",
+ "file": "Committees",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "CHAMBER",
+    "COM_NAME",
+    "COM_COMNO"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 1958,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COM_NAME",
+    "COM_COMNO"
+   ],
+   "rows": 26,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COM_NAME": 0.0,
+    "COM_COMNO": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 24
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "Agriculture, Chesapeake and Natural Resources               ",
+     "H01"
+    ],
+    [
+     "H",
+     "Appropriations                                              ",
+     "H02"
+    ],
+    [
+     "H",
+     "Counties, Cities and Towns                                  ",
+     "H07"
+    ],
+    [
+     "H",
+     "Courts of Justice                                           ",
+     "H08"
+    ],
+    [
+     "H",
+     "Education                                                   ",
+     "H09"
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 1958,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COM_NAME",
+    "COM_COMNO"
+   ],
+   "rows": 26,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COM_NAME": 0.0,
+    "COM_COMNO": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 24
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "Agriculture, Chesapeake and Natural Resources               ",
+     "H01"
+    ],
+    [
+     "H",
+     "Appropriations                                              ",
+     "H02"
+    ],
+    [
+     "H",
+     "Counties, Cities and Towns                                  ",
+     "H07"
+    ],
+    [
+     "H",
+     "Courts of Justice                                           ",
+     "H08"
+    ],
+    [
+     "H",
+     "Education                                                   ",
+     "H09"
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 1884,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COM_NAME",
+    "COM_COMNO"
+   ],
+   "rows": 25,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COM_NAME": 0.0,
+    "COM_COMNO": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 23
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "Agriculture, Chesapeake and Natural Resources               ",
+     "H01"
+    ],
+    [
+     "H",
+     "Appropriations                                              ",
+     "H02"
+    ],
+    [
+     "H",
+     "Counties, Cities and Towns                                  ",
+     "H07"
+    ],
+    [
+     "H",
+     "Courts of Justice                                           ",
+     "H08"
+    ],
+    [
+     "H",
+     "Education                                                   ",
+     "H09"
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 1884,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CHAMBER",
+    "COM_NAME",
+    "COM_COMNO"
+   ],
+   "rows": 25,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CHAMBER": 0.0,
+    "COM_NAME": 0.0,
+    "COM_COMNO": 0.0
+   },
+   "keys": {
+    "first_column(CHAMBER)": {
+     "unique": false,
+     "duplicate_rows": 23
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H",
+     "Agriculture, Chesapeake and Natural Resources               ",
+     "H01"
+    ],
+    [
+     "H",
+     "Appropriations                                              ",
+     "H02"
+    ],
+    [
+     "H",
+     "Counties, Cities and Towns                                  ",
+     "H07"
+    ],
+    [
+     "H",
+     "Courts of Justice                                           ",
+     "H08"
+    ],
+    [
+     "H",
+     "Education                                                   ",
+     "H09"
+    ]
+   ]
+  }
+ }
+}

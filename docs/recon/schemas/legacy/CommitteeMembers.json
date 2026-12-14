@@ -1,0 +1,230 @@
+{
+ "era": "legacy",
+ "file": "CommitteeMembers",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 7030,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "rows": 467,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CMB_COMNO": 0.0,
+    "CMB_MBRNO": 0.0
+   },
+   "keys": {
+    "first_column(CMB_COMNO)": {
+     "unique": false,
+     "duplicate_rows": 442
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H01",
+     "H0073"
+    ],
+    [
+     "H01",
+     "H0076"
+    ],
+    [
+     "H01",
+     "H0124"
+    ],
+    [
+     "H01",
+     "H0136"
+    ],
+    [
+     "H01",
+     "H0150"
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 6790,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "rows": 451,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CMB_COMNO": 0.0,
+    "CMB_MBRNO": 0.0
+   },
+   "keys": {
+    "first_column(CMB_COMNO)": {
+     "unique": false,
+     "duplicate_rows": 426
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H01",
+     "H0073"
+    ],
+    [
+     "H01",
+     "H0076"
+    ],
+    [
+     "H01",
+     "H0124"
+    ],
+    [
+     "H01",
+     "H0136"
+    ],
+    [
+     "H01",
+     "H0150"
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 7060,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "rows": 469,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CMB_COMNO": 0.0,
+    "CMB_MBRNO": 0.0
+   },
+   "keys": {
+    "first_column(CMB_COMNO)": {
+     "unique": false,
+     "duplicate_rows": 444
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H01",
+     "H0073"
+    ],
+    [
+     "H01",
+     "H0124"
+    ],
+    [
+     "H01",
+     "H0136"
+    ],
+    [
+     "H01",
+     "H0150"
+    ],
+    [
+     "H01",
+     "H0177"
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 7060,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "CMB_COMNO",
+    "CMB_MBRNO"
+   ],
+   "rows": 469,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "CMB_COMNO": 0.0,
+    "CMB_MBRNO": 0.0
+   },
+   "keys": {
+    "first_column(CMB_COMNO)": {
+     "unique": false,
+     "duplicate_rows": 444
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "H01",
+     "H0073"
+    ],
+    [
+     "H01",
+     "H0124"
+    ],
+    [
+     "H01",
+     "H0136"
+    ],
+    [
+     "H01",
+     "H0150"
+    ],
+    [
+     "H01",
+     "H0177"
+    ]
+   ]
+  }
+ }
+}

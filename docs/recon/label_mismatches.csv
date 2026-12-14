@@ -1,0 +1,116 @@
+source,session_code,bill,bills_passed,history_enrolled,bills_enacted,history_enacted,chapter_id,last_governor_action,last_house_action,last_senate_action
+blob,20241,HB14,False,True,True,True,CHAP0165,Acts of Assembly Chapter text (CHAP0165),"Enrolled Bill communicated to Governor on March 11, 2024",Signed by President
+blob,20241,HB47,False,True,False,False,,Vetoed by Governor,House sustained Governor's veto,Signed by President
+blob,20241,HB62,False,True,True,True,CHAP0712,Acts of Assembly Chapter text (CHAP0712),Impact statement from DPB (HB62ER),Signed by President
+blob,20241,HB66,False,True,True,True,CHAP0432,Acts of Assembly Chapter text (CHAP0432),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB98,False,True,True,True,CHAP0433,Acts of Assembly Chapter text (CHAP0433),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB102,False,True,True,True,CHAP0714,Acts of Assembly Chapter text (CHAP0714),Impact statement from DPB (HB102ER),Signed by President
+blob,20241,HB212,False,True,False,False,,Vetoed by Governor,House sustained Governor's veto,Signed by President
+blob,20241,HB267,False,True,False,False,,Vetoed by Governor,House sustained Governor's veto,Signed by President
+blob,20241,HB309,False,True,True,True,CHAP0278,Acts of Assembly Chapter text (CHAP0278),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB310,False,True,True,True,CHAP0525,Acts of Assembly Chapter text (CHAP0525),Impact statement from DPB (HB310ER),Signed by President
+blob,20241,HB342,False,True,True,True,CHAP0440,Acts of Assembly Chapter text (CHAP0440),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB351,False,True,False,False,,Vetoed by Governor,House sustained Governor's veto,Signed by President
+blob,20241,HB355,False,True,True,True,CHAP0442,Acts of Assembly Chapter text (CHAP0442),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB398,False,True,False,False,,Vetoed by Governor,House sustained Governor's veto,Signed by President
+blob,20241,HB419,False,True,True,True,CHAP0722,Acts of Assembly Chapter text (CHAP0722),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB457,False,True,False,False,,Vetoed by Governor,House sustained Governor's veto,Signed by President
+blob,20241,HB509,False,True,True,True,CHAP0444,Acts of Assembly Chapter text (CHAP0444),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB555,False,True,True,True,CHAP0392,Acts of Assembly Chapter text (CHAP0392),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB576,False,True,False,False,,Vetoed by Governor,Communicated to Governor,Signed by President
+blob,20241,HB596,False,True,True,True,CHAP0198,Acts of Assembly Chapter text (CHAP0198),Impact statement from DPB (HB596ER),Signed by President
+blob,20241,HB624,False,True,False,False,,Vetoed by Governor,Communicated to Governor,Signed by President
+blob,20241,HB632,False,True,True,True,CHAP0642,Acts of Assembly Chapter text (CHAP0642),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB700,False,True,True,True,CHAP0449,Acts of Assembly Chapter text (CHAP0449),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB712,False,True,True,True,CHAP0203,Acts of Assembly Chapter text (CHAP0203),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB715,False,True,True,True,CHAP0205,Acts of Assembly Chapter text (CHAP0205),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB736,False,True,True,True,CHAP0730,Acts of Assembly Chapter text (CHAP0730),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB818,False,True,True,True,CHAP0733,Acts of Assembly Chapter text (CHAP0733),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB830,False,True,True,True,CHAP0398,Acts of Assembly Chapter text (CHAP0398),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB893,False,True,True,True,CHAP0428,Acts of Assembly Chapter text (CHAP0428),Impact statement from DPB (HB893ER),Signed by President
+blob,20241,HB909,False,True,True,True,CHAP0646,Acts of Assembly Chapter text (CHAP0646),Impact statement from DPB (HB909ER),Signed by President
+blob,20241,HB935,False,True,True,True,CHAP0460,Acts of Assembly Chapter text (CHAP0460),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB960,False,True,True,True,CHAP0462,Acts of Assembly Chapter text (CHAP0462),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB972,False,True,False,False,,Vetoed by Governor,House sustained Governor's veto,Signed by President
+blob,20241,HB1022,False,True,True,True,CHAP0542,Acts of Assembly Chapter text (CHAP0542),Impact statement from DPB (HB1022ER),Signed by President
+blob,20241,HB1083,False,True,True,True,CHAP0410,Acts of Assembly Chapter text (CHAP0410),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1087,False,True,True,True,CHAP0647,Acts of Assembly Chapter text (CHAP0647),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1098,False,True,False,False,,Vetoed by Governor,House sustained Governor's veto,Signed by President
+blob,20241,HB1108,False,True,True,True,CHAP0469,Acts of Assembly Chapter text (CHAP0469),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1125,False,True,True,True,CHAP0471,Acts of Assembly Chapter text (CHAP0471),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1174,False,True,False,False,,Vetoed by Governor,House sustained Governor's veto,Signed by President
+blob,20241,HB1261,False,True,True,True,CHAP0746,Acts of Assembly Chapter text (CHAP0746),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1269,False,True,True,True,CHAP0651,Acts of Assembly Chapter text (CHAP0651),Impact statement from DPB (HB1269ER),Signed by President
+blob,20241,HB1361,False,True,True,True,CHAP0749,Acts of Assembly Chapter text (CHAP0749),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1401,False,True,True,True,CHAP0417,Acts of Assembly Chapter text (CHAP0417),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1433,False,True,True,True,CHAP0560,Acts of Assembly Chapter text (CHAP0560),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1443,False,True,True,True,CHAP0561,Acts of Assembly Chapter text (CHAP0561),Impact statement from DPB (HB1443ER),Signed by President
+blob,20241,HB1457,False,True,True,True,CHAP0563,Acts of Assembly Chapter text (CHAP0563),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1496,False,True,True,True,CHAP0614,Acts of Assembly Chapter text (CHAP0614),"Enrolled Bill communicated to Governor on March 27, 2024",Signed by President
+blob,20241,HB1502,False,True,True,True,CHAP0660,Acts of Assembly Chapter text (CHAP0660),Impact statement from TAX (HB1502ER),Signed by President
+blob,20241,HB1504,False,True,False,False,,Vetoed by Governor,Communicated to Governor,Signed by President
+blob,20241,SB1,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB2,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB14,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB15,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB18,False,True,True,True,CHAP0490,Acts of Assembly Chapter text (CHAP0490),Signed by Speaker,Impact statement from DPB (SB18ER)
+blob,20241,SB21,False,True,True,True,CHAP0491,Acts of Assembly Chapter text (CHAP0491),Signed by Speaker,Impact statement from DPB (SB21ER)
+blob,20241,SB23,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB36,False,True,True,True,CHAP0756,Acts of Assembly Chapter text (CHAP0756),Signed by Speaker,Impact statement from DPB (SB36ER)
+blob,20241,SB47,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB54,False,True,True,True,CHAP0757,Acts of Assembly Chapter text (CHAP0757),Signed by Speaker,Impact statement from DPB (SB54ER)
+blob,20241,SB80,False,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB99,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB104,False,True,False,False,,Vetoed by Governor,Signed by Speaker,Communicated to Governor
+blob,20241,SB105,False,True,False,False,,Vetoed by Governor,Signed by Speaker,Communicated to Governor
+blob,20241,SB109,False,True,True,True,CHAP0264,Acts of Assembly Chapter text (CHAP0264),Signed by Speaker,"Enrolled Bill Communicated to Governor on March 11, 2024"
+blob,20241,SB116,False,True,True,True,CHAP0663,Acts of Assembly Chapter text (CHAP0663),Signed by Speaker,Impact statement from TAX (SB116ER)
+blob,20241,SB135,False,True,True,True,CHAP0379,Acts of Assembly Chapter text (CHAP0379),Signed by Speaker,Impact statement from DPB (SB135ER)
+blob,20241,SB194,False,True,True,True,CHAP0665,Acts of Assembly Chapter text (CHAP0665),Signed by Speaker,Impact statement from TAX (SB194ER)
+blob,20241,SB207,False,True,True,True,CHAP0581,Acts of Assembly Chapter text (CHAP0581),Signed by Speaker,Impact statement from DPB (SB207ER)
+blob,20241,SB212,False,True,False,False,,Vetoed by Governor,Signed by Speaker,Communicated to Governor
+blob,20241,SB217,False,True,True,True,CHAP0501,Acts of Assembly Chapter text (CHAP0501),Signed by Speaker,Impact statement from DPB (SB217ER)
+blob,20241,SB235,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB258,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB272,False,True,True,True,CHAP0766,Acts of Assembly Chapter text (CHAP0766),Signed by Speaker,Impact statement from DPB (SB272ER)
+blob,20241,SB273,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB274,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB313,False,True,False,False,,Vetoed by Governor,Signed by Speaker,Communicated to Governor
+blob,20241,SB314,False,True,True,True,CHAP0399,Acts of Assembly Chapter text (CHAP0399),Signed by Speaker,Impact statement from DPB (SB314ER)
+blob,20241,SB327,False,True,False,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB338,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB344,False,True,True,True,CHAP0504,Acts of Assembly Chapter text (CHAP0504),Signed by Speaker,"Enrolled Bill Communicated to Governor on March 11, 2024"
+blob,20241,SB352,False,True,True,True,CHAP0672,Acts of Assembly Chapter text (CHAP0672),Signed by Speaker,Impact statement from DPB (SB352ER)
+blob,20241,SB356,False,True,True,True,CHAP0770,Acts of Assembly Chapter text (CHAP0770),Signed by Speaker,Impact statement from DPB (SB356ER)
+blob,20241,SB357,False,True,False,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB368,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB370,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB373,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB383,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB393,False,True,False,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB399,False,True,True,True,CHAP0238,Acts of Assembly Chapter text (CHAP0238),Signed by Speaker,Impact statement from DPB (SB399ER)
+blob,20241,SB441,False,True,True,True,CHAP0508,Acts of Assembly Chapter text (CHAP0508),Signed by Speaker,Impact statement from DPB (SB441ER)
+blob,20241,SB453,False,True,True,True,CHAP0676,Acts of Assembly Chapter text (CHAP0676),Signed by Speaker,Impact statement from DPB (SB453ER)
+blob,20241,SB461,False,True,True,True,CHAP0354,Acts of Assembly Chapter text (CHAP0354),Signed by Speaker,Impact statement from DPB (SB461ER)
+blob,20241,SB488,False,True,True,True,CHAP0679,Acts of Assembly Chapter text (CHAP0679),Signed by Speaker,Impact statement from DPB (SB488ER)
+blob,20241,SB496,False,True,True,True,CHAP0624,Acts of Assembly Chapter text (CHAP0624),Signed by Speaker,Impact statement from DPB (SB496ER)
+blob,20241,SB498,False,True,True,True,CHAP0843,Acts of Assembly Chapter text (CHAP0843),Communicated to Governor,Senate concurred in Governor's recommendation (40-Y 0-N)
+blob,20241,SB504,False,True,False,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB536,False,True,True,True,CHAP0772,Acts of Assembly Chapter text (CHAP0772),Signed by Speaker,Impact statement from DPB (SB536ER)
+blob,20241,SB556,False,True,True,True,CHAP0512,Acts of Assembly Chapter text (CHAP0512),Signed by Speaker,Impact statement from TAX (SB556ER)
+blob,20241,SB585,False,True,True,True,CHAP0252,Acts of Assembly Chapter text (CHAP0252),Signed by Speaker,Impact statement from DPB (SB585ER)
+blob,20241,SB586,False,True,False,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB597,False,True,False,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB606,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB626,False,True,True,True,CHAP0683,Acts of Assembly Chapter text (CHAP0683),Signed by Speaker,Impact statement from DPB (SB626ER)
+blob,20241,SB627,False,True,True,True,CHAP0684,Acts of Assembly Chapter text (CHAP0684),Signed by Speaker,Impact statement from DPB (SB627ER)
+blob,20241,SB642,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB657,False,True,True,True,CHAP0255,Acts of Assembly Chapter text (CHAP0255),Signed by Speaker,Impact statement from DPB (SB657ER)
+blob,20241,SB696,True,True,True,False,,Vetoed by Governor,Signed by Speaker,
+blob,20241,SB710,False,True,True,True,CHAP0606,Acts of Assembly Chapter text (CHAP0606),Signed by Speaker,Impact statement from DPB (SB710ER)
+blob,20241,SB726,False,True,True,True,CHAP0519,Acts of Assembly Chapter text (CHAP0519),Signed by Speaker,Impact statement from DPB (SB726ER)
+blob,20241,SB729,False,True,False,False,,Vetoed by Governor,Signed by Speaker,Communicated to Governor
+blob,20241,SB737,False,True,True,True,CHAP0607,Acts of Assembly Chapter text (CHAP0607),Signed by Speaker,"Enrolled Bill Communicated to Governor on March 27, 2024"
+legacy,20242,HB6004,False,True,True,True,CHAP0004,Acts of Assembly Chapter text (CHAP0004),"Enrolled Bill communicated to Governor on July 18, 2024",Signed by President
+blob,20261,HB275,False,True,True,True,CHAP0098,Acts of Assembly Chapter text (CHAP0098),"Enrolled Bill communicated to Governor on March 10, 2026",
+blob,20261,SB643,True,False,False,False,,,Conference report agreed to by House (59-Y 37-N 0-A),Fiscal Impact Statement from Department of Planning and Budget (SB643)

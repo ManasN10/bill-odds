@@ -1,0 +1,259 @@
+{
+ "era": "new",
+ "file": "Amendments",
+ "sessions": [
+  "20242",
+  "20251",
+  "20261",
+  "20262",
+  "20271"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "sessions": [
+    "20242",
+    "20251",
+    "20261",
+    "20262",
+    "20271"
+   ]
+  }
+ ],
+ "by_session": {
+  "20242": {
+   "bytes": 149,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "rows": 3,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "BILL_NUMBER": 0.0,
+    "TXT_DOCID": 0.0
+   },
+   "keys": {
+    "first_column(BILL_NUMBER)": {
+     "unique": false,
+     "duplicate_rows": 1
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HJ6006         ",
+     "HJ6006AS1           "
+    ],
+    [
+     "HJ6006         ",
+     "HJ6006AS2           "
+    ],
+    [
+     "HJ6007         ",
+     "HJ6007AS1           "
+    ]
+   ]
+  },
+  "20251": {
+   "bytes": 35778,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "rows": 872,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "BILL_NUMBER": 0.0,
+    "TXT_DOCID": 0.0011
+   },
+   "keys": {
+    "first_column(BILL_NUMBER)": {
+     "unique": false,
+     "duplicate_rows": 393
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1070         ",
+     "HB1070AH            "
+    ],
+    [
+     "HB1101         ",
+     "HB1101AS            "
+    ],
+    [
+     "HB1185         ",
+     "HB1185AH            "
+    ],
+    [
+     "HB1226         ",
+     "HB1226AH            "
+    ],
+    [
+     "HB1263         ",
+     "HB1263AH            "
+    ]
+   ]
+  },
+  "20261": {
+   "bytes": 59886,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "rows": 1460,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "BILL_NUMBER": 0.0,
+    "TXT_DOCID": 0.0007
+   },
+   "keys": {
+    "first_column(BILL_NUMBER)": {
+     "unique": false,
+     "duplicate_rows": 877
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1003         ",
+     "HB1003AHC1          "
+    ],
+    [
+     "HB1003         ",
+     "HB1003AHC2          "
+    ],
+    [
+     "HB1005         ",
+     "HB1005AH1           "
+    ],
+    [
+     "HB1005         ",
+     "HB1005AHC1          "
+    ],
+    [
+     "HB1005         ",
+     "HB1005ASC1          "
+    ]
+   ]
+  },
+  "20262": {
+   "bytes": 67,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "rows": 1,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "BILL_NUMBER": 0.0,
+    "TXT_DOCID": 0.0
+   },
+   "keys": {
+    "first_column(BILL_NUMBER)": {
+     "unique": true,
+     "duplicate_rows": 0
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB30           ",
+     "HB30                "
+    ]
+   ]
+  },
+  "20271": {
+   "bytes": 5643,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "BILL_NUMBER",
+    "TXT_DOCID"
+   ],
+   "rows": 137,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "BILL_NUMBER": 0.0,
+    "TXT_DOCID": 0.0
+   },
+   "keys": {
+    "first_column(BILL_NUMBER)": {
+     "unique": false,
+     "duplicate_rows": 63
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "HB1003         ",
+     "HB1003AHC1          "
+    ],
+    [
+     "HB1003         ",
+     "HB1003AHC2          "
+    ],
+    [
+     "HB1017         ",
+     "HB1017AHC1          "
+    ],
+    [
+     "HB1023         ",
+     "HB1023AHC1          "
+    ],
+    [
+     "HB1058         ",
+     "HB1058AHC1          "
+    ]
+   ]
+  }
+ }
+}

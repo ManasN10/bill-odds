@@ -1,0 +1,288 @@
+{
+ "era": "legacy",
+ "file": "Sponsors",
+ "sessions": [
+  "20221",
+  "20231",
+  "20241",
+  "20242"
+ ],
+ "header_variants": [
+  {
+   "columns": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "sessions": [
+    "20221",
+    "20231",
+    "20241",
+    "20242"
+   ]
+  }
+ ],
+ "by_session": {
+  "20221": {
+   "bytes": 97211,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 1367,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 1228
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Barry D. Knight               ",
+     "H0206",
+     "HB0029",
+     "1001 - Chief Patron"
+    ],
+    [
+     "Barry D. Knight               ",
+     "H0206",
+     "HB0030",
+     "1001 - Chief Patron"
+    ],
+    [
+     "Timothy V. Anderson           ",
+     "H0332",
+     "HB0086",
+     "1001 - Chief Patron"
+    ],
+    [
+     "David L. Bulova               ",
+     "H0177",
+     "HB0086",
+     "1041 - Chief Co-Patron"
+    ],
+    [
+     "Kelly K. Convirs-Fowler       ",
+     "H0295",
+     "HB0086",
+     "1041 - Chief Co-Patron"
+    ]
+   ]
+  },
+  "20231": {
+   "bytes": 1159808,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 16369,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 16226
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Ronnie R. Campbell (deceased) ",
+     "H0309",
+     "HB0053",
+     "1001 - Chief Patron"
+    ],
+    [
+     "Christopher T. Head           ",
+     "H0237",
+     "HB0098",
+     "1001 - Chief Patron"
+    ],
+    [
+     "Sam Rasoul                    ",
+     "H0266",
+     "HB0105",
+     "1001 - Chief Patron"
+    ],
+    [
+     "Kaye Kory                     ",
+     "H0222",
+     "HB0105",
+     "1041 - Chief Co-Patron"
+    ],
+    [
+     "Joseph P. McNamara            ",
+     "H0308",
+     "HB0105",
+     "1041 - Chief Co-Patron"
+    ]
+   ]
+  },
+  "20241": {
+   "bytes": 1294132,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 18221,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 18080
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Jeion A. Ward                 ",
+     "H0173",
+     "HB0001",
+     "1001 - Chief Patron"
+    ],
+    [
+     "Elizabeth B. Bennett-Parker   ",
+     "H0334",
+     "HB0001",
+     "1999 - Co-Patron"
+    ],
+    [
+     "Betsy B. Carr                 ",
+     "H0212",
+     "HB0001",
+     "1999 - Co-Patron"
+    ],
+    [
+     "Nadarius E. Clark             ",
+     "H0336",
+     "HB0001",
+     "1999 - Co-Patron"
+    ],
+    [
+     "Rozia A. Henson, Jr.          ",
+     "H0365",
+     "HB0001",
+     "1999 - Co-Patron"
+    ]
+   ]
+  },
+  "20242": {
+   "bytes": 116191,
+   "encoding": "utf-8-sig",
+   "notes": [],
+   "header": [
+    "MEMBER_NAME",
+    "MEMBER_ID",
+    "BILL_NUMBER",
+    "PATRON_TYPE"
+   ],
+   "rows": 1642,
+   "rows_wrong_width": 0,
+   "wrong_width_counts": {},
+   "wrong_width_examples": [],
+   "rows_with_embedded_newline": 0,
+   "null_rate": {
+    "MEMBER_NAME": 0.0,
+    "MEMBER_ID": 0.0,
+    "BILL_NUMBER": 0.0,
+    "PATRON_TYPE": 0.0
+   },
+   "keys": {
+    "first_column(MEMBER_NAME)": {
+     "unique": false,
+     "duplicate_rows": 1502
+    },
+    "full_row": {
+     "unique": true,
+     "duplicate_rows": 0
+    }
+   },
+   "date_columns": {},
+   "examples": [
+    [
+     "Luke E. Torian                ",
+     "H0227",
+     "HB6001",
+     "1001 - Chief Patron"
+    ],
+    [
+     "Luke E. Torian                ",
+     "H0227",
+     "HB6002",
+     "1001 - Chief Patron"
+    ],
+    [
+     "Luke E. Torian                ",
+     "H0227",
+     "HB6003",
+     "1001 - Chief Patron"
+    ],
+    [
+     "Mike A. Cherry                ",
+     "H0335",
+     "HB6003",
+     "1041 - Chief Co-Patron"
+    ],
+    [
+     "Joshua G. Cole                ",
+     "H0314",
+     "HB6003",
+     "1041 - Chief Co-Patron"
+    ]
+   ]
+  }
+ }
+}
