@@ -1,0 +1,27 @@
+# Raw LIS files may not be redistributed (LIS terms); they live in a private bucket.
+data/raw/
+data/warehouse/
+# Local, non-CI runs write here so they never touch the audit log.
+data/_local/
+# CI checks out the audit-log branch here.
+audit/
+
+# Secrets
+.env
+.env.*
+web/.env
+web/.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+
+# OS
+.DS_Store
