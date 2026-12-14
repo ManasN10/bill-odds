@@ -20,8 +20,8 @@ sessions:
       prefiling_ends:           {datetime: "2027-01-13T10:00:00-05:00", status: official, source: "2026 HJ 30"}
       day_1:                    {date: 2027-01-13, status: official, source: "Constitution: second Wednesday in January; DLS calendar marks Jan 13 as day 1"}
       bill_filing_deadline:     {date: 2027-01-22, status: estimated, basis: "session day 10, as in 2025 (Jan 17) and 2026 (Jan 23)"}
-      crossover:                {date: 2027-02-09, status: estimated, basis: "session day 28, as in 2025 (Feb 4)"}
-      committee_action_deadline: {date: 2027-02-22, status: estimated, basis: "session day 41, as in 2025 (Feb 17)"}
+      crossover:                {date: 2027-02-09, status: estimated, basis: "session day 28: every odd-year DLS calendar 2007-2025 puts crossover on day 28, except 2021 (a 30-day session, day 24)"}
+      committee_action_deadline: {date: 2027-02-22, status: estimated, basis: "session day 41: every odd-year DLS calendar 2007-2025 uses day 41, except 2021"}
       adjournment_sine_die:     {date: 2027-02-27, status: estimated, basis: "46-day session"}
       governor_action_deadline: {date: 2027-03-29, status: estimated, basis: "adjournment + 30 days"}
       reconvened_session:       {date: 2027-04-07, status: estimated, basis: "sixth Wednesday after adjournment"}
@@ -35,13 +35,16 @@ sessions:
     scheduled_length_days: 60
     can_continue_bills: true
     dates:
-      day_1:                    {date: 2026-01-14, status: official, source: "DLS 2026 session calendar (HJ 29)"}
-      bill_filing_deadline:     {date: 2026-01-23, status: verify, source: "VACo key dates for 2026 session"}
-      crossover:                {date: 2026-02-17, status: verify, source: "City of Richmond crossover update, Feb 18, 2026"}
-      adjournment_sine_die:     {date: 2026-03-14, status: verify, source: "scheduled end per DLS/GMU calendars"}
-      governor_action_deadline: {date: 2026-04-13, status: verify, source: "GMU legislative calendar"}
+      day_1:                    {date: 2026-01-14, status: official, source: "DLS 2026 session calendar (HJ 29); History: first in-session actions 2026-01-14"}
+      bill_filing_deadline:     {date: 2026-01-23, status: official, source: "DLS cal2026_2.pdf: session day 10, bills filed with clerk"}
+      crossover:                {date: 2026-02-17, status: official, source: "DLS cal2026_2.pdf (day 35); History: 416 'Left in' actions dated 2026-02-18, the next day"}
+      committee_action_deadline: {date: 2026-03-09, status: official, source: "DLS cal2026_2.pdf (day 55); History: 'Left in' actions 2026-03-10"}
+      adjournment_sine_die:     {date: 2026-03-14, status: official, source: "DLS cal2026_2.pdf (day 60)"}
+      governor_action_deadline: {date: 2026-04-13, status: official, source: "History: 'Governor's Action Deadline 11:59 p.m., April 13, 2026' on 1,145 rows"}
       reconvened_session:       {date: 2026-04-22, status: official, source: "DLS 2026 session calendar"}
-    notes: "First session of the Spanberger trifecta. The 2026-28 budget (HB 30) was finished in 2026 Special Session I (20262); Phase 0 checks whether that session holds anything besides budget legislation."
+      reconvened_return_deadline: {date: 2026-05-23, status: official, source: "History: 'Governor's Action Deadline ... May 23, 2026' on bills returned after the reconvened session"}
+      carryover_action_deadline: {date: 2026-11-16, status: official, source: "DLS 2026 session calendar; LIS dates the resulting 'Left in' actions 2026-11-17 (all 443 carryovers into 20271)"}
+    notes: "First session of the Spanberger trifecta. 2026 Special Session I (20262) holds the 2026-28 budget (HB 30) plus 4 SBs and resolutions: 312 rows in Bills.csv, 4 non-budget HB/SB."
 
   "20251":
     year: 2025
@@ -50,15 +53,141 @@ sessions:
     can_continue_bills: false
     dates:
       day_1:                    {date: 2025-01-08, status: official, source: "DLS 2025 session calendar (HJ 430)"}
-      bill_filing_deadline:     {date: 2025-01-17, status: verify, source: "DLS 2025 calendar grid (session day 10)"}
-      crossover:                {date: 2025-02-04, status: official, source: "Cozen O'Connor, Jan 17, 2025; Arlington Chamber crossover report"}
-      committee_action_deadline: {date: 2025-02-17, status: verify, source: "Cozen O'Connor, Jan 17, 2025"}
+      bill_filing_deadline:     {date: 2025-01-17, status: official, source: "DLS cal2025_2.pdf: session day 10"}
+      crossover:                {date: 2025-02-04, status: official, source: "DLS cal2025_2.pdf (day 28); History: 'Left in' actions dated 2025-02-04 (377) and 2025-02-05 (260)"}
+      committee_action_deadline: {date: 2025-02-17, status: official, source: "DLS cal2025_2.pdf (day 41); History: 'Left in' actions 2025-02-18"}
       adjournment_sine_die:     {date: 2025-02-22, status: official, source: "DLS 2025 session calendar"}
-      governor_action_deadline: {date: 2025-03-24, status: verify, source: "Governor's HB 1600 amendments dated Mar 24, 2025"}
+      governor_action_deadline: {date: 2025-03-24, status: official, source: "History: 'Governor's Action Deadline ... March 24, 2025' on 873 rows (24 rows misprint the year as 2024)"}
       reconvened_session:       {date: 2025-04-02, status: official, source: "DLS 2025 session calendar"}
-    notes: "Opening business was delayed several days by the Richmond water crisis; the deadlines held."
+      reconvened_return_deadline: {date: 2025-05-02, status: official, source: "History: 'Governor's Action Deadline ... May 2, 2025' (92 rows)"}
+    notes: "Opening business was delayed several days by the Richmond water crisis; the deadlines held. Carryovers from 2024 all died at the fall deadline (History: 'Left in' 2024-11-18/19, 370 bills)."
 
-  # Phase 0 fills in every earlier session used for training (target: 2016 onward, or earlier if the
-  # files are clean). Sources: DLS calendars (https://dls.virginia.gov/pubs/calendar/cal{YYYY}_2.pdf),
-  # cross-checked against the dates of crossover-day and sine die actions in History.csv.
-  # Special case: 2021 = 20211 (Jan 13 to Feb 8) + 20212 Special Session I (from Feb 10), treated as one session.
+  "20241":
+    year: 2024
+    kind: regular
+    scheduled_length_days: 60
+    can_continue_bills: true
+    dates:
+      day_1:                    {date: 2024-01-10, status: official, source: "DLS cal2024_2.pdf"}
+      bill_filing_deadline:     {date: 2024-01-19, status: official, source: "DLS cal2024_2.pdf (day 10)"}
+      crossover:                {date: 2024-02-13, status: official, source: "DLS cal2024_2.pdf (day 35); History: 477 'Left in' actions dated 2024-02-13"}
+      committee_action_deadline: {date: 2024-03-04, status: official, source: "DLS cal2024_2.pdf (day 55)"}
+      adjournment_sine_die:     {date: 2024-03-09, status: official, source: "DLS cal2024_2.pdf (day 60)"}
+      governor_action_deadline: {date: 2024-04-08, status: official, source: "History: 'Governor's Action Deadline ... April 8, 2024' on 962 rows"}
+      reconvened_session:       {date: 2024-04-17, status: official, source: "DLS cal2024_2.pdf note"}
+      reconvened_return_deadline: {date: 2024-05-17, status: official, source: "History (55 rows)"}
+      carryover_action_deadline: {date: 2024-11-18, status: verify, source: "History in 20251: 'Left in' actions on 2024-11-18 (236) and 2024-11-19 (134)"}
+    notes: "Use the legacy-host copy (legacylis 241): the blob copy of 20241 is a migrated re-export whose History stops 2024-05-17 and whose Bills.csv Passed flags disagree with History on 112 bills."
+
+  "20231":
+    year: 2023
+    kind: regular
+    scheduled_length_days: 46
+    can_continue_bills: false
+    dates:
+      day_1:                    {date: 2023-01-11, status: official, source: "DLS cal2023_2.pdf"}
+      bill_filing_deadline:     {date: 2023-01-20, status: official, source: "DLS cal2023_2.pdf (day 10)"}
+      crossover:                {date: 2023-02-07, status: official, source: "DLS cal2023_2.pdf (day 28); History: 475 'Left in' actions dated 2023-02-07"}
+      committee_action_deadline: {date: 2023-02-20, status: official, source: "DLS cal2023_2.pdf (day 41); History records the 'Left in' actions on 2023-02-22 (102)"}
+      adjournment_sine_die:     {date: 2023-02-25, status: official, source: "DLS cal2023_2.pdf (day 46)"}
+      governor_action_deadline: {date: 2023-03-27, status: official, source: "History: 'Governor's Action Deadline ... March 27, 2023' on 819 rows"}
+      reconvened_session:       {date: 2023-04-12, status: official, source: "DLS cal2023_2.pdf note"}
+      reconvened_return_deadline: {date: 2023-05-12, status: official, source: "History (8 rows)"}
+    notes: "Carryovers from 2022 all died at the fall deadline (History: 'Left in' 2022-11-21/22, 156 bills)."
+
+  "20221":
+    year: 2022
+    kind: regular
+    scheduled_length_days: 60
+    can_continue_bills: true
+    dates:
+      day_1:                    {date: 2022-01-12, status: official, source: "DLS cal2022_2.pdf"}
+      bill_filing_deadline:     {date: 2022-01-21, status: official, source: "DLS cal2022_2.pdf (day 10)"}
+      crossover:                {date: 2022-02-15, status: official, source: "DLS cal2022_2.pdf (day 35)"}
+      committee_action_deadline: {date: 2022-03-07, status: official, source: "DLS cal2022_2.pdf (day 55)"}
+      adjournment_sine_die:     {date: 2022-03-12, status: official, source: "DLS cal2022_2.pdf (day 60)"}
+      governor_action_deadline: {date: 2022-04-11, status: estimated, basis: "adjournment + 30 days"}
+      reconvened_session:       {date: 2022-04-27, status: official, source: "DLS cal2022_2.pdf note"}
+      carryover_action_deadline: {date: 2022-11-21, status: verify, source: "History in 20231: 'Left in' actions on 2022-11-21 (86) and 2022-11-22 (70)"}
+    notes: "No usable LIS CSV history: legacylis 221 holds only 2022 Special Session I bills plus ~30 regular-session holdovers (363 rows). Dates kept for a possible LegiScan backfill (D-05)."
+
+  # 2016-2021: dates from the DLS calendar PDFs only. No LIS CSV data exists for these sessions
+  # (docs/RECON.md, Availability), so none can be checked against History yet. They are kept for a
+  # possible LegiScan backfill (D-05). governor_action_deadline = adjournment + 30 days (estimated).
+  "20211":
+    year: 2021
+    kind: regular
+    scheduled_length_days: 30
+    can_continue_bills: false
+    dates:
+      day_1:                    {date: 2021-01-13, status: official, source: "DLS cal2021_2.pdf"}
+      bill_filing_deadline:     {date: 2021-01-22, status: official, source: "DLS cal2021_2.pdf (day 10)"}
+      crossover:                {date: 2021-02-05, status: official, source: "DLS cal2021_2.pdf (day 24)"}
+      adjournment_sine_die:     {date: 2021-02-11, status: verify, source: "DLS cal2021_2.pdf shows day 30 on Feb 11; the regular session was continued as Special Session I (20212) - confirm the handoff dates against data when available"}
+      reconvened_session:       {date: 2021-04-07, status: verify, source: "not printed on cal2021_2.pdf; secondary sources"}
+    notes: "20211 + 20212 are one session (same bill numbers). The DLS calendar covers only the 30-day regular part."
+  "20201":
+    year: 2020
+    kind: regular
+    scheduled_length_days: 60
+    can_continue_bills: true
+    dates:
+      day_1:                    {date: 2020-01-08, status: official, source: "DLS cal2020_2.pdf (day 10 = Jan 17)"}
+      bill_filing_deadline:     {date: 2020-01-17, status: official, source: "DLS cal2020_2.pdf (day 10)"}
+      crossover:                {date: 2020-02-11, status: official, source: "DLS cal2020_2.pdf (day 35)"}
+      committee_action_deadline: {date: 2020-03-02, status: official, source: "DLS cal2020_2.pdf (day 55)"}
+      adjournment_sine_die:     {date: 2020-03-07, status: verify, source: "DLS cal2020_2.pdf schedule (day 60); the session was extended to finish the budget - confirm"}
+      governor_action_deadline: {date: 2020-04-11, status: verify, basis: "30 days after the actual adjournment"}
+      reconvened_session:       {date: 2020-04-22, status: official, source: "DLS cal2020_2.pdf note"}
+  "20191":
+    year: 2019
+    kind: regular
+    scheduled_length_days: 46
+    can_continue_bills: false
+    dates:
+      day_1:                    {date: 2019-01-09, status: official, source: "DLS cal2019_2.pdf"}
+      bill_filing_deadline:     {date: 2019-01-18, status: official, source: "DLS cal2019_2.pdf (day 10)"}
+      crossover:                {date: 2019-02-05, status: official, source: "DLS cal2019_2.pdf (day 28)"}
+      committee_action_deadline: {date: 2019-02-18, status: official, source: "DLS cal2019_2.pdf (day 41)"}
+      adjournment_sine_die:     {date: 2019-02-23, status: official, source: "DLS cal2019_2.pdf (day 46)"}
+      governor_action_deadline: {date: 2019-03-25, status: estimated, basis: "adjournment + 30 days"}
+      reconvened_session:       {date: 2019-04-03, status: official, source: "DLS cal2019_2.pdf note"}
+  "20181":
+    year: 2018
+    kind: regular
+    scheduled_length_days: 60
+    can_continue_bills: true
+    dates:
+      day_1:                    {date: 2018-01-10, status: official, source: "DLS cal2018_2.pdf"}
+      bill_filing_deadline:     {date: 2018-01-19, status: verify, source: "parser matched the filing text on Jan 18 (day 9); day 10 is Jan 19 - read the PDF"}
+      crossover:                {date: 2018-02-13, status: official, source: "DLS cal2018_2.pdf (day 35)"}
+      committee_action_deadline: {date: 2018-03-05, status: official, source: "DLS cal2018_2.pdf (day 55)"}
+      adjournment_sine_die:     {date: 2018-03-10, status: official, source: "DLS cal2018_2.pdf (day 60)"}
+      governor_action_deadline: {date: 2018-04-09, status: estimated, basis: "adjournment + 30 days"}
+      reconvened_session:       {date: 2018-04-18, status: official, source: "DLS cal2018_2.pdf note"}
+  "20171":
+    year: 2017
+    kind: regular
+    scheduled_length_days: 46
+    can_continue_bills: false
+    dates:
+      day_1:                    {date: 2017-01-11, status: official, source: "DLS cal2017_2.pdf"}
+      bill_filing_deadline:     {date: 2017-01-20, status: official, source: "DLS cal2017_2.pdf (day 10)"}
+      crossover:                {date: 2017-02-07, status: official, source: "DLS cal2017_2.pdf (day 28)"}
+      committee_action_deadline: {date: 2017-02-20, status: official, source: "DLS cal2017_2.pdf (day 41)"}
+      adjournment_sine_die:     {date: 2017-02-25, status: official, source: "DLS cal2017_2.pdf (day 46)"}
+      governor_action_deadline: {date: 2017-03-27, status: estimated, basis: "adjournment + 30 days"}
+      reconvened_session:       {date: 2017-04-05, status: official, source: "DLS cal2017_2.pdf note"}
+  "20161":
+    year: 2016
+    kind: regular
+    scheduled_length_days: 60
+    can_continue_bills: true
+    dates:
+      day_1:                    {date: 2016-01-13, status: official, source: "DLS cal2016_2.pdf"}
+      bill_filing_deadline:     {date: 2016-01-22, status: official, source: "DLS cal2016_2.pdf (day 10)"}
+      crossover:                {date: 2016-02-16, status: official, source: "DLS cal2016_2.pdf (day 35)"}
+      committee_action_deadline: {date: 2016-03-07, status: official, source: "DLS cal2016_2.pdf (day 55)"}
+      adjournment_sine_die:     {date: 2016-03-12, status: official, source: "DLS cal2016_2.pdf (day 60)"}
+      governor_action_deadline: {date: 2016-04-11, status: estimated, basis: "adjournment + 30 days"}
+      reconvened_session:       {date: 2016-04-20, status: official, source: "DLS cal2016_2.pdf note"}

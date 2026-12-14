@@ -4,9 +4,14 @@
 # Budget bill numbers change every year, so never hardcode them in code.
 
 budget_bills:
+  # Confirmed in Phase 0 from Bills.csv titles ("Budget Bill.") for every session with LIS data.
+  "20231": [HB1400, SB800]            # 2023 amendments to the 2022-24 budget (HB 1400 became Chapter 769)
+  "20241": [HB29, HB30, SB29, SB30]   # 2024 caboose and 2024-26 biennial budget; none got a chapter in 20241
+  "20242": [HB6001, HB6002, SB6001, SB6002]  # 2024 Special Session I: the 2024-26 budget was finished here
   "20251": [HB1600, SB800]            # 2025 amendments to the 2024-26 budget (HB 1600 became Chapter 725)
-  "20261": [HB29, HB30, SB29, SB30]   # 2026 caboose (HB 29 became Chapter 7) and the 2026-28 biennial budget; SB29 and SB30: verify
-  "20271": []                         # Fill in once the 2027 budget bills are introduced (title "Budget Bill")
+  "20261": [HB29, HB30, SB29, SB30]   # 2026 caboose (HB 29, Chapter 7) and 2026-28 budget (HB 30; Bills.csv shows CHAP0001)
+  "20262": [HB30]                     # 2026 Special Session I: HB 30 finished here; Bills.csv also shows CHAP0001
+  "20271": []                         # none introduced yet (Bills.csv, 2026-12-14); fill when the title "Budget Bill" appears
 
 # Other exclusions, each with a written reason. Keep this list short.
 other: []

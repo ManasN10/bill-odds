@@ -1,0 +1,141 @@
+pattern,event_type,chamber_scope,milestone,terminal_class,is_vote_bearing,notes
+^Prefiled and ordered printed,prefiled,HS,none,none,false,first event of a prefiled bill; text carries the offered date and LIS draft id
+^Presented and ordered printed,introduced,HS,none,none,false,introduced during session
+^Prefiled and laid on (?:Speaker's table|Clerk's desk),prefiled,HS,none,none,false,variant used for some prefiled bills
+^Presented and laid on Speaker's table,introduced,H,none,none,false,
+^Presented(?: <DOC>|$|\b),introduced,HS,none,none,false,
+^Introduced bill reprinted,text_version,HS,none,none,false,
+^(?:Substitute|Engrossed|Enrolled) bill reprinted,text_version,HS,none,none,false,
+^(?:Committee|Floor) substitute posted to LIS only,text_version,HS,none,none,false,
+^Referred to (?:Committee (?:on|for) (?:the )?)?[A-Z],referred,HS,none,none,false,committee name follows; join through dim_committee_crosswalk
+^Rereferred to ,rereferred,HS,none,none,false,often to House Appropriations or Senate Finance and Appropriations
+^(?:Re)?[Rr]eferred from [^<]*?(?: <VOTE>)?$,rereferred,HS,none,none,false,'Referred from X' without a destination; the destination appears in a neighboring 'Referred to' row
+^(?:Re)?referred from .* to ,rereferred,HS,none,none,false,
+^Moved from .* due to a change of the committee name,committee_renamed,HS,none,none,false,administrative; not a rereferral
+^Assigned (?:to )?.*\bsub\b|^Assigned .*Subcommittee,assigned_subcommittee,HS,none,none,false,
+^(?:Impact statement|Fiscal impact review|Racial and ethnic impact statement|Fiscal Impact statement) from,impact_statement,HS,none,none,false,DPB/TAX/SCC/VCSC/etc fiscal or impact statement
+^Subcommittee recommends reporting with (?:substitute|amendment),subcommittee_report_amended,HS,none,none,true,
+^Subcommittee recommends reporting,subcommittee_report,HS,none,none,true,
+^Subcommittee recommends referring to,subcommittee_refer,HS,none,none,true,
+^Subcommittee recommends laying on the table,subcommittee_table,HS,none,none,true,
+^Subcommittee recommends passing by indefinitely,subcommittee_pbi,HS,none,none,true,
+^Subcommittee recommends continuing,subcommittee_continue,HS,none,none,true,
+^Subcommittee recommends incorporating,subcommittee_incorporate,HS,none,none,true,the full committee's Incorporated by action is the terminal event
+^Subcommittee recommends striking,subcommittee_strike,HS,none,none,true,
+^Subcommittee recommends no action,subcommittee_no_action,HS,none,none,true,
+^Subcommittee recommends,subcommittee_other,HS,none,none,true,
+^Subcommittee failed to (?:recommend|report),subcommittee_failed,HS,none,none,true,
+^Reported from .* with (?:substitute|amendment),committee_reported_amended,HS,M1,none,true,M1 only for the first committee report in the origin chamber
+^Reported (?:without recommendation )?from ,committee_reported,HS,M1,none,true,M1 only for the first committee report in the origin chamber
+^Failed to report .*\(defeated\),committee_defeated,HS,none,failed,true,killed by committee vote
+^Passed by indefinitely in ,committee_pbi,HS,none,failed,true,'with letter' variant also kills the bill
+^Continued to <N> Sp\. Sess\.,continued_to_special_session,HS,none,continued,false,2024: bills continued to 2024 Special Session I by resolution
+^Continued to <N> (?:with .* )?in ,continued,HS,none,continued,false,even years only; reappears next year under the same number
+^Left in ,left_in_committee,HS,none,failed,false,explicit action dated at the deadline (crossover or the fall carryover deadline); carries a History_refid but no tally
+^Tabled in ,committee_tabled,HS,none,none,true,not terminal by itself; dies at the deadline
+^Laid on the table|^Tabled,tabled,HS,none,none,false,
+^Incorporated by ,incorporated,HS,none,incorporated,true,surviving bill and patron in parentheses: (<BILL>-Patron)
+^Incorporates ,incorporates_other,HS,none,none,false,on the surviving bill; names the absorbed bill
+^Stricken at (?:the )?request of (?:the )?patron,stricken,HS,none,failed,false,
+^Stricken from (?:the )?(?:docket|calendar),stricken,HS,none,failed,true,
+^Discharged from ,discharged,HS,none,none,false,
+^Recommitted to ,recommitted,HS,none,none,false,
+^Continued to next session in ,continued,HS,none,continued,false,new-era wording (2025+); even years only
+^Continued pursuant to House Rule <N> to <N> in ,continued,H,none,continued,false,new-era wording; verify
+^Placed on .* Agenda,placed_on_agenda,HS,none,none,false,new-era (2025+): committee or subcommittee docket; History_refid is the agenda id. Candidate 'hearing scheduled' feature
+^Placed on (?:House|Senate) Calendar,placed_on_calendar,HS,none,none,false,
+^Moved from (?:Uncontested|Regular) Calendar to,calendar_move,HS,none,none,false,
+"^(?:House|Senate) (?:sub)?committee(?: amendments)? offered|^Floor [Oo]ffered|^(?:House|Senate) (?:sub)?committee, floor amendments and substitutes (?:offered|adopted)",amendments_offered,HS,none,none,false,
+^(?:Senator|Delegate) .*(?:Substitute|Amendments?|Floor amendments?)(?: (?:agreed to|rejected)|$),floor_amendment,HS,none,none,false,new-era: floor substitute or amendment named for its member
+"^[A-Z][A-Za-z ,]+ (?:Substitute|Amendments?)(?: (?:agreed to|rejected))?(?: <VOTE>| \(Voice Vote\))?$",committee_changes_floor_vote,HS,none,none,false,new-era: '<Committee> Substitute agreed to'
+^Committee amendment [Ii]tem,budget_amendment_vote,HS,none,none,true,
+^Failed to report from ,committee_failed_to_report,HS,none,none,true,new-era: a failed motion to report; not always the last word (check the next action); left_in_committee or the deadline settles it
+^Conference Report released,conference_step,HSG,none,none,false,
+^(?:House|Senate) Conferees:,conference_step,HS,none,none,false,
+^Governor's Recommendation$,governor_amendments_returned,HSG,none,none,false,new-era: governor returned the bill with amendments; History_refid is the governor document id
+^Governor's Veto Received by,veto_received,HS,none,none,false,new-era; the veto itself is 'Vetoed by Governor'
+^Governor's (?:amendment|recommendation|Recommendation)s? (?:nos?\.? |#)?<N>.*(?:agreed to|rejected|passed by),governor_amendment_vote,HS,none,none,true,new-era: votes on numbered governor amendments
+^Governor's Signature Explanation,other,HSG,none,none,false,
+^Blank Action,blank,HSG,none,none,false,
+^Election of|^Elected by|^Suspend ,procedural,HS,none,none,false,
+^Read first time,read_first,HS,none,none,false,
+^Read second time and engrossed,read_second_engrossed,HS,none,none,false,
+^Read second time,read_second,HS,none,none,false,
+^Read third time and passed (?:House|Senate),passed_chamber,HS,M2,none,true,M2 in the origin chamber; second-chamber passage is a step toward M3
+^Read third time and defeated,floor_defeated,HS,none,failed,true,reconsideration is possible but rare
+^Read third time,read_third,HS,none,none,false,
+^Passed (?:House|Senate)\b,passed_chamber,HS,M2,none,true,includes 'with substitute/amendments' and BLOCK VOTE forms
+^Defeated by (?:House|Senate),floor_defeated,HS,none,failed,true,reconsideration is possible but rare
+^Engrossment refused by (?:House|Senate),floor_defeated,HS,none,failed,true,
+^Rejected by (?:House|Senate),floor_defeated,HS,none,failed,true,verify per bill: also used for resolutions
+^Failed to pass(?: in (?:House|Senate))?,floor_defeated,HS,none,failed,true,
+^Engrossed(?: by (?:House|Senate))?(?: |$),engrossed,HS,none,none,false,
+^Reengrossed by,engrossed,HS,none,none,false,
+^Engrossment reconsidered,engrossment_reconsidered,HS,none,none,true,
+^Printed as (?:re)?engrossed,text_version,HS,none,none,false,
+^(?:(?:Second|Third) )?Constitutional readings? dispensed,reading_dispensed,HS,none,none,false,vote tally sometimes attached
+^Readings? (?:of .* )?waived,reading_waived,HS,none,none,false,
+^(?:Committee on .* )?[Cc]ommittee (?:substitute|amendments?) (?:agreed to|rejected),committee_changes_floor_vote,HS,none,none,false,
+^Committee on .* (?:substitute|amendments?) (?:agreed to|rejected),committee_changes_floor_vote,HS,none,none,false,
+"^[A-Z][A-Za-z ,]+ Committee (?:substitute|amendments?) (?:agreed to|rejected)",committee_changes_floor_vote,S,none,none,false,Senate wording: '<Committee> Committee substitute agreed to'
+^Committee substitute reconsidered,procedural,HS,none,none,true,
+^(?:Contested|Uncontested) committee amendment,budget_amendment_vote,HS,none,none,true,budget bills mostly
+^(?:Committee|Floor|Conference|Governor's) substitute printed,text_version,HSG,none,none,false,
+^Substitute (?:bill )?by (?:Delegate|Senator),floor_substitute,HS,none,none,false,
+^Amendments? (?:#<N> )?by (?:Delegate|Senator),floor_amendment,HS,none,none,false,
+^Floor amendments?,floor_amendment,HS,none,none,false,
+^Amendment #?<N>,floor_amendment,HS,none,none,false,
+"^(?:House|Senate) (?:committee|subcommittee|committee, floor) amendments and substitutes offered",amendments_offered,HS,none,none,false,
+^Bill text as passed,text_version,HS,none,none,false,
+^Placed on (?:the )?Calendar,placed_on_calendar,HS,none,none,false,
+^Passed by for the day,passed_by_for_day,HS,none,none,false,a delay; not a kill
+^Passed by temporarily,passed_by_for_day,HS,none,none,false,a delay; not a kill
+^Passed by until,passed_by_for_day,HS,none,none,false,a delay; not a kill
+^Taken up,taken_up,HS,none,none,false,
+^Laid on (?:Clerk's Desk|Speaker's table),laid_on_desk,HS,none,none,false,
+^Received$|^Received from,received,HS,none,none,false,arrival in the second chamber
+^VOTE: ?,vote_record,HS,none,none,true,the recorded roll call behind the neighboring action; History_refid joins to Vote.csv
+^BLOCK VOTE,vote_record,HS,none,none,true,
+^(?:House|Senate) (?:substitute|amendments?) (?:agreed to|rejected|disagreed to) by (?:House|Senate),concurrence_vote,HS,none,none,true,
+^(?:House|Senate) substitute with amendments? (?:agreed to|rejected|disagreed to) by (?:House|Senate),concurrence_vote,HS,none,none,true,
+^(?:House|Senate) (?:concurred|insisted|receded|acceded)(?! in Governor's),conference_step,HS,none,none,true,
+^(?:House|Senate) requested (?:a |second )?conference committee,conference_step,HS,none,none,false,
+^(?:Second )?[Cc]onferees appointed,conference_step,HS,none,none,false,
+^(?:Delegates|Senators): ,conference_step,HS,none,none,false,names of conferees
+^Conference report agreed to by (?:House|Senate),conference_report_agreed,HS,none,none,true,needed for M3 when the bill went to conference
+^Conference report rejected,conference_report_rejected,HS,none,none,true,
+^Amended by conference committee,conference_amended,C,none,none,false,
+^Enrolled(?:s<N>)?(?: \(<BILL>\))?$,enrolled,HS,M3,none,false,passed both chambers in the same form; 'Enrolleds7210' is a real LIS typo (2023 SB1453)
+^Enrolled Bill [Cc]ommunicated to Governor|^Communicated to Governor,sent_to_governor,HS,none,none,false,
+^Signed by (?:Speaker|President),signed_presiding_officer,HS,none,none,false,
+^Reenrolled,reenrolled,HS,none,none,false,after governor's amendments are accepted
+^Governor's Action Deadline,governor_deadline_notice,G,none,none,false,text carries the deadline date and time
+^Approved by Governor\s*-\s*Chapter\s*<N>,governor_approved,G,M4,enacted,false,primary label source; chapter number in text
+"^Enacted, Chapter <N>",enacted_reenrolled,HSG,M4,enacted,false,law after the General Assembly accepts the governor's recommendation (Art. V §6); no second signature
+^Acts of Assembly Chapter text,chapter_text,G,M4,enacted,false,corroborates the chapter number
+^Became law without (?:the )?(?:governor's )?signature|^Law without signature,law_without_signature,HSG,M4,enacted,false,
+^Vetoed by Governor,vetoed,G,none,none,false,not terminal: reconvened session may override; sustained or no override -> failed
+^(?:House|Senate) sustained Governor's veto,veto_sustained,HS,none,failed,true,
+^(?:House|Senate) overrode Governor's veto|^Veto overridden,veto_overridden,HS,none,none,true,needs both chambers; enactment still shows a chapter
+^Governor's recommendation received by,governor_amendments_received,HS,none,none,false,pending until the reconvened session
+^(?:House|Senate) (?:concurred in|rejected) Governor's recommendations?,governor_amendment_vote,HS,none,none,true,
+^Governor's recommendations? adopted(?: in-part)?,governor_amendments_adopted,G,none,none,false,
+^(?:(?:House|Senate) (?:concurred in|rejected) )?Governor's Amendment,governor_amendment_vote,HS,none,none,true,includes 'Governor's Amendment #<N> Passed by for the day'
+^Passed in enrolled form,veto_override_vote,HS,none,none,true,the veto-override roll call ('Passed in enrolled form rejected' = override failed); needs 2/3 of members present
+^Reconsideration of Governor's recommendation,governor_amendment_vote,HS,none,none,true,
+^Emergency clause,emergency_clause,HSG,none,none,false,
+^Stricken from (?:House|Senate) calendar,stricken_from_calendar,HS,none,none,false,removed from the floor calendar; verify whether terminal in Phase 2
+^of adjournment of the,continuation_line,G,none,none,false,second half of a description split across two History rows (legacy); merge with the row above
+^$,blank,HSG,none,none,false,description is only a chamber marker
+^Title replaced,title_replaced,HS,none,none,false,
+^No further action taken,no_further_action,HS,none,failed,false,died without action at adjournment or reconvened session; verify per bill
+^Chair votes,procedural,HS,none,none,false,
+^Reconsidered by ,reconsidered,HS,none,none,false,"a committee reopened its own earlier action, such as a continuance (2026 HB496, SB328); later actions decide the outcome"
+^Pending question|^Motion |^Rules suspended|^Unanimous consent|^Reconsider|^Requires <N>,procedural,HS,none,none,false,
+^Election by|^Budget amendments available,other,HS,none,none,false,mostly resolutions and budget bills
+^Committee (?:substitute|amendments?)(?: #<N>(?: and #<N>)*)?(?: from .*?)? (?:agreed to|rejected|reconsidered)|^Committee amendments$|^Committee [A-Z].* substitute rejected,committee_changes_floor_vote,HS,none,none,false,variants: numbered amendments; 'from <committee>'; missing 'on'
+^(?:House|Senate) amendments? #<N>.*(?:agreed to|rejected) by (?:House|Senate),concurrence_vote,HS,none,none,true,
+^Introduced at the request of (?:the )?Governor,governor_request,HS,none,none,false,candidate feature: governor's bill
+^Amendments specific and severable|^Waived reading,procedural,HS,none,none,false,
+^Assigned Chapter <N>,resolution_chapter,HS,none,none,false,joint resolutions (constitutional amendments) only; out of scope
+^A?Agreed to by (?:House|Senate),resolution_agreed,HS,none,none,false,resolutions only (out of scope)
