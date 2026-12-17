@@ -419,6 +419,35 @@ the patterns, and lists bill-level disagreements in `docs/recon/label_mismatches
   - the House and Senate clerks' member rosters;
   - a hand-built seed of about 200 members a session.
 - The config's veto figures reconcile with LIS as described in Special cases (2024: 201; 2025: 157 + 38; 2026: 8 + 23).
+- **Decision (2026-12-17, D-25):** party comes from LegiScan people records for every session, 2016-2027.
+
+**Party spot-check against the official rosters (D-25).** *Roster side done 2026-12-17; the LegiScan side waits for Phase 1 ingestion.*
+- **Why a spot-check.** Members.csv has no party column in any session (legacy: `MBR_HOU`, `MBR_MBRNO`, `MBR_NAME`, `MBR_MBRID`; new: the first three), so LegiScan party cannot be checked against LIS. The owner chose to check 10 members against the official rosters instead.
+- **Sample.** `scripts/recon/party_spot_check_sample.py` draws it from the 2027 Members.csv with a fixed seed (20271): 6 House and 4 Senate members, in `docs/recon/party_spot_check_sample.csv`. Rerunning the script gives the same file. The members were drawn before any party was looked up, and the draw was not repeated.
+- **Official sources, read 2026-12-17:**
+  - **House:** each delegate's detail page, `https://house.vga.virginia.gov/members/{member_id}`. The list page (`/members`, headed "Members of the 2026 Virginia House of Delegates") prints no party, but the detail pages and the member table (`/member_table`) do. The 2027 House is the one elected in November 2025, so it is the same membership.
+  - **Senate:** the roster at `https://apps.senate.virginia.gov/Senator/index.php`.
+
+| member_id | Chamber | Name (Members.csv) | Name on official page | District | Official party | LegiScan party | Match |
+|---|---|---|---|---|---|---|---|
+| H0266 | House | Sam Rasoul | Sam Rasoul | 38 | D | _pending_ | _pending_ |
+| H0328 | House | Scott A. Wyatt | Scott A. Wyatt | 60 | R | _pending_ | _pending_ |
+| H0351 | House | Holly M. Seibold | Holly M. Seibold | 12 | D | _pending_ | _pending_ |
+| H0372 | House | Destiny LeVere Bolling | Destiny L. LeVere Bolling | 80 | D | _pending_ | _pending_ |
+| H0389 | House | Nicole Cole | Nicole Cole | 66 | D | _pending_ | _pending_ |
+| H0408 | House | Sonia Vasquez Luna | Sonia Vásquez Luna | 20 | D | _pending_ | _pending_ |
+| S0019 | Senate | L. Louise Lucas | L. Louise Lucas | 18 | Democrat | _pending_ | _pending_ |
+| S0067 | Senate | Mamie E. Locke | Mamie E. Locke | 23 | Democrat | _pending_ | _pending_ |
+| S0132 | Senate | Luther Cifers, III | Luther H. Cifers III | 10 | Republican | _pending_ | _pending_ |
+| S0135 | Senate | Elizabeth B. Bennett-Parker | Elizabeth Bennett-Parker | 39 | Democrat | _pending_ | _pending_ |
+
+- **Sample mix.** The draw gave 8 D and 2 R. With 6 drawn from a 64-36 House and 4 from a 21-19 Senate, the expected number of Republicans is 4.06, and 2 or fewer happens with probability 0.147 (hypergeometric in each chamber). So this mix is ordinary chance, and the draw stands.
+- **What the roster read also confirms:**
+  - **Senate totals.** The roster lists 40 senators, 21 Democrat and 19 Republican, which matches `config/political_context.yaml` (`senate_seats: "21-19"`).
+  - **House totals** were not counted: the member table was too long to read in full.
+  - **Member ids.** The House detail-page addresses use the LIS `member_id` (`H0266` and so on), which confirms that LIS ids are the House's own member numbers.
+  - **Names** differ only in form: middle initials, an accent, and "III" with or without a comma. Crosswalk matching on names must allow for this.
+- **Still to do (Phase 2).** Fill in the LegiScan columns. Any party mismatch is investigated and listed here, together with any correction in `sql/seeds/member_party_overrides.csv` and its source. A real mismatch (not a naming difference) means all 140 members of 2027 get checked against the House member table and the Senate roster.
 
 **Budget bills.** `config/excluded_bills.yaml` is filled for 20231, 20241, 20242, 20251, 20261, 20262. They were confirmed by the title "Budget Bill." in Bills.csv. The config's guesses SB29 and SB30 (2026) are confirmed. 20271 has none yet.
 
