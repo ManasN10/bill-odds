@@ -1,0 +1,28 @@
+{
+ "roll_call": {
+  "absent": 0,
+  "bill_id": 101,
+  "chamber": "H",
+  "chamber_id": 7,
+  "date": "2026-12-02",
+  "desc": "House: Subcommittee recommends reporting (5-Y 0-N)",
+  "nay": 1,
+  "nv": 0,
+  "passed": 1,
+  "roll_call_id": 501,
+  "total": 2,
+  "votes": [
+   {
+    "people_id": 1,
+    "vote_id": 1,
+    "vote_text": "Yea"
+   },
+   {
+    "people_id": 2,
+    "vote_id": 2,
+    "vote_text": "Nay"
+   }
+  ],
+  "yea": 1
+ }
+}

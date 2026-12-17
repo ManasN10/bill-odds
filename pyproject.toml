@@ -31,6 +31,10 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The repo root is on the path so tests can import the ingest package (the project is not installed).
+pythonpath = ["."]
+# Network tests are skipped by default; run them with `-m network`.
+addopts = "-m 'not network'"
 markers = [
     "slow: long-running tests",
     "network: tests that touch the network",

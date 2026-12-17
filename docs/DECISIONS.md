@@ -271,6 +271,21 @@ Phase 2 adds a label test for each kind, using HB496, HB994, SB328 and SB729 as 
 - **Missing roll calls.** A History vote event without a matching roll call is allowed; in 2025, 93.4% join. The tally still comes from the action text (D-29). Member-level features such as party-line voting are null, with `has_roll_call = false`, and a test covers this case.
 - **Join rate.** Each warehouse build logs the join rate for every session. Phase 2 sets the 2027 alert threshold.
 
+### D-33 Phase 1 ingestion details — decided 2026-12-17 (Phase 1, sections 1.1-1.4)
+Choices made while building `ingest/`, each from what the real files showed:
+1. **LIS sessions ingested** are exactly the D-05 table: legacy `231` and `241`, blob 20251, 20261 and 20271. 2024 Special Session I (20242) and 2026 Special Session I (20262) are not ingested: they hold budget bills (out of scope), four 2026 SBs filed after the 2027 scope was set, and no continuation a label depends on. Add them through `ingest/sources.py` if that changes.
+2. **LegiScan session names** are short (`2021 Special I`, not "Special Session I"). The mapping matches name, year and the `special` flag together and fails on a missing or ambiguous session; it is checked against the live dataset list (RECON, "LegiScan").
+3. **The Sponsors quote repair applies to both eras.** RECON listed the `"1" - Chief Patron` defect for the new era only; the legacy files have it too (`"1001" - Chief Patron`), hidden in Phase 0 by a lenient reader. It is the only repair any in-scope file needs. Every other malformed line fails the strict parse and therefore the contract.
+4. **Contracts are generated, then frozen.** `scripts/gen_contracts.py` derives each rule from the real in-scope files. `nullable: false` means the column was never blank in any in-scope session. Accepted values for flag columns are those observed. The primary key is the first candidate that is unique in every session. Two candidates failed and were widened, for real reasons:
+   - blob Sponsors: one member can be listed twice on a bill (`1 - Chief Patron` and `4 - Offered`), so the key includes `PATRON_TYPE`;
+   - blob FiscalImpactStatements: one statement id can have several PDF versions, so the key includes `HST_URL`.
+
+   Row bounds: a closed session must reach half its smallest observed count. Bills, History, Vote, Sponsors, Summaries and Amendments in the live session may not shrink by more than 1% between validated pulls. Regenerating a frozen contract needs `--force` and an entry here.
+5. **LegiScan contracts warn on unknown fields.** A required field that is missing, or a field with the wrong JSON type, fails the contract. A new, unknown field is logged as a warning, because LegiScan has added optional fields over time (`alt_*`, `event_hash`, `bioguide_id`), and a new field cannot break bronze, which keeps every value. A missing CSV column still fails, as the prompt requires.
+6. **Bronze typing.** Date and datetime columns are parsed with the era's single format and stored typed, with the original text kept as `<column>_raw`. Everything else stays text exactly as written, padding included. Vote.csv becomes one row per (roll call, member), with `line_number` and `member_position`; a roll call with no member votes keeps one row. LegiScan nested lists other than history, sponsors, texts and votes are kept as JSON text columns (`*_json`) on `legiscan_bills`, so no value is lost. Bronze files also carry `session_code` as a column, so readers should set `hive_types_autocast=false` (DuckDB otherwise reads the folder value as an integer).
+7. **Redaction covers library logs.** httpx logs every request URL at INFO, query string included. A logging filter on the `httpx` and `httpcore` loggers passes every record through `redact`, and a test sets a fake key and searches all logs, the manifest and the error text for it.
+8. **A minimal `ingest/run.py` was built ahead of section 1.6** so the backfill could start: `--sessions`, `--files`, `--legiscan-sessions`, `--backfill`, `--force` and `--dry-run`, with exit codes 0, 2 and 3. The rest of 1.6 is still to do.
+
 ---
 
 ## Log
@@ -296,3 +311,4 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-17 · D-25 · Party is verified by a 10-member spot-check against the official rosters (owner), replacing the three checks; the roster side is in RECON. The majority-party build check is kept pending the owner's word. · owner
 - 2026-12-17 · D-24 · Approval confirmed again (already recorded). · owner
 - 2026-12-17 · D-25 · Owner keeps both party checks: the 10-member roster spot-check (2027) and the majority-party build check (2016-2027). · owner
+- 2026-12-17 · D-33 · New: Phase 1 ingestion details (sessions ingested, LegiScan name mapping, Sponsors repair in both eras, generated-then-frozen contracts, bronze typing, log redaction, early CLI). · Phase 1

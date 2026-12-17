@@ -1,0 +1,26 @@
+{
+ "person": {
+  "ballotpedia": "",
+  "committee_id": 0,
+  "committee_sponsor": 0,
+  "district": "SD-002",
+  "first_name": "Example",
+  "ftm_eid": 0,
+  "knowwho_pid": 0,
+  "last_name": "Person2",
+  "middle_name": "",
+  "name": "Example Person 2",
+  "nickname": "",
+  "opensecrets_id": "",
+  "party": "R",
+  "party_id": "2",
+  "people_id": 2,
+  "person_hash": "hash2",
+  "role": "Sen",
+  "role_id": 2,
+  "state_federal": 0,
+  "state_id": 46,
+  "suffix": "",
+  "votesmart_id": 0
+ }
+}
