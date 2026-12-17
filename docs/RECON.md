@@ -13,6 +13,7 @@ script in `scripts/recon/` and a file in `docs/recon/`; rerun them to refresh.
 | `base_rates.py` | `base_rates.csv`, `label_mismatches.csv` | Base rates |
 | `special_cases.py` | `checks.json` | Freshness, Special cases, Timestamp classification, Identity |
 | `fetch_calendars.py`, `parse_calendars.py` | `calendar_days.csv`, `calendar_notes.csv` | Calendar |
+| `legiscan_profile.py` (Phase 1) | `legiscan_profile.json` | LegiScan |
 
 | Question | Short answer |
 |---|---|
@@ -34,7 +35,8 @@ script in `scripts/recon/` and a file in `docs/recon/`; rerun them to refresh.
 8. [Base-rate sanity check](#base-rate-sanity-check)
 9. [Calendar and politics](#calendar-and-politics)
 10. [Identity crosswalks](#identity-crosswalks)
-11. [Risks and recommended changes to Phases 1-3](#risks-and-recommended-changes-to-phases-1-3)
+11. [LegiScan](#legiscan)
+12. [Risks and recommended changes to Phases 1-3](#risks-and-recommended-changes-to-phases-1-3)
 
 ---
 
@@ -47,7 +49,7 @@ script in `scripts/recon/` and a file in `docs/recon/`; rerun them to refresh.
 | LIS data-file terms | https://help.lis.virginia.gov/data/index.asp, https://lis.virginia.gov/data-files | Terms below |
 | DLS session calendars | `https://dls.virginia.gov/pubs/calendar/cal{YYYY}_2.pdf` | Session dates 2006-2026 (no 2027 PDF yet) |
 | Internet Archive CDX index | `web.archive.org/cdx/search/cdx` (metadata query only) | Checked whether older legacy CSVs were archived: only 2023 and 2024 were (`wayback_csv_sessions.csv`) |
-| LegiScan | not queried | `LEGISCAN_API_KEY` is not set |
+| LegiScan datasets | `https://api.legiscan.com/` (`getDatasetList`, `getDataset`; key in the query string, always redacted) | 2016-2024 history (D-05 Option B), 2023-2024 overlap check, member party for every session (D-25). See [LegiScan](#legiscan) |
 
 **Terms, as published on the LIS help page (read 2026-12-14):**
 - Approved: download and keep copies "for historical research, indexing, and updates"; turn the data into a public, searchable database of factual legislative information.
@@ -156,7 +158,7 @@ Blob 2025 onward uses `M/D/YYYY` without zero padding. VoteStatements uses ISO w
 | Issue | Where | Consequence |
 |---|---|---|
 | Encoding | Legacy Bills.csv is **cp1252** (e.g. `\xae`, `\xf1` in titles); every other file in both eras is UTF-8 with a BOM | decode with utf-8-sig, fall back to cp1252, per file |
-| Unescaped quotes inside quoted fields | blob 20241 Summaries (`class="sumtext"`): **2,733 of 6,235 rows** parse to the wrong width; blob 20241 Bills: 2 rows; every new-era Sponsors row (`"1" - Chief Patron`) | needs a tolerant parser plus row-count checks; strict DuckDB `read_csv` will reject or misalign rows |
+| Unescaped quotes inside quoted fields | blob 20241 Summaries (`class="sumtext"`): **2,733 of 6,235 rows** parse to the wrong width; blob 20241 Bills: 2 rows; every Sponsors row in both eras (`"1" - Chief Patron`; legacy `"1001" - Chief Patron`; the legacy case was found in Phase 1, hidden in Phase 0 by a lenient reader) | needs a tolerant parser plus row-count checks; strict DuckDB `read_csv` will reject or misalign rows |
 | Header quoting | blob FiscalImpactStatements header `"HST_BILNO", "HST_REFID"` and blob 20241 History header `Bill_id,History_date, "History_description", "History_refid"` (a space before each quote, so the quotes become part of the name) | strip quotes and spaces from header names; a reader that does not will find no description column (`tests/test_recon_helpers.py` covers this) |
 | Embedded newlines | Summaries (HTML with `\r\n`), VoteStatements | must be read as quoted multi-line fields |
 | Error text in data | legacy 20242 VoteStatements rows contain a SQL Server connection error in the `Legislator_ID` column | discard rows that fail validation |
@@ -466,7 +468,154 @@ the patterns, and lists bill-level disagreements in `docs/recon/label_mismatches
 
 **Bills.** `bill_key = session_code:bill_number`. Carryovers keep their number into the next session, so link them by (prior session, same number) plus `Carried_over = Y`.
 
-**LegiScan `people_id`.** It would add party and stable person ids across 2010+ sessions, and a bridge to pre-2022 history. Not checked: no API key.
+**LegiScan `people_id`.** A stable person id across sessions, with party, role and district in every session 2016-2027 (see [LegiScan](#legiscan)). `dim_member` keys on it (D-25).
+
+## LegiScan
+
+*Added 2026-12-17 (Phase 1, section 1.2b).* Read from the real datasets before any contract was
+written. Numbers come from `scripts/recon/legiscan_profile.py`, which writes
+`docs/recon/legiscan_profile.json` (counts and field inventories only, no record text).
+
+**Queries spent:** 15 in December 2026 (3 dataset-list calls, 12 dataset downloads; the 2020
+dataset was skipped on the second pass because its `dataset_hash` had not changed). The free tier
+allows 30,000 a month.
+
+### The dataset list
+`getDatasetList&state=VA` returns 32 Virginia sessions from 2008 onward. Each entry has
+`session_id`, `session_name`, `session_title`, `session_tag`, `year_start`, `year_end`, `special`,
+`prefile`, `sine_die`, `prior`, `dataset_hash`, `dataset_date`, `dataset_size`,
+`dataset_size_csv` and `access_key`.
+
+Session names are short: special sessions are `2021 Special I`, not "Special Session I". The
+mapping in `ingest/sources.py` matches name, year and the `special` flag together, and fails if a
+session is missing or matches twice:
+
+| `session_code` | LegiScan `session_name` | `session_id` | Role |
+|---|---|---|---|
+| 20161 … 20221 | `<year> Regular Session` | 1187, 1261, 1519, 1601, 1718, 1759, 1918 | training |
+| 20212 | `2021 Special I` | 1828 | training (second half of 2021) |
+| 20222 | `2022 Special I` | 1975 | training (the 47 continued 2022 bills, D-27) |
+| 20231, 20241 | `2023 Regular Session`, `2024 Regular Session` | 1988, 2113 | overlap check only (D-28) |
+| 20271 | `2027 Regular Session` | 2270 | live people records only (D-25, D-28) |
+
+Not used: the other special sessions (2013-2026, e.g. `2020 Special I`, the COVID budget session,
+and `2021 Special II`) and 2025-2026, which come from LIS.
+
+Every closed session has `dataset_date` 2021-12-31 or later; 2016-2021 were all rebuilt on
+2021-12-31. 2027 has `prefile = 1`, `sine_die = 0` and `dataset_date` 2026-12-13.
+
+### Archive layout
+`getDataset` returns JSON with the ZIP base64-encoded under `dataset.zip`. Inside the ZIP:
+
+```
+VA/<year>-<year>_<Session_Name>/bill/<bill_number>.json     one bill per file, under key "bill"
+VA/<year>-<year>_<Session_Name>/people/<people_id>.json     one member, under key "person"
+VA/<year>-<year>_<Session_Name>/vote/<roll_call_id>.json    one roll call, under key "roll_call"
+VA/<year>-<year>_<Session_Name>/{LICENSE, README.md, hash.md5}
+```
+
+| Session | Bills (all types) | HB | SB | People | Roll calls | History actions |
+|---|---|---|---|---|---|---|
+| 2016 | 3,287 | 1,392 | 781 | 140 | 7,652 | 40,655 |
+| 2017 | 3,201 | 1,201 | 918 | 145 | 8,484 | 42,155 |
+| 2018 | 3,722 | 1,610 | 996 | 140 | 9,362 | 45,363 |
+| 2019 | 3,332 | 1,243 | 941 | 143 | 9,226 | 44,445 |
+| 2020 | 3,911 | 1,734 | 1,096 | 140 | 13,278 | 60,452 |
+| 2021 | 1,940 | 846 | 502 | 143 | 3,805 | 18,267 |
+| 2021 Sp. I | 1,033 | 378 | 265 | 140 | 5,478 | 23,895 |
+| 2022 | 3,143 | 1,364 | 777 | 140 | 9,153 | 43,447 |
+| 2022 Sp. I | 363 | 31 | 18 | 140 | 640 | 3,717 |
+| 2023 | 3,029 | 1,210 | 852 | 143 | 8,652 | 41,159 |
+| 2024 | 3,595 | 1,547 | 737 | 141 | 10,038 | 50,066 |
+| 2027 (prefiling) | 497 | 261 | 216 | 138 | 0 | 5,084 |
+
+LegiScan's total bill count equals LIS legacy Bills.csv exactly for 2023 (3,029) and 2024 (3,595),
+and the 2022 Sp. I count (363) equals the legacy `221` file. 2027 has 497 bills against 496 in
+LIS 20271 Bills.csv (2026-12-14); Phase 2 lists the difference.
+
+### Objects and fields
+Field types and empty shares are in `legiscan_profile.json` per session. Across all 12 sessions
+the top-level bill fields never change (no field added or dropped, no type change). Nested lists
+gain optional fields in later years: `alt_*` on texts, amendments and supplements (3 sessions),
+`event_hash` on calendar entries (2), `bioguide_id` and `bio` on some people and sponsors.
+
+* **bill:** `bill_id`, `change_hash`, `session_id`, `session` (object), `url`, `state_link`,
+  `completed`, `status`, `status_date`, `progress[]`, `state`, `state_id`, `bill_number`,
+  `bill_type` (B, JR, R), `bill_type_id`, `body`, `body_id`, `current_body`, `current_body_id`,
+  `title`, `description`, `pending_committee_id`, `committee` (an object when a committee is
+  pending, otherwise an empty list), `referrals[]`, `history[]`, `sponsors[]`, `sasts[]`,
+  `subjects[]`, `texts[]`, `votes[]`, `amendments[]`, `supplements[]`, `calendar[]`.
+* **history[]:** `date`, `action`, `chamber` (H, S, or empty for governor and conference rows,
+  whose action text starts `Governor:` or `Conference:`), `chamber_id`, `importance`.
+* **sponsors[]:** a full person record plus `sponsor_order` and `sponsor_type_id` (1 = chief
+  patron, 2 = co-patron in 2020).
+* **texts[]:** `doc_id`, `date`, `type` (Prefiled, Introduced, Comm Sub, Engrossed, Enrolled,
+  Chaptered, …), `type_id`, `mime`, `url`, `state_link`, `text_size`, `text_hash`. Metadata only:
+  the documents are not in the dataset.
+* **person:** `people_id`, `person_hash`, `party_id`, `party`, `role_id`, `role` (Rep, Sen),
+  `name`, `first_name`, `middle_name`, `last_name`, `suffix`, `nickname`, `district` (`HD-046`,
+  `SD-010`), `ftm_eid`, `votesmart_id`, `opensecrets_id`, `knowwho_pid`, `ballotpedia`,
+  `committee_sponsor`, `committee_id`, `state_federal`, `state_id`.
+* **roll_call:** `roll_call_id`, `bill_id`, `date`, `desc`, `yea`, `nay`, `nv`, `absent`,
+  `total`, `passed`, `chamber`, `chamber_id`, `votes[]` of (`people_id`, `vote_id`,
+  `vote_text`: 1 Yea, 2 Nay, 3 NV, 4 Absent).
+
+### Answers to the Phase 1 questions
+1. **History order.** History entries carry **no sequence or order field** (keys: `date`,
+   `action`, `chamber`, `chamber_id`, `importance`). In every one of the 12 sessions, **no bill's
+   list ever goes back in date** (0 adjacent pairs out of 418,705 actions). So, as for LIS (D-22),
+   `event_seq` = the action's position in the bill's history list, kept in bronze as
+   `history_position`. The wording repeats LIS History (2020 HB1: "Subcommittee recommends
+   reporting with substitute (4-Y 2-N)", "Reported from Privileges and Elections with substitute
+   (14-Y 8-N)", "Governor: Approved by Governor-Chapter 1149 (effective 7/1/20)"). Two
+   differences to handle in Phase 2: the chamber marker is a separate field rather than a
+   prefix, and LegiScan adds its own `VOTE: Passage (65-Y 35-N)` rows next to the LIS row for the
+   same vote. The overlap check compares same-day order with LIS.
+2. **Committee roll calls.** **Yes, committee and subcommittee votes have roll calls**, with
+   member-level votes, in every session. 2020: 1,830 subcommittee, 4,647 committee and 6,801
+   floor roll calls (classified from the `desc` wording by `roll_kind` in the profile script).
+3. **"Placed on … Agenda".** **None in any LegiScan session, 2016-2024** (0 actions). In LIS these
+   rows exist only from 2025. LegiScan instead has a `calendar[]` list of committee hearings
+   (`type = Hearing`, a date, a placeholder time `00:00`, a location) in 10 of the 12 sessions.
+   Whether those are scheduled in advance or recorded after the fact is unknown, so D-29's
+   expectation stands: a hearing-schedule feature probably fails the every-source rule.
+4. **Introduced text and summary.**
+   * The dataset carries **text metadata only**: an "Introduced" or "Prefiled" text entry exists
+     for nearly every bill (2020: 3,907 of 3,911; 2027: 496 of 497), with its date and `doc_id`.
+   * The document itself costs **one `getBillText` query per document**: about 3,000-3,900 per
+     regular session for the introduced versions, about 26,000 for 2016-2024. That fits under
+     the 30,000-a-month free tier only if spread over at least two months.
+   * **`description` is the current summary, not the introduced one.** For 2023, of 770 HB/SB
+     with more than one LIS summary version, 326 have a LegiScan `description` that differs from
+     the first version; the matching LIS versions are mostly "Passed House of Origin" (468) and
+     "Passed Both Chambers" (262). So `description` and `title` are current-state fields.
+5. **People.** **Party, role (chamber) and district are present for every person in every session,
+   2016-2027** (no empty values), and every sponsor entry carries a party. Party codes are only
+   `D` and `R`. People per session: 138-145, because members who left or joined mid-term appear
+   too. 2027 today: 138 people (96 Rep, 42 Sen; 84 D, 54 R) against 140 seats, so the
+   live roster differs from the seated membership. Phase 2's crosswalk lists every gap (D-25, D-28 note).
+
+### Timestamp classes (D-28: label sources are never features)
+
+| Field | Class | Notes |
+|---|---|---|
+| `history[]` (date, action, chamber, position) | `dated` | the event backbone, as LIS History |
+| `roll_call` (date, desc, tallies, member votes) | `dated` | |
+| `bill.votes[]` | `dated` | summary of the roll calls |
+| `progress[]` (date, event) | `dated` | LegiScan's own milestone codes, derived from history; context only |
+| `referrals[]` (date, committee) | `dated` | |
+| `texts[]` (date, type, doc_id) | `dated` | each version is known from its date |
+| `amendments[]`, `supplements[]` | `dated` | present from 2020 onward (7 sessions) |
+| `calendar[]` | `dated`, but when the entry was *created* is unknown | see answer 3 |
+| `bill_number`, `bill_type`, `body`, `bill_id`, `session` | `static-at-introduction` | |
+| `sponsors[]` with `sponsor_order = 1` (chief patron) | `static-at-introduction` | |
+| `sponsors[]` co-patrons | `current-only` | as LIS Sponsors |
+| `person` (party, role, district, names) | `static` per session | a session's dataset gives party as of its last rebuild; a mid-session party switch would be invisible; Phase 2's party checks (D-25) would surface one |
+| `status`, `status_date`, `completed`, `current_body`, `pending_committee_id`, `committee` | **label only** | current state |
+| `title`, `description` | **label only** | current version (answer 4) |
+| `sasts[]` (same-as/similar-to links) | `current-only` | assigned whenever LegiScan notices; companion detection should use filing data instead |
+| `subjects[]` | `current-only` | present in 6 sessions only |
+| `change_hash`, `url`, `state_link` | metadata | |
 
 ## Risks and recommended changes to Phases 1-3
 
