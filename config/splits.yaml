@@ -1,7 +1,7 @@
 # Evaluation design. Read by model/splits.py. Changing this file after the 2026 test has run
 # requires a decision record (docs/DECISIONS.md).
 
-first_training_session: 2016          # Phase 0 may move this earlier if older files are clean and consistent
+first_training_session: 2016          # 2016-2022 come from LegiScan datasets, 2023+ from LIS (D-05 Option B, D-28)
 
 # Rolling-origin backtest: for each fold year S, train on sessions < S and predict S.
 # Folds are used for model selection, hyperparameters, recency half-life and calibration fitting.

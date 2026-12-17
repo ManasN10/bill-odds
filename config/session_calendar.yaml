@@ -109,11 +109,11 @@ sessions:
       governor_action_deadline: {date: 2022-04-11, status: estimated, basis: "adjournment + 30 days"}
       reconvened_session:       {date: 2022-04-27, status: official, source: "DLS cal2022_2.pdf note"}
       carryover_action_deadline: {date: 2022-11-21, status: verify, source: "History in 20231: 'Left in' actions on 2022-11-21 (86) and 2022-11-22 (70)"}
-    notes: "No usable LIS CSV history: legacylis 221 holds only 2022 Special Session I bills plus ~30 regular-session holdovers (363 rows). Dates kept for a possible LegiScan backfill (D-05)."
+    notes: "No usable LIS CSV history: legacylis 221 holds only 2022 Special Session I bills plus ~30 regular-session holdovers (363 rows). Training data for 2022 comes from LegiScan (D-05 Option B)."
 
   # 2016-2021: dates from the DLS calendar PDFs only. No LIS CSV data exists for these sessions
-  # (docs/RECON.md, Availability), so none can be checked against History yet. They are kept for a
-  # possible LegiScan backfill (D-05). governor_action_deadline = adjournment + 30 days (estimated).
+  # (docs/RECON.md, Availability). Their training data comes from LegiScan (D-05 Option B), whose
+  # action dates are used to check the `verify` entries. governor_action_deadline = adjournment + 30 days (estimated).
   "20211":
     year: 2021
     kind: regular
