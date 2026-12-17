@@ -25,7 +25,7 @@ columns:
   nullable: false
 - name: Recorded_Vote
   rename: recorded_vote
-  type: flag
+  type: string
   nullable: false
 - name: Vote_Statement
   rename: vote_statement
@@ -38,14 +38,15 @@ primary_key:
 - Legislator_ID
 - Recorded_Vote
 - Vote_Statement
-accepted_values:
-  Recorded_Vote:
-  - 'Named Pipes Provider, error: 40 - Could not open a connection to SQL Server)'
-  - length
-date_format: null
+accepted_values: {}
+date_format: '%Y-%m-%d'
 row_count:
   min_rows:
     '1': 4
   min_rows_live: 0
   max_shrink_fraction: null
-notes: 'Observed rows per session in Phase 0: {''20231'': 8, ''20241'': 118}.'
+notes: 'Observed rows per session in Phase 0: {''20231'': 8, ''20241'': 118}. Known corrupt columns [''Legislator_ID'',
+  ''Recorded_Vote'']: In 20231 and 20241 every row of Legislator_ID and Recorded_Vote holds SQL Server
+  error text instead of a member id and a vote. Vote_Statement is intact: a sentence naming the member,
+  the vote recorded and the vote intended. Bronze keeps the text as written; Phase 2 must take the member
+  and vote from Vote_Statement.'

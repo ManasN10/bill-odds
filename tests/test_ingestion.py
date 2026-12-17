@@ -582,3 +582,14 @@ def test_live_2027_bills_file_answers_a_head_request():
     src = _source("20271", "Bills")
     resp = httpx.head(src.url, headers={"User-Agent": settings.user_agent()}, timeout=30)
     assert resp.status_code == 200
+
+
+def test_legacy_vote_statements_dates_are_iso_not_the_legacy_era_format():
+    # Found by the backfill: legacy VoteStatements writes Vote_Date as 2023-02-22 while every
+    # other legacy date is MM/DD/YY. The contract carries a file-level ISO date format.
+    contract = load_contract(Era.LIS_LEGACY, "VoteStatements")
+    header = [c.name for c in contract.columns]
+    rows = [[f"HB{i}", "H0101V0001", "2023-02-22", "x", "x", "Example statement"] for i in range(8)]
+    assert check_table(contract, header, rows, session_code="20231") == []
+    rows[0][2] = "02/22/23"
+    assert any("Vote_Date" in p for p in check_table(contract, header, rows, session_code="20231"))

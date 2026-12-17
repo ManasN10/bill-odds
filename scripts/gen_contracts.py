@@ -91,6 +91,20 @@ KEY_CANDIDATES = {
     "Section": [["Bill_Number"]],
 }
 
+# Columns LIS exported as error text in every row of the in-scope files. They get no value
+# checks (freezing the error text as "accepted" would be wrong), and the reason goes in the notes.
+KNOWN_CORRUPT = {
+    (Era.LIS_LEGACY, "VoteStatements"): {
+        "columns": ["Legislator_ID", "Recorded_Vote"],
+        "reason": (
+            "In 20231 and 20241 every row of Legislator_ID and Recorded_Vote holds SQL Server "
+            "error text instead of a member id and a vote. Vote_Statement is intact: a sentence "
+            "naming the member, the vote recorded and the vote intended. Bronze keeps the text "
+            "as written; Phase 2 must take the member and vote from Vote_Statement."
+        ),
+    }
+}
+
 # Files whose row count only grows during a session; a >1% drop between pulls is a broken export.
 GROWING_FILES = {"Bills", "History", "Vote", "Sponsors", "Summaries", "Amendments"}
 
@@ -153,6 +167,30 @@ def recon_date_columns(era: Era, file: str, sessions: list[str]) -> dict[str, st
     return out
 
 
+def iso_date_override(
+    era: Era, file: str, sessions: list[str], dates: dict[str, str]
+) -> str | None:
+    """A file-level date format when the file's plain dates are ISO rather than the era default.
+
+    Legacy VoteStatements writes `Vote_Date` as `2023-02-22` while every other legacy date is
+    `MM/DD/YY` (found by the Phase 1 backfill). The shape Phase 0 recorded decides, per file.
+    """
+    folder = "new" if era is Era.LIS_BLOB else "legacy"
+    prof = json.loads((SCHEMAS / folder / f"{file}.json").read_text())["by_session"]
+    shapes = {
+        sh
+        for s in sessions
+        for col, info in prof.get(s, {}).get("date_columns", {}).items()
+        if dates.get(col) == "date"
+        for sh in info.get("shapes", {})
+    }
+    if shapes and all(re.fullmatch(r"9{4}-9{2}-9{2}", sh) for sh in shapes):
+        return "%Y-%m-%d"
+    if any(re.fullmatch(r"9{4}-9{2}-9{2}", sh) for sh in shapes):
+        raise SystemExit(f"{era}/{file}: mixes ISO and era-format dates: {sorted(shapes)}")
+    return None
+
+
 def build(era: Era, file: str) -> dict | None:
     sessions = [s for s, e in LIS_SESSIONS.items() if e is era]
     tables: dict[str, tuple[list[str], list[list[str]]]] = {}
@@ -178,7 +216,8 @@ def build(era: Era, file: str) -> dict | None:
         raise SystemExit(f"{era}/{file}: header differs between sessions: {headers}")
     header = list(next(iter(headers)))
     dates = recon_date_columns(era, file, list(tables))
-    flags = FLAG_COLUMNS.get(file, [])
+    corrupt = KNOWN_CORRUPT.get((era, file), {"columns": [], "reason": ""})
+    flags = [f for f in FLAG_COLUMNS.get(file, []) if f not in corrupt["columns"]]
 
     columns = []
     accepted: dict[str, list[str]] = {}
@@ -192,6 +231,11 @@ def build(era: Era, file: str) -> dict | None:
             accepted[col] = sorted(
                 {r[i].strip() for _, rows in tables.values() for r in rows if r[i].strip()}
             )
+            # A flag is a short code (Y, N, H, S, ...). Anything longer is a defect to look at,
+            # never something to freeze as "accepted".
+            long_values = [v for v in accepted[col] if len(v) > 3]
+            if long_values:
+                raise SystemExit(f"{era}/{file}: flag {col} has non-code values {long_values[:3]}")
 
     pk: list[str] = []
     for cand in KEY_CANDIDATES.get(file, [header]):
@@ -225,9 +269,14 @@ def build(era: Era, file: str) -> dict | None:
         "columns": columns,
         "primary_key": pk,
         "accepted_values": accepted,
-        "date_format": None,
+        "date_format": iso_date_override(era, file, list(tables), dates) if dates else None,
         "row_count": row_count,
-        "notes": f"Observed rows per session in Phase 0: {observed}.",
+        "notes": f"Observed rows per session in Phase 0: {observed}."
+        + (
+            f" Known corrupt columns {corrupt['columns']}: {corrupt['reason']}"
+            if corrupt["reason"]
+            else ""
+        ),
     }
 
 
