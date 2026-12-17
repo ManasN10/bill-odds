@@ -19,14 +19,24 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = REPO_ROOT / "data" / "raw"
 RECON_DIR = REPO_ROOT / "docs" / "recon"
 
-# The contact is an open question for the owner (DECISIONS.md, open question 1).
-# Until it is answered, a placeholder is used; set BILLODDS_CONTACT to override.
-CONTACT = os.environ.get("BILLODDS_CONTACT", "placeholder-pending-owner")
+
+def _site_contact() -> str:
+    """The public contact email from config/site.yaml (D-16, D-26).
+
+    Read from config rather than written here, so changing the contact never needs a code change.
+    """
+    with open(REPO_ROOT / "config" / "site.yaml", encoding="utf-8") as f:
+        return yaml.safe_load(f)["site"]["contact_email"]
+
+
+# BILLODDS_CONTACT still overrides the config value, for example in a test run.
+CONTACT = os.environ.get("BILLODDS_CONTACT") or _site_contact()
 USER_AGENT = f"BillOdds-Research/0.1 (+contact: {CONTACT})"
 
 BLOB_BASE = "https://lis.blob.core.windows.net/lisfiles"

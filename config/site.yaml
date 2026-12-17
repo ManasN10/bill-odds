@@ -1,0 +1,17 @@
+# Public identity, contact and hosting. The single source for these values: code reads them from
+# here and never hardcodes them. Decisions: D-04 (raw archive), D-16 (domain and identity), D-26 (crawler contact).
+# Secrets (API keys, bucket credentials) never go here; they come from environment variables or GitHub secrets.
+
+site:
+  name: Bill Odds
+  url: https://billodds.manasniranjan.dev   # Vercel custom domain (D-16); the *.vercel.app URL stays as a fallback
+  domain: manasniranjan.dev                 # registered at Name.com (D-16)
+  owner_name: Manas Niranjan                # shown on the site
+  contact_email: egv7pq@virginia.edu        # shown on the site and sent in the crawler User-Agent
+
+crawler:
+  # Phase 1 fetch client. {version}, {url} and {contact_email} are filled in from this file.
+  user_agent: "BillOdds/{version} (+{url}; {contact_email})"
+
+raw_archive:
+  provider: cloudflare_r2   # private bucket (D-04); bucket name and credentials come from the environment
