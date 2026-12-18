@@ -772,14 +772,22 @@ def test_cli_waits_for_the_lock_and_gives_up_with_exit_3(isolated_data):
 # --- Guard against publishing raw data (section 1.7) --------------------------------------------
 
 
-def _guard():
+def _load_script(name: str):
+    """Import scripts/<name>.py (scripts/ is not a package). Registering the module in
+    sys.modules first is what lets the dataclasses inside it resolve their own module."""
     import importlib.util
+    import sys
 
-    path = settings.REPO_ROOT / "scripts" / "check_no_raw_data.py"
-    spec = importlib.util.spec_from_file_location("check_no_raw_data", path)
+    path = settings.REPO_ROOT / "scripts" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def _guard():
+    return _load_script("check_no_raw_data")
 
 
 def _scratch_repo(root: Path) -> Path:
@@ -871,3 +879,60 @@ def test_this_repository_passes_the_guard():
     # No key: this test file contains FAKE_KEY on purpose (and the real key is checked by the
     # pre-commit hook, which runs in the owner's shell where LEGISCAN_API_KEY is set).
     assert _guard().find_problems(settings.REPO_ROOT, api_key=None) == []
+
+
+# --- Data dictionary (section 1.8) --------------------------------------------------------------
+
+
+def _gen_dictionary():
+    return _load_script("gen_data_dictionary")
+
+
+def test_committed_data_dictionary_is_up_to_date():
+    gen = _gen_dictionary()
+    committed = (settings.REPO_ROOT / "docs" / "DATA_DICTIONARY.md").read_text(encoding="utf-8")
+    assert gen.render() == committed, "run: uv run python scripts/gen_data_dictionary.py"
+    assert gen.render() == gen.render()  # idempotent: no timestamps, fixed order
+
+
+def test_data_dictionary_documents_every_column_the_bronze_writer_produces(isolated_data):
+    import pyarrow.parquet as pq
+
+    from ingest.legiscan import fetch_sessions
+    from ingest.run import process_lis
+    from ingest.to_parquet import PROVENANCE, write_legiscan_bronze
+
+    gen = _gen_dictionary()
+    documented = {t: {c.name for c in cols} for t, cols in gen.legiscan_columns().items()}
+    documented |= {
+        t: {c.name for c in gen.lis_columns(cs)} for t, cs in gen.lis_contracts().items()
+    }
+
+    server = FakeServer()
+    _serve_legacy_fixtures(server)
+    with server.client() as client:
+        process_lis(client, "20231", ["Members", "Committees"], backfill=True)
+    with FakeLegiScan(_dataset_zip()).client() as c:
+        r = fetch_sessions(c, ["20271"])[0]
+    rel = r.archive_path.relative_to(isolated_data / "raw").as_posix()
+    validate_legiscan_dataset(session_code="20271", archive_rel=rel)
+    write_legiscan_bronze("20271", rel)
+
+    bronze = isolated_data / "warehouse" / "bronze"
+    for table_dir in sorted(bronze.iterdir()):
+        part = next(table_dir.rglob("*.parquet"))
+        built = set(pq.read_schema(part).names) - set(PROVENANCE)
+        assert built <= documented[table_dir.name], (
+            table_dir.name,
+            built - documented[table_dir.name],
+        )
+
+
+def test_data_dictionary_fails_on_a_column_without_a_description():
+    gen = _gen_dictionary()
+    cols = [gen.Col("bill_id", "string", False, {"lis_blob"}), gen.Col("new_col", "string", True)]
+    desc = {"columns": {"bill_id": "Bill number."}}
+    with pytest.raises(gen.MissingDescription, match="new_col"):
+        gen._describe("bills", cols, desc, common={})
+    with pytest.raises(gen.MissingDescription, match="unknown columns"):
+        gen._describe("bills", cols[:1], {"columns": {"bill_id": "x", "gone": "y"}}, common={})

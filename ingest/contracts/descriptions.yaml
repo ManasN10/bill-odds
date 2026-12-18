@@ -1,0 +1,529 @@
+# Hand-written meanings for the data dictionary (Phase 1, section 1.8).
+#
+# scripts/gen_data_dictionary.py combines this file with the frozen contracts to build
+# docs/DATA_DICTIONARY.md. The contracts supply what is mechanical (columns, types, keys, row
+# bounds, eras); this file supplies what only a person can: what each table and column *means*,
+# how often it changes, and the quirks Phase 0 and Phase 1 found (docs/RECON.md).
+#
+# Keys are bronze names: the table name and the snake_case column name from each contract's
+# rename map, so one entry covers both LIS eras. The generator fails if a bronze column has no
+# entry here, or if an entry names a column that does not exist, so this file cannot drift.
+#
+# `as_of` gives each table's timestamp class from RECON ("Timestamp classification"): dated,
+# reconstructable, static-at-introduction, current-only, or label-only. Phase 2 uses it to decide
+# what may become a feature (invariant 1).
+
+common_columns:
+  file_row_number: >-
+    The row's 1-based position in its source file. History has no sequence field, so this
+    position is the only same-day order there is (D-22): within one bill and one day, a lower
+    number happened first. Comparable within one file only, never across hosts or sessions.
+  session_code: >-
+    Our session id: year plus session type (20271 = 2027 regular session; type 2 = Special
+    Session I). Also the folder name of the bronze partition. Read bronze with
+    `hive_types_autocast=false` so DuckDB keeps it as text.
+  source_era: >-
+    Which system produced the row: lis_blob (new LIS, 2025 onward), lis_legacy (old LIS, 2023
+    and 2024) or legiscan (LegiScan datasets, 2016-2024 and the 2027 people records).
+  source_url: >-
+    Where the file was downloaded from. LegiScan URLs are shown without the API key and access
+    key, which are never stored.
+  fetched_at_utc: >-
+    When we downloaded the version this row comes from (UTC). For the live session it is the
+    first hourly fetch that saw this version, so the version existed no later than this time.
+  source_sha256: >-
+    SHA-256 of the downloaded file's bytes: identifies the exact archived version in
+    data/raw/ and the private bucket.
+  raw_suffix: >-
+    The original text of the date column of the same name, exactly as the source wrote it. The
+    typed column is parsed from this with the era's single date format (D-30).
+
+eras:
+  lis_blob:
+    name: New LIS (Azure blob)
+    sessions_note: 2025, 2026 and the live 2027 session.
+    terms: >-
+      LIS data files, published by the Virginia Division of Legislative Automated Systems. Derived
+      data may be published with attribution and a link to https://lis.virginia.gov/data-files;
+      the original CSV files may not be redistributed (invariant 6).
+    cadence: >-
+      Hourly during session for every file except History, which LIS documents as nightly but has
+      not regenerated since 2026-07-30 (D-23). Closed sessions are fetched once.
+  lis_legacy:
+    name: Legacy LIS
+    sessions_note: 2023 and 2024 (D-21; the blob copy of 2024 is a lossy re-export).
+    terms: Same terms as the new LIS files.
+    cadence: Frozen. Fetched once by the backfill.
+  legiscan:
+    name: LegiScan datasets
+    sessions_note: >-
+      2016-2022 for training, including 2021 and 2022 Special Session I (D-05 Option B); 2023 and
+      2024 for the overlap check only (D-28); the 2027 people records for party (D-25).
+    terms: LegiScan datasets are licensed CC BY 4.0 (attribution to LegiScan required).
+    cadence: >-
+      Closed sessions fetched once. The 2027 dataset is checked weekly (Phase 5) and downloaded
+      only when its dataset_hash changes.
+
+tables:
+  # --- LIS ------------------------------------------------------------------------------------
+  bills:
+    meaning: >-
+      One row per bill and resolution in the session, with its *current* status. Each version of
+      the file overwrites yesterday's state, which is why every version is archived and, for the
+      live session, kept in bronze (section 1.5).
+    grain: one row per bill (all bill types, including resolutions and budget bills)
+    as_of: >-
+      label-only for the status fields (Passed, Failed, Approved, Vetoed, Carried_over, Chapter_id,
+      Last_*); Introduction_date and the Full_text_docN/dateN version list are dated. Invariant 1:
+      current-state fields are never features.
+    quirks:
+      - Legacy Bills.csv is cp1252, every other LIS file UTF-8 with a BOM.
+      - Legacy Patron_id is written `H173`; every other file writes `H0173`.
+      - In 2027 the fall carryover actions (2026-11-17) appear only in the Last_* fields, because History is stale (D-23).
+      - Carried_over stays `Y` on bills whose continuance was later reversed (HB496 and SB328 in 2026), so it is not a safe label.
+    columns:
+      bill_id: Bill number, e.g. `HB7` or `SJ12` (not a numeric id). With session_code it identifies the bill.
+      bill_description: The bill's short title (current version).
+      patron_id: Member id of the chief patron (`H0368`; legacy `H368` style).
+      patron_name: Chief patron's surname as LIS displays it.
+      last_house_committee_id: Committee id of the last House committee action (`H15`).
+      last_house_action: Text of the bill's latest House action.
+      last_house_action_date: Date of the latest House action.
+      last_senate_committee_id: Committee id of the last Senate committee action.
+      last_senate_action: Text of the bill's latest Senate action.
+      last_senate_action_date: Date of the latest Senate action.
+      last_conference_action: Text of the latest conference committee action.
+      last_conference_action_date: Date of the latest conference action.
+      last_governor_action: Text of the latest governor action (approval, veto, amendments).
+      last_governor_action_date: Date of the latest governor action.
+      emergency: Y if the bill carries an emergency clause (takes effect on approval, not July 1).
+      passed_house: Y once the bill has passed the House (current state).
+      passed_senate: Y once the bill has passed the Senate (current state).
+      passed: Y once the bill has passed both chambers (current state).
+      failed: Y once the bill is dead in this session (current state).
+      carried_over: Y if the bill was continued from or to another session (see quirks).
+      approved: Y once the governor has approved the bill (current state).
+      vetoed: Y once the governor has vetoed the bill (current state).
+      full_text_doc1: Document id of the first text version (`HB7`; later versions add suffixes such as `H1` or `ER`).
+      full_text_date1: Date of the first text version (the filing or prefiling date).
+      full_text_doc2: Document id of the second text version, if any.
+      full_text_date2: Date of the second text version.
+      full_text_doc3: Document id of the third text version, if any.
+      full_text_date3: Date of the third text version.
+      full_text_doc4: Document id of the fourth text version, if any.
+      full_text_date4: Date of the fourth text version.
+      full_text_doc5: Document id of the fifth text version, if any.
+      full_text_date5: Date of the fifth text version.
+      full_text_doc6: Document id of the sixth text version, if any.
+      full_text_date6: Date of the sixth text version.
+      last_house_actid: Reference id of the latest House action (often a vote id; see History.history_refid).
+      last_senate_actid: Reference id of the latest Senate action.
+      last_conference_actid: Reference id of the latest conference action.
+      last_governor_actid: Reference id of the latest governor action.
+      chapter_id: Acts of Assembly chapter (`CHAP0350`) once enacted; blank otherwise. The primary label source.
+      introduction_date: Date the bill was filed (prefiled bills carry their prefiling date).
+      last_actid: Reference id of the bill's latest action in any chamber.
+
+  history:
+    meaning: >-
+      The event log: one row per action on a bill (referral, committee vote, reading, passage,
+      governor action), in date order per bill. The backbone of every label and most features.
+    grain: one row per action; no natural key (identical rows repeat, RECON "Data quality")
+    as_of: dated (History_date, day only)
+    quirks:
+      - No sequence number and no time of day; file order is the same-day order (D-22).
+      - The description starts with a chamber marker (`H `, `S `, legacy `G ` for the governor); the new era omits the marker on some governor rows.
+      - Long legacy descriptions can continue on the next row.
+      - History lags the other files. LIS documents it as nightly, but no session's History has been regenerated since 2026-07-30, so the 20271 file holds only the copied 2026 histories of carried-over bills (D-23).
+    columns:
+      bill_id: Bill number the action belongs to (`HB1`).
+      history_date: Date of the action (local Virginia date, no time).
+      history_description: Text of the action, including any vote tally such as `(64-Y 34-N 0-A)`.
+      history_refid: >-
+        Reference id. Legacy: a vote id or blank. New era: a vote id, a committee id on referrals
+        (`H14`), a subcommittee number (`001`), an agenda id, a draft id (`26101997D`), a fiscal
+        impact statement id (`HB1F122`) or, on "Incorporated by" rows, the surviving bill (`HB443`).
+
+  vote:
+    meaning: >-
+      Roll calls: who voted how. The source file is headerless; each line is a vote id followed
+      by (member id, vote) pairs. Bronze reshapes it to one row per (roll call, member).
+    grain: one row per (vote_id, member); a roll call with no member votes keeps one row with blank member columns
+    as_of: dated, through the History row whose refid is the vote id
+    quirks:
+      - Vote-id formats change by era and chamber (legacy `H14V0011`; new `26110262` House floor, `SV901` Senate floor, `H14V2610034` committee, `H14002V2610208` subcommittee).
+      - Not every History vote has a roll call (2025 joins 93.4%; D-32).
+      - The blob file can begin with a stray short line (`10458X`).
+    columns:
+      vote_id: Roll-call id; matches History.history_refid on the action that records the vote.
+      line_number: Line of the source file the roll call came from (1-based).
+      member_position: Position of the (member, vote) pair on its line (1-based); blank for a roll call with no votes.
+      member_id: Member id of the voter (`H0206`).
+      vote: Y yes, N no, X not voting, A abstain; P appears in new-era files and is not documented by LIS.
+
+  vote_statements:
+    meaning: >-
+      Statements members file to explain or correct a recorded vote ("Delegate X was recorded as
+      not voting; intended to vote yes").
+    grain: one row per statement
+    as_of: dated (Vote_Date carries a time of day, the only LIS field that does)
+    quirks:
+      - Legacy files write Vote_Date as ISO (`2023-02-22`), unlike every other legacy date.
+      - In legacy 20231 and 20241, every legislator_id and recorded_vote value is SQL Server error text. The contract declares both corrupt; Phase 2 takes the member and vote from vote_statement.
+    columns:
+      bill_id: Bill number the vote was on.
+      history_ref_id: Vote id of the roll call the statement refers to.
+      vote_date: Date and time the statement was recorded (local Virginia time, stored without a zone).
+      legislator_id: Member id of the member making the statement (corrupt in legacy files).
+      recorded_vote: The vote as recorded, Y/N/X/A (corrupt in legacy files).
+      vote_statement: The statement text.
+
+  members:
+    meaning: Members of the General Assembly serving in the session.
+    grain: one row per member
+    as_of: static per session
+    quirks:
+      - No party column in either era; party comes from LegiScan (D-25).
+      - Member ids are stable across sessions; names are space-padded.
+    columns:
+      mbr_hou: Chamber, H (House of Delegates) or S (Senate).
+      mbr_mbrno: Member id (`H0267`), the key used by every other LIS file.
+      mbr_name: Member's display name, space-padded.
+      mbr_mbrid: Legacy short member id (`H353`), as used in legacy Bills.patron_id. Legacy only.
+
+  sponsors:
+    meaning: Patrons of each bill (chief patron, chief co-patrons and co-patrons).
+    grain: one row per (bill, member, patron type)
+    as_of: >-
+      static-at-introduction for the chief patron; current-only for co-patrons, who can be added
+      or removed during session. Hourly versions make co-patrons dated from 2027 on.
+    quirks:
+      - Only the number of patron_type is quoted in the source (`"1" - Chief Patron`); the documented repair fixes it (D-33).
+      - A member can appear twice on one bill (`Chief Patron` and `Offered`), so patron_type is part of the key in the new era.
+    columns:
+      member_name: Patron's display name, space-padded.
+      member_id: Patron's member id.
+      bill_number: Bill number.
+      patron_type: Order and role, e.g. `1 - Chief Patron`, `2 - Chief Co-Patron`, `7 - Co-Patron`, `Offered`, `Incorporated Chief Co-Patron` (legacy special sessions number from 1001).
+
+  committees:
+    meaning: Standing committees of each chamber in the session.
+    grain: one row per committee
+    as_of: static per session
+    quirks:
+      - Committee ids are not stable across renames (H12 became H24 in 2024; S03 became S13); join across sessions through dim_committee_crosswalk.
+    columns:
+      chamber: H or S.
+      com_name: Committee name, space-padded.
+      com_comno: Committee id (`H11`).
+
+  committee_members:
+    meaning: Which members sit on which committee.
+    grain: one row per (committee, member)
+    as_of: current-only (membership as of the file version)
+    quirks: '[]'
+    columns:
+      cmb_comno: Committee id.
+      cmb_mbrno: Member id.
+
+  sub_committee_members:
+    meaning: Which members sit on which subcommittee.
+    grain: one row per (committee, subcommittee, member)
+    as_of: current-only
+    quirks:
+      - The legacy header misspells COMMITTE_NUMBER; the contract renames it to committee_number.
+    columns:
+      chamber: H or S.
+      committee_number: Parent committee id.
+      subcommittee_number: Subcommittee number within the committee (`001`).
+      member_number: Member id.
+
+  docket:
+    meaning: Committee dockets, the bills scheduled for a committee meeting.
+    grain: one row per (committee, docket date, docket number, bill)
+    as_of: dated (Doc_date)
+    quirks:
+      - Legacy files are empty; the blob files hold Senate committees only. House hearings come from History "Placed on … Agenda" rows (2025 onward).
+      - Not yet published for 2027 (a 404 is expected until session starts).
+    columns:
+      com_no: Committee id.
+      doc_date: Meeting date.
+      doc_no: Docket number for that meeting.
+      bill_no: Bill number on the docket.
+
+  subdocket:
+    meaning: Subcommittee dockets, the bills scheduled for a subcommittee meeting.
+    grain: one row per (committee, subcommittee, date, bill)
+    as_of: dated (Doc_date)
+    quirks:
+      - Same coverage as Docket (legacy empty, blob Senate only).
+    columns:
+      com_no: Parent committee id.
+      sub_no: Subcommittee number.
+      doc_date: Meeting date.
+      bill_no: Bill number on the docket.
+
+  fiscal_impact_statements:
+    meaning: Fiscal impact statements (estimates of a bill's cost) and the History row that announced each.
+    grain: one row per statement (new era - per statement version, since one id can have several PDFs)
+    as_of: reconstructable, by joining hst_refid to the dated History row "Fiscal Impact Statement from …"
+    quirks:
+      - The blob header is quoted with a space before each name; header names are stripped (D-30).
+      - Not yet published for 2027.
+    columns:
+      hst_bilno: Bill number (legacy zero-pads, `HB0001`).
+      hst_refid: Statement id (`HB3F122`), also History.history_refid on the announcing row.
+      hst_url: Link to the statement PDF. New era only.
+
+  summaries:
+    meaning: Official bill summaries written by the Division of Legislative Services, one per text version.
+    grain: one row per (bill, summary document)
+    as_of: >-
+      static-at-introduction for the introduced summary; later versions are reconstructable from
+      their version dates.
+    quirks:
+      - summary_text is HTML with embedded line breaks.
+      - Type labels differ by era (`Introduced` legacy, `SUMMARY AS INTRODUCED` new).
+      - The blob copy of 2024 has unescaped quotes in `<p class="sumtext">`; a documented repair fixes them (not ingested, D-21).
+    columns:
+      sum_bilno: Bill number, zero-padded (`HB0003`).
+      summary_docid: Summary document id, space-padded (`HB3S`).
+      summary_type: Which version the summary describes (`SUMMARY AS INTRODUCED`, `Passed House of Origin`, `Enacted`, …).
+      summary_text: The summary, as HTML.
+
+  amendments:
+    meaning: Amendment documents filed on each bill (ids only, no text or dates).
+    grain: one row per amendment document
+    as_of: current-only; the dated facts are the History rows ("Committee amendments agreed to")
+    quirks:
+      - Values are space-padded.
+    columns:
+      bill_number: Bill number, space-padded.
+      txt_docid: Amendment document id (`HB1007AHC1`).
+
+  section:
+    meaning: Sections of the Code of Virginia each bill amends, and its subject headings. Legacy only.
+    grain: one row per bill
+    as_of: current-only (reflects the current version)
+    quirks:
+      - Absent from the new LIS, so unavailable for 2025-2027.
+    columns:
+      bill_number: Bill number.
+      code_section: Code sections the bill touches, comma-separated (`§ 10.1-1307,§ 10.1-1307.05`).
+      subjects: Subject headings, free text.
+
+  ci_bill_subjects:
+    meaning: The Cumulative Index subject terms assigned to each bill. Legacy only.
+    grain: one row per (bill, subject)
+    as_of: current-only (assigned after the fact)
+    quirks:
+      - Absent from the new LIS.
+    columns:
+      bill_number: Bill number.
+      subject_name: Subject term (`Firearms`).
+      subject_id: Subject id.
+
+  ci_parent_child_subjects:
+    meaning: The Cumulative Index subject hierarchy (parent and child terms). Legacy only.
+    grain: one row per (parent, child) pair
+    as_of: static per session
+    quirks:
+      - Absent from the new LIS.
+    columns:
+      parent_subject: Parent subject term.
+      p_subject_id: Parent subject id.
+      child_subject: Child subject term.
+      c_subject_id: Child subject id.
+
+  # --- LegiScan -------------------------------------------------------------------------------
+  legiscan_bills:
+    meaning: >-
+      One row per bill in a LegiScan dataset, with LegiScan's current status. Nested lists that
+      do not get a table of their own are kept as JSON text (`*_json`), so no value is lost.
+    grain: one row per bill (all bill types)
+    as_of: >-
+      label-only for status, status_date, completed, current_body, pending_committee_id,
+      committee, title and description (description is the current summary, RECON); bill_number,
+      bill_type, body and session are static-at-introduction.
+    quirks:
+      - committee is an object when a committee is pending, otherwise an empty list.
+    columns:
+      bill_id: LegiScan's bill id (unique across sessions).
+      bill_number: Bill number (`HB1`).
+      session_id: LegiScan's session id.
+      session_json: The session object (year, name, special flag) as JSON.
+      change_hash: LegiScan's hash of the bill record; changes when anything on the bill changes.
+      url: LegiScan page for the bill.
+      state_link: LIS page for the bill.
+      completed: 1 once LegiScan considers the bill finished.
+      status: LegiScan status code (1 introduced, 2 engrossed, 3 enrolled, 4 passed, 5 vetoed, 6 failed).
+      status_date: Date of the current status.
+      progress_json: LegiScan's milestone events (date, event code), as JSON. Derived from history.
+      state: State code (VA).
+      state_id: LegiScan state id.
+      bill_type: B bill, JR joint resolution, R resolution.
+      bill_type_id: LegiScan bill-type id.
+      body: Chamber of origin, H or S.
+      body_id: LegiScan chamber id of the chamber of origin.
+      current_body: Chamber where the bill sits now (current state).
+      current_body_id: LegiScan id of current_body.
+      title: Short title (current version).
+      description: Summary (current version, not the introduced one).
+      pending_committee_id: Committee the bill is pending in, 0 if none (current state).
+      committee_json: The pending committee, as JSON (current state).
+      referrals_json: Committee referrals (date, committee), as JSON.
+      sasts_json: Same-as and similar-to links to other bills, as JSON (current-only).
+      subjects_json: LegiScan subject tags, as JSON (6 sessions only).
+      votes_json: Summaries of the bill's roll calls, with each roll call's url and state_link, as JSON.
+      amendments_json: Amendment metadata, as JSON (2020 onward).
+      supplements_json: Supplement metadata (fiscal notes and similar), as JSON (2020 onward).
+      calendar_json: Hearing calendar entries, as JSON; when an entry was created is unknown (RECON).
+
+  legiscan_history:
+    meaning: The bill's action history, one row per action; LegiScan copies the LIS History wording.
+    grain: one row per (bill, history_position)
+    as_of: dated (day only)
+    quirks:
+      - No sequence field. Each bill's list never goes back in date (0 of 418,705 adjacent pairs), so history_position is the same-day order (D-28).
+      - The chamber is a separate field, not a text prefix; LegiScan adds its own `VOTE:` rows next to the LIS row for the same vote.
+      - Governor and conference rows have an empty chamber and text starting `Governor:` or `Conference:`.
+    columns:
+      bill_id: LegiScan bill id the action belongs to.
+      bill_number: Bill number.
+      history_position: Position of the action in the bill's history list (1-based).
+      date: Date of the action.
+      action: Text of the action.
+      chamber: H, S, or empty for governor and conference rows.
+      chamber_id: LegiScan chamber id.
+      importance: LegiScan's flag for major actions (1) versus minor ones (0).
+
+  legiscan_sponsors:
+    meaning: Each bill's sponsors, each with a full person record.
+    grain: one row per (bill, sponsor)
+    as_of: static-at-introduction for the chief patron (sponsor_order 1); current-only for co-patrons
+    quirks:
+      - sponsor_type_id 1 is the chief patron and 2 a co-patron (2020); check other years before relying on it.
+    columns:
+      bill_id: LegiScan bill id.
+      bill_number: Bill number.
+      list_position: Position in the bill's sponsor list (1-based).
+      people_id: LegiScan person id, the member key across sessions (D-25).
+      person_hash: LegiScan hash of the person record.
+      party_id: LegiScan party id.
+      party: D or R.
+      role_id: LegiScan role id.
+      role: Rep (House) or Sen (Senate).
+      name: Full name.
+      first_name: First name.
+      middle_name: Middle name.
+      last_name: Last name.
+      suffix: Name suffix.
+      nickname: Nickname.
+      district: District (`HD-046`, `SD-010`).
+      ftm_eid: FollowTheMoney entity id (0 if none).
+      votesmart_id: Vote Smart id (0 if none).
+      opensecrets_id: OpenSecrets id.
+      knowwho_pid: KnowWho id.
+      ballotpedia: Ballotpedia page name.
+      bioguide_id: Congressional Bioguide id; present on some records only.
+      bio: Biography object, as JSON; present on some records only.
+      committee_sponsor: 1 if the sponsor is a committee rather than a person.
+      committee_id: Committee id when committee_sponsor is 1, else 0.
+      state_federal: LegiScan state/federal flag.
+      state_id: LegiScan state id.
+      sponsor_order: Order on the bill (1 = chief patron).
+      sponsor_type_id: LegiScan sponsor type (see quirks).
+
+  legiscan_texts:
+    meaning: Metadata for each text version of a bill. The documents themselves are not in the dataset.
+    grain: one row per (bill, text version)
+    as_of: dated
+    quirks:
+      - The alt_* fields appear in 3 sessions only.
+    columns:
+      bill_id: LegiScan bill id.
+      bill_number: Bill number.
+      list_position: Position in the bill's text list (1-based).
+      doc_id: LegiScan document id.
+      date: Date of the version.
+      type: Version type (Prefiled, Introduced, Comm Sub, Engrossed, Enrolled, Chaptered, …).
+      type_id: LegiScan version-type id.
+      mime: Document format (text/html, application/pdf).
+      mime_id: LegiScan format id.
+      url: LegiScan link to the document.
+      state_link: LIS link to the document.
+      text_size: Document size in bytes.
+      text_hash: Hash of the document.
+      alt_bill_text: 1 if an alternative format of the text exists.
+      alt_mime: Format of the alternative text.
+      alt_mime_id: LegiScan format id of the alternative text.
+      alt_state_link: LIS link to the alternative text.
+      alt_text_hash: Hash of the alternative text.
+      alt_text_size: Size of the alternative text in bytes.
+
+  legiscan_roll_calls:
+    meaning: Roll calls, floor and committee alike, with their tallies.
+    grain: one row per roll call
+    as_of: dated
+    quirks:
+      - Committee and subcommittee votes have roll calls too (2020 - 1,830 subcommittee, 4,647 committee, 6,801 floor).
+    columns:
+      roll_call_id: LegiScan roll-call id.
+      bill_id: LegiScan bill id the vote was on.
+      date: Date of the vote.
+      desc: 'Description, including the chamber and the motion (`House: Subcommittee recommends reporting (5-Y 0-N)`).'
+      yea: Number of yes votes.
+      nay: Number of no votes.
+      nv: Number not voting.
+      absent: Number absent.
+      total: Total members counted.
+      passed: 1 if the motion passed.
+      chamber: H or S.
+      chamber_id: LegiScan chamber id.
+
+  legiscan_votes:
+    meaning: Individual members' votes on each roll call.
+    grain: one row per (roll call, member)
+    as_of: dated, through the roll call
+    quirks: '[]'
+    columns:
+      roll_call_id: LegiScan roll-call id.
+      vote_position: Position in the roll call's vote list (1-based).
+      people_id: LegiScan person id of the voter.
+      vote_id: Vote code, 1 Yea, 2 Nay, 3 NV, 4 Absent.
+      vote_text: Vote as text (Yea, Nay, NV, Absent).
+
+  legiscan_people:
+    meaning: >-
+      Every person in the session's dataset, with party, chamber and district. The party source
+      for every session, 2016-2027 (D-25).
+    grain: one row per person
+    as_of: static per session (party as of the dataset's last rebuild)
+    quirks:
+      - Members who left or joined mid-term are included, so a session has 138-145 people for 140 seats; 2027 has 138 today.
+      - Party is complete in every session and is only D or R.
+    columns:
+      people_id: LegiScan person id, stable across sessions; the member key (D-25).
+      person_hash: LegiScan hash of the person record.
+      party_id: LegiScan party id.
+      party: D or R.
+      role_id: LegiScan role id.
+      role: Rep (House) or Sen (Senate).
+      name: Full name.
+      first_name: First name.
+      middle_name: Middle name.
+      last_name: Last name.
+      suffix: Name suffix.
+      nickname: Nickname.
+      district: District (`HD-046`, `SD-010`).
+      ftm_eid: FollowTheMoney entity id (0 if none).
+      votesmart_id: Vote Smart id (0 if none).
+      opensecrets_id: OpenSecrets id.
+      knowwho_pid: KnowWho id.
+      ballotpedia: Ballotpedia page name.
+      bioguide_id: Congressional Bioguide id; present on some records only.
+      bio: Biography object, as JSON; present on some records only.
+      committee_sponsor: LegiScan committee-sponsor flag (0 for people).
+      committee_id: LegiScan committee id (0 for people).
+      state_federal: LegiScan state/federal flag.
+      state_id: LegiScan state id.

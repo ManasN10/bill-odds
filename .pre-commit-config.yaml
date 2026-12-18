@@ -11,3 +11,10 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      # Section 1.8: docs/DATA_DICTIONARY.md must match the contracts and descriptions.yaml.
+      - id: data-dictionary-current
+        name: data dictionary is current
+        entry: uv run --frozen python scripts/gen_data_dictionary.py --check
+        language: system
+        pass_filenames: false
+        files: ^(ingest/contracts/|scripts/gen_data_dictionary\.py|docs/DATA_DICTIONARY\.md)

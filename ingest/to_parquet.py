@@ -180,8 +180,10 @@ LEGISCAN_TABLES = (
 LEGISCAN_PEOPLE_ONLY = ("legiscan_people",)
 
 # Nested bill lists that get their own table; every other nested value is kept as JSON text in
-# legiscan_bills so no original value is lost.
-_BILL_LISTS_WITH_TABLES = {"history", "sponsors", "texts", "votes"}
+# legiscan_bills so no original value is lost. The bill's own `votes` list is one of those: it
+# summarises the same roll calls as the vote/ files (every id has a file, checked for 2020 and
+# 2024), but only it carries each roll call's `url` and `state_link`, so it stays as `votes_json`.
+_BILL_LISTS_WITH_TABLES = {"history", "sponsors", "texts"}
 _DATE_KEYS = {"date", "status_date"}
 
 
