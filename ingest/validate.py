@@ -250,6 +250,13 @@ def vote_pairs_to_rows(parsed: ParsedCSV) -> tuple[list[str], list[list[str]]]:
     Each physical line is `vote_id, member_1, vote_1, member_2, vote_2, ...`. A line with only a
     vote id is a roll call with no member votes recorded; it becomes one row with blank member
     columns so the roll call itself is not lost. `member_position` keeps the pair's order.
+
+    What the vote id links to: History.csv records each vote as an action with a tally, and that
+    row's `History_refid` is this vote id (VoteStatements.csv uses it too, as `History_RefID`).
+    So the id joins "which action" (History: bill, date, motion) to "who voted how" (this file).
+    In the new era `History_refid` can also hold other references (a committee id, an agenda id,
+    a surviving bill's number), so Phase 2 joins only vote-bearing actions, and allows a missing
+    roll call (D-32).
     """
     header = ["Vote_id", "Line_number", "Member_position", "Member_id", "Vote"]
     rows: list[list[str]] = []

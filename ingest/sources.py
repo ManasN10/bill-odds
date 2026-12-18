@@ -18,6 +18,15 @@ Two hosts, two eras (docs/RECON.md, "Availability"):
 * **Legacy LIS** (`lis_legacy`) still serves 2022-2024 and no longer changes. We use it for 2023
   (the only copy) and 2024 (D-21: the blob copy of 2024 is a lossy re-export).
 
+Why History lags the other files
+--------------------------------
+LIS rebuilds History.csv nightly at best, while the other files refresh hourly during session. In
+practice no session's History has been rebuilt since 2026-07-30 (D-23), so today's committee votes
+and floor passages show up first as changes to Bills.csv (`Last_*_action`), Vote.csv and the
+dockets. That is why the live session's state files are fetched hourly and every version is kept
+(`LIVE_VERSIONED_FILES` below): Phase 2 derives provisional events from those versions until
+History catches up. History's own cadence is recorded as `NIGHTLY`.
+
 Why 2016-2022 come from LegiScan
 --------------------------------
 Neither LIS host has any file before 2022 (RECON, Availability), and the Internet Archive holds
