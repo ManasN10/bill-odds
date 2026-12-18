@@ -1,4 +1,4 @@
-"""Polite, idempotent downloads with a write-once archive (Phase 1, section 1.2).
+"""Polite, idempotent downloads with a write-once archive (Phase 1, D-30, D-33).
 
 Conditional GETs
 ----------------

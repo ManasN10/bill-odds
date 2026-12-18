@@ -1,4 +1,4 @@
-# Hand-written meanings for the data dictionary (Phase 1, section 1.8).
+# Hand-written meanings for the data dictionary (Phase 1, D-34.8).
 #
 # scripts/gen_data_dictionary.py combines this file with the frozen contracts to build
 # docs/DATA_DICTIONARY.md. The contracts supply what is mechanical (columns, types, keys, row
@@ -70,7 +70,7 @@ tables:
     meaning: >-
       One row per bill and resolution in the session, with its *current* status. Each version of
       the file overwrites yesterday's state, which is why every version is archived and, for the
-      live session, kept in bronze (section 1.5).
+      live session, kept in bronze (D-34.4).
     grain: one row per bill (all bill types, including resolutions and budget bills)
     as_of: >-
       label-only for the status fields (Passed, Failed, Approved, Vetoed, Carried_over, Chapter_id,

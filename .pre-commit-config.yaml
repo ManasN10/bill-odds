@@ -3,7 +3,7 @@
 repos:
   - repo: local
     hooks:
-      # Invariant 6: never commit raw LIS or LegiScan data, or the LegiScan key (section 1.7).
+      # Invariant 6: never commit raw LIS or LegiScan data, or the LegiScan key (D-34.7).
       # It inspects the whole index, not only the changed files, so it takes no filenames.
       - id: check-no-raw-data
         name: no raw LIS/LegiScan data or secrets
@@ -11,10 +11,10 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
-      # Section 1.8: docs/DATA_DICTIONARY.md must match the contracts and descriptions.yaml.
+      # D-34.8: docs/DATA_DICTIONARY.md must match the contracts and descriptions.yaml.
       - id: data-dictionary-current
         name: data dictionary is current
         entry: uv run --frozen python scripts/gen_data_dictionary.py --check
         language: system
         pass_filenames: false
-        files: ^(ingest/contracts/|scripts/gen_data_dictionary\.py|docs/DATA_DICTIONARY\.md)
+        files: ^(ingest/contracts/|ingest/(sources|to_parquet|validate)\.py|scripts/gen_data_dictionary\.py|docs/DATA_DICTIONARY\.md)

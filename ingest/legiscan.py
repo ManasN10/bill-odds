@@ -1,4 +1,4 @@
-"""LegiScan datasets: Virginia sessions 2016-2024 and the live 2027 people records (section 1.2b).
+"""LegiScan datasets: Virginia sessions 2016-2024 and the live 2027 people records (Phase 1, D-28).
 
 LegiScan publishes one ZIP "dataset" per legislative session, holding one JSON file per bill,
 per person and per roll call. Two API calls are all we need:

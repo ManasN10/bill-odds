@@ -1,4 +1,4 @@
-"""The source registry: every place we download from, declared in one list (Phase 1, section 1.1).
+"""The source registry: every place we download from, declared in one list (Phase 1, D-33).
 
 No URL appears anywhere else in the code. A module that needs a file asks this registry for a
 `SourceFile`, which carries the URL, the canonical file name and the source era.
@@ -111,17 +111,22 @@ LEGACY_FILES: dict[str, str] = {
 OPTIONAL_LIVE_FILES = {"Docket", "Subdocket", "FiscalImpactStatements", "VoteStatements"}
 
 # Live-session files whose every distinct version is kept in bronze, not only the newest
-# (section 1.5). These are the files that change during the day and describe what has happened
+# (D-34.4). These are the files that change during the day and describe what has happened
 # *today*: the bill's current status, roll calls, committee dockets, patrons and summaries.
 # History.csv is regenerated only nightly (when at all, D-23), so Phase 2 derives same-day
 # "provisional" events by comparing consecutive versions of these files. Keeping them also
 # means that after the session we own a true point-in-time record of the 2027 session.
 LIVE_VERSIONED_FILES = {"Bills", "Vote", "Docket", "Subdocket", "Sponsors", "Summaries"}
 
+# Sessions whose hourly versions were archived while they were live. Fixed, not derived from
+# config's live session: when 2028 becomes live, 2027's version history must not collapse to its
+# newest file. Add each new live session here before it opens; never remove one.
+VERSIONED_SESSIONS = frozenset({"20271"})
+
 
 def keeps_all_versions(session_code: str, file: str) -> bool:
-    """True when bronze keeps every version of this file (live session, section 1.5)."""
-    return session_code == live_session() and file in LIVE_VERSIONED_FILES
+    """True when bronze keeps every version of this file (D-34.4)."""
+    return session_code in VERSIONED_SESSIONS and file in LIVE_VERSIONED_FILES
 
 
 # Which LIS sessions we ingest, and from which host (D-05 Option B, D-21).

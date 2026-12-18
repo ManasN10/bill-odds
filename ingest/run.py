@@ -1,4 +1,4 @@
-"""Command line for ingestion: fetch, validate, write bronze (Phase 1, section 1.6).
+"""Command line for ingestion: fetch, validate, write bronze (Phase 1; D-33, D-34).
 
 Usage:
     uv run python -m ingest.run --sessions 20271 [--files Bills,History] [--force] [--dry-run]
@@ -20,11 +20,13 @@ a file that already has an archived version is not requested again (`--force` re
 
 Live session. Every hourly run sends one conditional GET per file. For the files in
 `sources.LIVE_VERSIONED_FILES`, every archived version is loaded into bronze, not only the newest
-(section 1.5); a version that failed its contract and has since been replaced by a valid one is
-reported once and then skipped, so one bad hour does not fail every later run.
+(D-34.4). A version that failed its contract fails every run while it is the newest version;
+once a newer version replaces it, it is skipped (one info line per run), so one bad hour does not
+fail every later run.
 
-`--rebuild-bronze` sends no request. It clears the bronze partitions in scope and rewrites them
-from the validated files, which is how a change to the bronze writer is applied to old data.
+`--rebuild-bronze` sends no request. It rewrites the bronze partitions in scope from the
+validated files, which is how a change to the bronze writer is applied to old data. Old parts are
+removed only after their replacements are written, so a failed rebuild never leaves a table empty.
 
 Exit codes: 0 success or unchanged, 2 contract violation, 3 fetch failure (or the lock was not
 free in time). When both kinds of failure happen in one run, 2 wins: a broken contract needs a
@@ -36,7 +38,6 @@ from __future__ import annotations
 import argparse
 import fcntl
 import logging
-import shutil
 import sys
 import time
 import uuid
@@ -44,18 +45,21 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from ingest import settings
 from ingest.fetch import FetchError, PoliteClient, fetch_file, last_entry, read_manifest, redact
-from ingest.legiscan import MissingKeyError, fetch_sessions
+from ingest.legiscan import MissingKeyError, fetch_dataset, get_dataset_list
 from ingest.sources import (
     LEGISCAN_SESSIONS,
     LIS_SESSIONS,
+    SessionMappingError,
     SourceFile,
     keeps_all_versions,
     lis_files,
     live_session,
+    match_legiscan_sessions,
 )
 from ingest.to_parquet import (
     LEGISCAN_PEOPLE_ONLY,
@@ -137,42 +141,61 @@ def _changed_entries(url: str) -> list[dict[str, Any]]:
 
 
 def _versions_to_load(src: SourceFile) -> list[dict[str, Any]]:
-    """The archived versions bronze should hold: all of them (section 1.5) or the newest."""
+    """The archived versions bronze should hold: all of them (D-34.4) or the newest."""
     if keeps_all_versions(src.session_code, src.file):
         return _changed_entries(src.url)
     newest = last_entry(src.url, changed_only=True)
     return [newest] if newest else []
 
 
-def _load_lis_versions(src: SourceFile, *, force: bool, report: Report) -> None:
-    """Validate and load every version this file should have in bronze, skipping finished work."""
+def _load_lis_versions(src: SourceFile, *, force: bool, rebuild: bool, report: Report) -> None:
+    """Validate and load every version this file should have in bronze, skipping finished work.
+
+    Bronze is never emptied before the new parts exist: a part is replaced only after its
+    successor is written, so a version that fails its contract leaves the last good one in
+    place (invariant 9).
+    """
     entries = _versions_to_load(src)
+    table = load_contract(src.era, src.file).table
+    loaded: set[Path] = set()
+    superseded = 0
     for i, entry in enumerate(entries):
         rel = entry["archive_path"]
         newest = i == len(entries) - 1
         try:
             if not validated_path(rel).exists():
-                if not newest and validation_status(rel) is False and not force:
-                    # Already failed and reported in an earlier run; a newer version replaced it.
-                    log.warning(
-                        "superseded_invalid_version session_code=%s file=%s archive=%s",
-                        src.session_code,
-                        src.file,
-                        rel,
-                    )
+                if not newest and validation_status(rel) is False:
+                    # It failed, was reported while it was the newest version, and a newer
+                    # version has replaced it. Re-checking it (even under --force) would only
+                    # fail again and keep every later run at exit 2.
+                    superseded += 1
                     continue
                 validate_file(
                     era=src.era, session_code=src.session_code, file=src.file, archive_rel=rel
                 )
-            table = load_contract(src.era, src.file).table
-            if force or not part_path(table, src.session_code, rel).exists():
+            out = part_path(table, src.session_code, rel)
+            if force or rebuild or not out.exists():
                 write_lis_bronze(src.era, src.session_code, src.file, rel)
+            loaded.add(out)
         except SchemaContractError as exc:
             report.contract_failures += 1
             report.set(src.key, "contract_failed")
             log.error(
                 "contract_failed session_code=%s file=%s\n%s", src.session_code, src.file, exc
             )
+    if superseded:
+        log.info(
+            "superseded_invalid_versions session_code=%s file=%s count=%d (skipped)",
+            src.session_code,
+            src.file,
+            superseded,
+        )
+    if rebuild and loaded and keeps_all_versions(src.session_code, src.file):
+        # Versioned partitions keep one part per valid version; drop anything else (for
+        # example parts written under an older naming scheme).
+        for part in partition_dir(table, src.session_code).glob("part-*.parquet"):
+            if part not in loaded:
+                part.unlink()
 
 
 def process_lis(
@@ -202,10 +225,6 @@ def process_lis(
             report.set(src.key, "planned")
             continue
         if rebuild_bronze:
-            shutil.rmtree(
-                partition_dir(load_contract(src.era, src.file).table, session_code),
-                ignore_errors=True,
-            )
             report.set(src.key, "rebuilt")
         elif skip_network:
             report.set(src.key, "skipped")
@@ -224,7 +243,7 @@ def process_lis(
                 report.set(src.key, "absent")
             else:
                 report.set(src.key, "archived" if result.changed else "unchanged")
-        _load_lis_versions(src, force=force or rebuild_bronze, report=report)
+        _load_lis_versions(src, force=force, rebuild=rebuild_bronze, report=report)
     return report
 
 
@@ -267,18 +286,35 @@ def process_legiscan(
     for c in codes:
         report.set(keys[c], "rebuilt" if rebuild_bronze else "skipped")
     if to_fetch:
+        assert client is not None
+        wanted = [s for s in LEGISCAN_SESSIONS if s.session_code in to_fetch]
         try:
-            assert client is not None
-            results = fetch_sessions(client, to_fetch, force=force)
+            mapping = match_legiscan_sessions(get_dataset_list(client), wanted)
         except (FetchError, MissingKeyError) as exc:
             log.error("fetch_failed source=legiscan error=%s", exc)
             report.fetch_failures += len(to_fetch)
             for c in to_fetch:
                 report.set(keys[c], "fetch_failed")
             return report
-        for r in results:
-            report.set(keys[r.session_code], "archived" if r.changed else "unchanged")
+        except SessionMappingError as exc:
+            # The dataset list no longer matches our registry: a person must look (exit 2).
+            log.error("contract_failed source=legiscan\n%s", exc)
+            report.contract_failures += len(to_fetch)
+            for c in to_fetch:
+                report.set(keys[c], "contract_failed")
+            return report
+        for c in to_fetch:  # one at a time, so one failed download does not block the rest
+            try:
+                r = fetch_dataset(client, c, mapping[c], force=force)
+            except FetchError as exc:
+                log.error("fetch_failed source=legiscan session_code=%s error=%s", c, exc)
+                report.fetch_failures += 1
+                report.set(keys[c], "fetch_failed")
+                continue
+            report.set(keys[c], "archived" if r.changed else "unchanged")
     for c in codes:
+        if report.outcomes[keys[c]] == "fetch_failed":
+            continue
         rel = _last_legiscan_archive(c)
         if rel is None:
             report.fetch_failures += 1
@@ -288,9 +324,7 @@ def process_legiscan(
         try:
             if not validated_path(rel).exists():
                 validate_legiscan_dataset(session_code=c, archive_rel=rel)
-            if rebuild_bronze:
-                for t in tables:
-                    shutil.rmtree(partition_dir(t, c), ignore_errors=True)
+            # write_legiscan_bronze replaces each table's part only after the new one is written.
             if force or rebuild_bronze or not all(part_path(t, c, rel).exists() for t in tables):
                 write_legiscan_bronze(c, rel, tables=tables)
         except SchemaContractError as exc:

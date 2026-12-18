@@ -1,4 +1,4 @@
-"""Install, remove or inspect the hourly archive job on this Mac (Phase 1, section 1.0).
+"""Install, remove or inspect the hourly archive job on this Mac (Phase 1, D-34.1).
 
     uv run python scripts/install_hourly_archive.py --install
     uv run python scripts/install_hourly_archive.py --status
@@ -92,6 +92,11 @@ def status() -> None:
     for line in r.stdout.splitlines():
         if any(k in line for k in keep):
             print(line.strip())
+    exits = REPO / "data" / "_local" / "logs" / "hourly" / "exits.log"
+    lines = exits.read_text().splitlines() if exits.exists() else []
+    failed = [ln for ln in lines if not ln.endswith("exit=0")]
+    print(f"runs logged: {len(lines)}, last: {lines[-1] if lines else 'none'}")
+    print(f"failed runs: {len(failed)}" + (f", latest: {failed[-1]}" if failed else ""))
 
 
 def main() -> None:

@@ -1,4 +1,4 @@
-"""Generate docs/DATA_DICTIONARY.md from the contracts and descriptions.yaml (Phase 1, section 1.8).
+"""Generate docs/DATA_DICTIONARY.md from the contracts and descriptions.yaml (Phase 1, D-34.8).
 
     uv run python scripts/gen_data_dictionary.py           # write docs/DATA_DICTIONARY.md
     uv run python scripts/gen_data_dictionary.py --check   # exit 1 if the committed file is stale
@@ -246,8 +246,10 @@ def render() -> str:
         "",
         "**Layout.** `data/warehouse/bronze/<table>/session_code=<code>/part-<stamp>__<sha12>"
         ".parquet`, one part per source version. Closed sessions keep one part. In the live "
-        f"session, {', '.join(sorted(LIVE_VERSIONED_FILES))} keep every hourly version, stacked; "
-        "filter on `fetched_at_utc` for the version you need. Read with DuckDB as "
+        f"session, {', '.join(sorted(LIVE_VERSIONED_FILES))} keep every hourly version, stacked. "
+        "For the newest version, keep the rows whose `fetched_at_utc` equals the partition's "
+        "maximum; for the version known at time *t*, use the largest `fetched_at_utc` at or "
+        "before *t*. A query that skips this filter counts every version. Read with DuckDB as "
         "`read_parquet('…/*/*.parquet', hive_partitioning=true, hive_types_autocast=false)` so "
         "`session_code` stays text.",
         "",

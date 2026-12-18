@@ -47,6 +47,15 @@ All of `data/` is gitignored. The raw files must never be published (the LIS ter
 
 Read bronze with DuckDB as `read_parquet('data/warehouse/bronze/bills/*/*.parquet', hive_partitioning=true, hive_types_autocast=false)`. Without `hive_types_autocast=false`, DuckDB turns `session_code` into a number.
 
+**Stacked versions.** For 2027, the `bills`, `vote`, `docket`, `subdocket`, `sponsors` and `summaries` partitions hold every hourly version, one part each (D-34.4). A query that reads them without a filter counts every version. For the newest version, keep the rows whose `fetched_at_utc` equals the partition's maximum:
+
+```sql
+select * from read_parquet('data/warehouse/bronze/bills/session_code=20271/*.parquet')
+qualify fetched_at_utc = max(fetched_at_utc) over ()
+```
+
+For the version known at time *t*, use the largest `fetched_at_utc` at or before *t*. Every other table, and every closed session, holds one version.
+
 ## How LIS structures its files
 
 LIS publishes one folder per session. The folder name is the year plus a session type: `20271` is the 2027 regular session, and type 2 is Special Session I. Each folder holds up to 17 flat CSV files, and they fall into two kinds:
@@ -78,7 +87,7 @@ A state file forgets. When a bill moves, `Bills.csv` overwrites yesterday's "las
 
 So the archive is **write-once**. Every distinct version is saved under a name that holds its fetch time and content hash, and nothing is ever overwritten or deleted. Checking hourly costs LIS almost nothing, thanks to **conditional GETs**. We send back the `ETag` and `Last-Modified` the server gave us last time, and if nothing changed it answers `304 Not Modified` with no body. A `200` is not trusted to mean "changed" either: the body is hashed with SHA-256, and a hash we already have is not saved again.
 
-For the live session, bronze also keeps every version of Bills, Vote, Docket, Subdocket, Sponsors and Summaries, stacked and tagged with `fetched_at_utc` (section 1.5). After the session we will own a true point-in-time history of 2027, which no public source offers.
+For the live session, bronze also keeps every version of Bills, Vote, Docket, Subdocket, Sponsors and Summaries, stacked and tagged with `fetched_at_utc` (D-34.4). After the session we will own a true point-in-time history of 2027, which no public source offers.
 
 ## Why 2016-2022 come from LegiScan, and how the overlap check guards that choice
 

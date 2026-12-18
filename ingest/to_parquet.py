@@ -1,4 +1,4 @@
-"""Bronze Parquet: validated raw files, typed only where the type is certain (section 1.4).
+"""Bronze Parquet: validated raw files, typed only where the type is certain (Phase 1, D-33.6).
 
 "Bronze" is the first warehouse layer: one table per source file, every original value kept,
 plus provenance columns saying exactly which download each row came from. Nothing is cleaned,
@@ -7,7 +7,7 @@ filtered or joined here; Phase 2 does that in SQL, reading only bronze.
 Layout: `data/warehouse/bronze/<table>/session_code=<code>/part-<stamp>__<sha12>.parquet`, one
 part per validated source version, named after the archive file it came from. Closed sessions
 keep one part: a new version replaces the old one. In the live session, the files listed in
-`sources.LIVE_VERSIONED_FILES` keep every version (section 1.5): reading the partition gives all
+`sources.LIVE_VERSIONED_FILES` keep every version (D-34.4): reading the partition gives all
 of them stacked, each row tagged with the `fetched_at_utc` of the download that first saw it.
 To read only the newest version, keep the rows whose `fetched_at_utc` is the partition maximum.
 

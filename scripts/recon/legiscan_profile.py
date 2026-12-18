@@ -1,4 +1,4 @@
-"""Profile archived LegiScan datasets to answer the Phase 1 questions in section 1.2b.
+"""Profile archived LegiScan datasets to answer the Phase 1 questions in RECON's LegiScan section.
 
 Reads every dataset ZIP under data/raw/legiscan/<session_code>/ (the newest per session) and
 writes docs/recon/legiscan_profile.json: counts and field inventories only, no record text.

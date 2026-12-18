@@ -4,7 +4,7 @@
 
 Every table in the **bronze** layer, the first layer of the warehouse: one table per source file (LIS) or per object type (LegiScan), every original value kept, plus provenance columns that name the exact download each row came from. Phase 2 builds everything else from these tables. How the files are fetched, checked and loaded is in `ingest/README.md`; the decisions behind them are in `docs/DECISIONS.md`.
 
-**Layout.** `data/warehouse/bronze/<table>/session_code=<code>/part-<stamp>__<sha12>.parquet`, one part per source version. Closed sessions keep one part. In the live session, Bills, Docket, Sponsors, Subdocket, Summaries, Vote keep every hourly version, stacked; filter on `fetched_at_utc` for the version you need. Read with DuckDB as `read_parquet('…/*/*.parquet', hive_partitioning=true, hive_types_autocast=false)` so `session_code` stays text.
+**Layout.** `data/warehouse/bronze/<table>/session_code=<code>/part-<stamp>__<sha12>.parquet`, one part per source version. Closed sessions keep one part. In the live session, Bills, Docket, Sponsors, Subdocket, Summaries, Vote keep every hourly version, stacked. For the newest version, keep the rows whose `fetched_at_utc` equals the partition's maximum; for the version known at time *t*, use the largest `fetched_at_utc` at or before *t*. A query that skips this filter counts every version. Read with DuckDB as `read_parquet('…/*/*.parquet', hive_partitioning=true, hive_types_autocast=false)` so `session_code` stays text.
 
 **Attribution.** LIS data: Virginia Division of Legislative Automated Systems, https://lis.virginia.gov/data-files. Only derived data is published; the original CSV files are never redistributed. LegiScan data: LegiScan, licensed CC BY 4.0.
 
@@ -76,7 +76,7 @@ Amendment documents filed on each bill (ids only, no text or dates).
 
 ### bills
 
-One row per bill and resolution in the session, with its *current* status. Each version of the file overwrites yesterday's state, which is why every version is archived and, for the live session, kept in bronze (section 1.5).
+One row per bill and resolution in the session, with its *current* status. Each version of the file overwrites yesterday's state, which is why every version is archived and, for the live session, kept in bronze (D-34.4).
 
 - **Grain:** one row per bill (all bill types, including resolutions and budget bills)
 - **As of:** label-only for the status fields (Passed, Failed, Approved, Vetoed, Carried_over, Chapter_id, Last_*); Introduction_date and the Full_text_docN/dateN version list are dated. Invariant 1: current-state fields are never features.

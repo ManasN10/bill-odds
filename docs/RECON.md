@@ -472,7 +472,7 @@ the patterns, and lists bill-level disagreements in `docs/recon/label_mismatches
 
 ## LegiScan
 
-*Added 2026-12-17 (Phase 1, section 1.2b).* Read from the real datasets before any contract was
+*Added 2026-12-17 (Phase 1, D-28).* Read from the real datasets before any contract was
 written. Numbers come from `scripts/recon/legiscan_profile.py`, which writes
 `docs/recon/legiscan_profile.json` (counts and field inventories only, no record text).
 

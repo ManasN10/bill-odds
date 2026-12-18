@@ -29,7 +29,7 @@ from common import RAW_DIR, RECON_DIR, PoliteClient
 
 
 def default_targets(rows: list[dict]) -> set[tuple[str, str]]:
-    """The session set named in the Phase 0 prompt.
+    """The session set Phase 0 set out to probe.
 
     * new LIS: 20251, 20261, 20262, 20271 (plus any other blob session found, since the blob
       is the production source and its era boundary matters);

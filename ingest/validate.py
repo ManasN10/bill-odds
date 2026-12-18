@@ -1,4 +1,4 @@
-"""Data contracts and the validation gate (Phase 1, section 1.3).
+"""Data contracts and the validation gate (Phase 1, D-33).
 
 What a data contract is
 -----------------------

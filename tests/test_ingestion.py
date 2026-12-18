@@ -614,7 +614,7 @@ def test_legacy_vote_statements_dates_are_iso_not_the_legacy_era_format():
     assert any("Vote_Date" in p for p in check_table(contract, header, rows, session_code="20231"))
 
 
-# --- Live versions in bronze (section 1.5) ------------------------------------------------------
+# --- Live versions in bronze (D-34.4) ------------------------------------------------------
 
 
 class Clock:
@@ -707,10 +707,81 @@ def test_superseded_invalid_version_fails_until_replaced_then_is_skipped(
         # Still the newest version an hour later (304): the run keeps failing loudly.
         assert process_lis(client, "20271", ["Sponsors"]).exit_code == 2
         server.put(url, _sponsors(extra_rows=1), '"good2"')
-        caplog.set_level(logging.WARNING)
+        caplog.set_level(logging.INFO)
         assert process_lis(client, "20271", ["Sponsors"]).exit_code == 0
-    assert "superseded_invalid_version" in caplog.text
-    assert len(_parts(isolated_data, "sponsors")) == 2  # the two valid versions only
+        assert "superseded_invalid_versions" in caplog.text
+        assert len(_parts(isolated_data, "sponsors")) == 2  # the two valid versions only
+        # A forced refetch or an offline rebuild must not re-fail the superseded bad hour.
+        assert process_lis(client, "20271", ["Sponsors"], force=True).exit_code == 0
+        assert process_lis(client, "20271", ["Sponsors"], rebuild_bronze=True).exit_code == 0
+    assert len(_parts(isolated_data, "sponsors")) == 2
+
+
+def test_rebuild_keeps_the_last_good_part_when_the_newest_version_is_invalid(isolated_data):
+    from ingest.run import process_lis
+
+    server = FakeServer()
+    url = _source("20231", "Members").url
+    good = (FIX / "lis" / "legacy_Members.csv").read_bytes()
+    with server.client() as client:
+        server.put(url, good, '"good"')
+        assert process_lis(client, "20231", ["Members"]).exit_code == 0
+        before = _parts(isolated_data, "members", "20231")
+        server.put(url, good.replace(b"MBR_NAME", b"MBR_FULLNAME"), '"bad"')
+        assert process_lis(client, "20231", ["Members"]).exit_code == 2
+        assert process_lis(client, "20231", ["Members"], rebuild_bronze=True).exit_code == 2
+    assert _parts(isolated_data, "members", "20231") == before  # last good part still there
+
+
+def test_live_row_count_collapse_fails_the_run_end_to_end(isolated_data, monkeypatch):
+    from ingest.run import process_lis
+
+    monkeypatch.setattr("ingest.fetch.utc_now", Clock())
+    server = FakeServer()
+    url = _source("20271", "Sponsors").url
+    with server.client() as client:
+        server.put(url, _sponsors(extra_rows=2498), '"full"')  # 2 + 2,498 = 2,500 rows
+        assert process_lis(client, "20271", ["Sponsors"]).exit_code == 0
+        server.put(url, _sponsors(extra_rows=38), '"collapsed"')  # 40 rows
+        report = process_lis(client, "20271", ["Sponsors"])
+    assert report.exit_code == 2 and report.outcomes["20271/Sponsors"] == "contract_failed"
+    log = (isolated_data / "raw" / "validated" / "_validation.jsonl").read_text()
+    assert "row count fell from 2500 to 40" in log
+    assert len(_parts(isolated_data, "sponsors")) == 1  # the collapsed version is not loaded
+
+
+def test_validate_file_raises_and_lists_duplicate_keys(isolated_data):
+    from ingest.fetch import write_once
+
+    rel = "lis/20271/Sponsors/20261217T000000Z__aaaaaaaaaaaa.csv"
+    write_once(isolated_data / "raw" / rel, _sponsors(duplicate=True))
+    with pytest.raises(SchemaContractError, match="HB1/H0001/1 - Chief Patron") as exc:
+        validate_file(era=Era.LIS_BLOB, session_code="20271", file="Sponsors", archive_rel=rel)
+    assert exc.value.exit_code == 2
+
+
+def test_2027_versions_survive_when_the_live_session_moves_on(isolated_data, monkeypatch):
+    from ingest.run import process_lis
+
+    monkeypatch.setattr("ingest.fetch.utc_now", Clock())
+    server = FakeServer()
+    url = _source("20271", "Sponsors").url
+    v1 = _sponsors()
+    with server.client() as client:
+        server.put(url, v1, '"a"')
+        process_lis(client, "20271", ["Sponsors"])
+        monkeypatch.setattr("ingest.sources.live_session", lambda: "20281")
+        server.put(url, v1.replace(b"Member Two", b"Member 2"), '"b"')
+        assert process_lis(client, "20271", ["Sponsors"]).exit_code == 0
+    assert len(_parts(isolated_data, "sponsors")) == 2
+
+
+def test_legiscan_session_mapping_failure_exits_2_not_a_traceback(isolated_data):
+    from ingest.run import main
+
+    fake = FakeLegiScan(_dataset_zip())  # its list has no 2019 session
+    assert main(["--legiscan-sessions", "20191"], client_factory=fake.client) == 2
+    assert fake.ops == ["getDatasetList"]
 
 
 def test_rebuild_bronze_sends_no_request_and_gives_identical_bytes(isolated_data):
@@ -726,7 +797,7 @@ def test_rebuild_bronze_sends_no_request_and_gives_identical_bytes(isolated_data
     assert _bronze_bytes(isolated_data) == before
 
 
-# --- Command line (section 1.6) -----------------------------------------------------------------
+# --- Command line (D-34.6) -----------------------------------------------------------------
 
 
 def test_cli_exit_code_is_3_on_fetch_failure_and_2_on_contract_failure(isolated_data):
@@ -769,7 +840,7 @@ def test_cli_waits_for_the_lock_and_gives_up_with_exit_3(isolated_data):
         assert main(["--live", "--lock-timeout", "0"], client_factory=FakeServer().client) == 3
 
 
-# --- Guard against publishing raw data (section 1.7) --------------------------------------------
+# --- Guard against publishing raw data (D-34.7) --------------------------------------------
 
 
 def _load_script(name: str):
@@ -840,6 +911,36 @@ def test_guard_catches_a_staged_lis_csv_and_a_staged_legiscan_zip(tmp_path, caps
     assert "refusing to commit" in capsys.readouterr().err
 
 
+def test_guard_recognises_vote_files_of_every_era_and_renamed_exports(tmp_path):
+    import os
+
+    guard = _guard()
+    repo = _scratch_repo(tmp_path)
+    # Invented votes in the real id formats: blob House floor (8 digits) with the stray first
+    # line, Senate floor, blob 2025 (7 digits), legacy committee; and a 2027-style id-only file.
+    blob = b'"10458X"\n"26110000","H0206","X","H0172","Y"\n"SV901","S0001","N"\n'
+    legacy = b'"H0101C0005"\n"H14V0011","H0247","Y","H0136","A"\n"2510002","H0172","Y"\n'
+    _stage(
+        repo,
+        {
+            "a/vote_blob.csv": blob,
+            "a/vote_legacy.csv": legacy,
+            "a/vote_2027.txt": b'"SV1X"\n"SV2X"\n',  # renamed: the extension does not matter
+            "a/members_export.txt": _blob_members(3),
+            "a/notes.txt": b"HB1 passed\nSB2 failed\n",  # prose is fine
+        },
+    )
+    # Staged, then deleted from the working tree: the staged copy is what would be committed.
+    os.remove(repo / "a" / "vote_blob.csv")
+    flagged = sorted(p.split(":")[0] for p in guard.find_problems(repo))
+    assert flagged == [
+        "a/members_export.txt",
+        "a/vote_2027.txt",
+        "a/vote_blob.csv",
+        "a/vote_legacy.csv",
+    ]
+
+
 def test_guard_allows_reproducible_fixtures_but_not_an_edited_copy(tmp_path):
     import shutil
 
@@ -881,7 +982,7 @@ def test_this_repository_passes_the_guard():
     assert _guard().find_problems(settings.REPO_ROOT, api_key=None) == []
 
 
-# --- Data dictionary (section 1.8) --------------------------------------------------------------
+# --- Data dictionary (D-34.8) --------------------------------------------------------------
 
 
 def _gen_dictionary():

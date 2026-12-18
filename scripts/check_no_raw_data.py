@@ -1,4 +1,4 @@
-"""Refuse to commit raw LIS or LegiScan data, or a secret (Phase 1, section 1.7; invariant 6).
+"""Refuse to commit raw LIS or LegiScan data, or a secret (Phase 1, D-34.7; invariant 6).
 
     uv run python scripts/check_no_raw_data.py            # check this repository's index
     uv run python scripts/check_no_raw_data.py --repo DIR # check another checkout
@@ -6,11 +6,13 @@
 Why: the LIS terms allow us to publish derived data only, never the raw CSV files, and this
 repository is public. `.gitignore` already keeps `data/raw/` out, but a file can still be added
 with `git add -f`, copied somewhere else in the tree, or renamed. This script looks at what git
-would actually commit (every path in the index: tracked files plus staged new ones) and fails if:
+would actually commit: every path in the index (tracked files plus staged new ones), read as the
+staged bytes, not the working-tree copy. It fails if:
 
 1. a path sits under `data/raw/`;
-2. a CSV looks like an LIS file: its header holds every column of one of our LIS contracts, or
-   it is headerless with lines that start with an LIS vote id (the shape of Vote.csv);
+2. a text file of any name looks like an LIS CSV: its header holds every column of one of our LIS
+   contracts, or it has the headerless Vote.csv shape (every line a quoted id, optionally
+   followed by quoted member-id, vote pairs such as `"H0172","Y"`);
 3. a file is LegiScan data: a ZIP holding `bill/`, `people/` or `vote/` JSON files, or a JSON file
    shaped like a LegiScan object (`{"bill": ...}`, `{"person": ...}`, `{"roll_call": ...}`) or an
    API response (`datasetlist`, `dataset`);
@@ -45,20 +47,55 @@ import yaml
 REPO = Path(__file__).resolve().parents[1]
 FIXTURES = Path("tests/fixtures")
 
-# Vote ids: legacy `H0101V0001` (chamber, committee, kind, number), blob `2510002` (digits).
-_VOTE_LINE = re.compile(r'^\ufeff?\s*"?(?:[HS]\d{4}[A-Z]\d{4}|\d{7})"?\s*(?:,|$)')
+# Vote.csv lines, judged by shape rather than by id format, because the id format changes by
+# era and chamber (`H0101V0001`, `2510002`, `26110000`, `SV901`, `10458X`, `SV1X`, ...): a
+# quoted id that contains a digit, then zero or more quoted (member id, one-letter vote) pairs.
+_VOTE_LINE = re.compile(
+    r'^\ufeff?\s*"[A-Z0-9]*\d[A-Z0-9]*"(?:\s*,\s*"[HS]\d{3,4}"\s*,\s*"[A-Z]")*\s*$'
+)
+# Files whose content is code or prose we write ourselves; every other file is sniffed.
+_NOT_DATA = {".py", ".md", ".yaml", ".yml", ".toml", ".sh", ".lock", ".cfg", ".ini"}
 _LEGISCAN_OBJECT_KEYS = {"bill", "person", "roll_call"}
 _LEGISCAN_API_KEYS = {"datasetlist", "dataset", "masterlist"}
 
 
 def index_paths(repo: Path) -> list[str]:
     """Every path git would commit: tracked files plus staged additions."""
-    out = subprocess.run(
-        ["git", "-C", str(repo), "ls-files", "-z", "--cached"],
+    return list(index_blobs(repo))
+
+
+def index_blobs(repo: Path) -> dict[str, bytes]:
+    """Path -> the staged bytes git would commit (read from the index, not the working tree).
+
+    Reading the index matters: a file can be staged and then edited or deleted in the working
+    tree, and what gets committed is the staged copy.
+    """
+    listing = subprocess.run(
+        ["git", "-C", str(repo), "ls-files", "-z", "--stage"], capture_output=True, check=True
+    ).stdout.decode()
+    entries = []
+    for rec in filter(None, listing.split("\0")):
+        meta, path = rec.split("\t", 1)
+        mode, sha, _stage = meta.split()
+        if mode != "160000":  # skip submodules (no blob)
+            entries.append((path, sha))
+    if not entries:
+        return {}
+    batch = subprocess.run(
+        ["git", "-C", str(repo), "cat-file", "--batch"],
+        input="".join(f"{sha}\n" for _, sha in entries).encode(),
         capture_output=True,
         check=True,
     ).stdout
-    return [p for p in out.decode().split("\0") if p]
+    out: dict[str, bytes] = {}
+    pos = 0
+    for path, _ in entries:
+        header_end = batch.index(b"\n", pos)
+        size = int(batch[pos:header_end].split()[2])
+        start = header_end + 1
+        out[path] = batch[start : start + size]
+        pos = start + size + 1  # the blob is followed by a newline
+    return out
 
 
 def locally_excluded(repo: Path) -> list[str]:
@@ -99,7 +136,7 @@ def looks_like_lis_csv(data: bytes, headers: list[tuple[str, frozenset[str]]]) -
         if expected <= cols:
             return name
     lines = [ln for ln in data[:65536].decode("utf-8-sig", "replace").splitlines() if ln.strip()]
-    if len(lines) >= 2 and all(_VOTE_LINE.match(ln) for ln in lines[:5]):
+    if lines and all(_VOTE_LINE.match(ln) for ln in lines[:20]):
         return "Vote (headerless vote-id lines)"
     return None
 
@@ -149,23 +186,20 @@ def find_problems(repo: Path, api_key: str | None = None) -> list[str]:
     key = (api_key or "").strip()
     key_bytes = key.encode() if len(key) >= 8 else None
 
-    for rel in index_paths(repo):
+    for rel, data in index_blobs(repo).items():
         if rel == "data/raw" or rel.startswith("data/raw/"):
             problems.append(f"{rel}: under data/raw/ (raw files are never committed)")
             continue
-        path = repo / rel
-        if not path.is_file():
-            continue  # deleted in the working tree; nothing to read
-        data = path.read_bytes()
         if key_bytes and key_bytes in data:
             problems.append(f"{rel}: contains the value of LEGISCAN_API_KEY")
         what = None
-        if rel.lower().endswith(".csv"):
+        match = looks_like_legiscan(rel, data)
+        if match:
+            what = f"looks like {match}"
+        elif Path(rel).suffix.lower() not in _NOT_DATA and b"\0" not in data[:8192]:
+            # Any text file, whatever its name: a renamed export is still an LIS file.
             match = looks_like_lis_csv(data, headers)
             what = f"looks like an LIS CSV ({match})" if match else None
-        else:
-            match = looks_like_legiscan(rel, data)
-            what = f"looks like {match}" if match else None
         if what and rel.startswith(f"{FIXTURES.as_posix()}/"):
             if fixtures is None:
                 fixtures = regenerated_fixtures(repo)
