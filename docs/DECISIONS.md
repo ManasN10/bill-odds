@@ -289,6 +289,14 @@ Choices made while building `ingest/`, each from what the real files showed:
    - legacy VoteStatements writes `Vote_Date` as ISO (`2023-02-22`), not the legacy `MM/DD/YY`, so its contract carries a file-level `date_format: '%Y-%m-%d'`. The generator now takes the format from the shape Phase 0 recorded for the file.
    - in legacy VoteStatements (20231, 20241) every `Legislator_ID` and `Recorded_Vote` value is SQL Server error text. The first generated contract froze that text as the "accepted values" of `Recorded_Vote`. The contract now declares both columns corrupt, with no value checks, and the generator refuses any flag value longer than 3 characters unless the column is declared corrupt. Phase 2 takes the member and vote from `Vote_Statement`.
 
+### D-34 Phase 1 live archive, versions and CLI — decided 2026-12-17 (Phase 1, sections 1.0, 1.5-1.6)
+1. **The hourly archive runs on the owner's Mac** under launchd until the D-04 bucket and the Phase 5 CI job exist. `scripts/install_hourly_archive.py` writes the plist with this checkout's absolute paths (so no machine path is committed) and runs `scripts/hourly_archive.sh` at minute 7 of every hour, which calls `ingest.run --live`. A Mac asleep at that minute runs the job once on wake. Logs go to `data/_local/logs/hourly/`.
+2. **One run at a time.** `ingest.run` holds an OS file lock (`flock`) on `data/raw/.ingest.lock` for the whole run, so the hourly job and a run started by hand never write the manifest or a bronze partition at once. It waits up to 30 minutes, then exits 3. The OS drops the lock if the process dies.
+3. **Bronze parts are named after their archive file** (`part-<stamp>__<sha12>.parquet`, not `part-<sha12>`). In the live session, a file that changes and later changes back must get a second part with its own fetch time, and a hash alone cannot tell the two apart. All bronze was rebuilt offline once to the new names (`--rebuild-bronze`); row counts are unchanged.
+4. **Which live files keep every version (1.5):** Bills, Vote, Docket, Subdocket, Sponsors and Summaries, as the prompt lists (`sources.LIVE_VERSIONED_FILES`). Every other live file, every closed session and every LegiScan dataset keeps only its newest version in bronze; the raw archive keeps every version of everything.
+5. **A version that failed its contract fails every run while it is the newest version**, so a broken live file keeps the job failing (exit 2) and stays visible. Once a newer valid version replaces it, it is logged once more as `superseded_invalid_version` and then skipped, so one bad hour cannot fail every later run.
+6. **New CLI options:** `--live` (the live session from `config/splits.yaml`, so the hourly job never names a year), `--rebuild-bronze` (no network: clear the partitions in scope and rewrite them from `data/raw/validated/`) and `--lock-timeout`. Each run ends with one `result` line per file (`archived`, `unchanged`, `absent`, `skipped`, `rebuilt`, `fetch_failed`, `contract_failed`) and a `done` line with the counts. Session codes and file names outside the registry are usage errors.
+
 ---
 
 ## Log
@@ -315,3 +323,4 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-17 · D-24 · Approval confirmed again (already recorded). · owner
 - 2026-12-17 · D-25 · Owner keeps both party checks: the 10-member roster spot-check (2027) and the majority-party build check (2016-2027). · owner
 - 2026-12-17 · D-33 · New: Phase 1 ingestion details (sessions ingested, LegiScan name mapping, Sponsors repair in both eras, generated-then-frozen contracts, bronze typing, log redaction, early CLI). · Phase 1
+- 2026-12-17 · D-34 · New: hourly archive on launchd, run lock, bronze parts named by archive file, live versions kept for six files, failed-version handling, new CLI options. · Phase 1

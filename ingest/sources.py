@@ -101,6 +101,20 @@ LEGACY_FILES: dict[str, str] = {
 # expected once session starts.
 OPTIONAL_LIVE_FILES = {"Docket", "Subdocket", "FiscalImpactStatements", "VoteStatements"}
 
+# Live-session files whose every distinct version is kept in bronze, not only the newest
+# (section 1.5). These are the files that change during the day and describe what has happened
+# *today*: the bill's current status, roll calls, committee dockets, patrons and summaries.
+# History.csv is regenerated only nightly (when at all, D-23), so Phase 2 derives same-day
+# "provisional" events by comparing consecutive versions of these files. Keeping them also
+# means that after the session we own a true point-in-time record of the 2027 session.
+LIVE_VERSIONED_FILES = {"Bills", "Vote", "Docket", "Subdocket", "Sponsors", "Summaries"}
+
+
+def keeps_all_versions(session_code: str, file: str) -> bool:
+    """True when bronze keeps every version of this file (live session, section 1.5)."""
+    return session_code == live_session() and file in LIVE_VERSIONED_FILES
+
+
 # Which LIS sessions we ingest, and from which host (D-05 Option B, D-21).
 # 2024 Special Session I (20242) and 2026 Special Session I (20262) are not in the D-05 table: they
 # hold budget bills (out of scope, invariant 3), four new 2026 SBs filed after the 2027 scope was

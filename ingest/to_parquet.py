@@ -4,9 +4,12 @@
 plus provenance columns saying exactly which download each row came from. Nothing is cleaned,
 filtered or joined here; Phase 2 does that in SQL, reading only bronze.
 
-Layout: `data/warehouse/bronze/<table>/session_code=<code>/part-<sha12>.parquet`, one part per
-validated source version. For closed sessions a new version replaces the old part; the live
-session's hourly versions are all kept (section 1.5, built later).
+Layout: `data/warehouse/bronze/<table>/session_code=<code>/part-<stamp>__<sha12>.parquet`, one
+part per validated source version, named after the archive file it came from. Closed sessions
+keep one part: a new version replaces the old one. In the live session, the files listed in
+`sources.LIVE_VERSIONED_FILES` keep every version (section 1.5): reading the partition gives all
+of them stacked, each row tagged with the `fetched_at_utc` of the download that first saw it.
+To read only the newest version, keep the rows whose `fetched_at_utc` is the partition maximum.
 
 Typing rules:
 * columns the contract types as `date` or `datetime` are parsed with that era's single format
@@ -34,7 +37,7 @@ import pyarrow.parquet as pq
 
 from ingest import settings
 from ingest.fetch import DATE_FORMATS, DATETIME_FORMAT_ISO, read_manifest, redact
-from ingest.sources import Era, live_session
+from ingest.sources import Era, keeps_all_versions
 from ingest.validate import load_contract, parse_for_contract, validated_path
 
 log = logging.getLogger(__name__)
@@ -67,10 +70,18 @@ def partition_dir(table: str, session_code: str) -> Path:
     return settings.bronze_dir() / table / f"session_code={session_code}"
 
 
-def _replace_parts(table: str, session_code: str, keep: Path) -> None:
-    """Closed sessions keep one part: the newest validated version."""
-    if session_code == live_session():
-        return
+def part_path(table: str, session_code: str, archive_rel: str) -> Path:
+    """Bronze part for one archived version: named after the archive file (`<stamp>__<sha12>`).
+
+    Naming by stamp *and* hash, not by hash alone, matters for the live session: if a file
+    changes and later changes back, the second copy of the old content is a new version with
+    its own fetch time, and it must get its own part.
+    """
+    return partition_dir(table, session_code) / f"part-{Path(archive_rel).stem}.parquet"
+
+
+def _drop_older_parts(table: str, session_code: str, keep: Path) -> None:
+    """Keep one part (the version just written) in the partition."""
     for p in partition_dir(table, session_code).glob("part-*.parquet"):
         if p != keep:
             p.unlink()
@@ -141,9 +152,10 @@ def write_lis_bronze(era: Era, session_code: str, file: str, archive_rel: str) -
         raise FileNotFoundError(f"{archive_rel} has not passed validation; refusing to load it")
     entry = manifest_entry_for(archive_rel)
     table_name, table = lis_table(era, file, src.read_bytes(), entry)
-    out = partition_dir(table_name, session_code) / f"part-{entry['sha256'][:12]}.parquet"
+    out = part_path(table_name, session_code, archive_rel)
     write_parquet(table, out)
-    _replace_parts(table_name, session_code, out)
+    if not keeps_all_versions(session_code, file):
+        _drop_older_parts(table_name, session_code, out)
     log.info(
         "bronze session_code=%s file=%s table=%s rows=%d",
         session_code,
@@ -274,9 +286,11 @@ def write_legiscan_bronze(
     built = legiscan_tables(read_dataset(src), entry)
     counts = {}
     for name in tables:
-        out = partition_dir(name, session_code) / f"part-{entry['sha256'][:12]}.parquet"
+        # LegiScan keeps the newest dataset only: closed sessions do not change, and for 2027
+        # only the people records are used, which change a few times a year at most.
+        out = part_path(name, session_code, archive_rel)
         write_parquet(built[name], out)
-        _replace_parts(name, session_code, out)
+        _drop_older_parts(name, session_code, out)
         counts[name] = built[name].num_rows
     log.info("bronze session_code=%s source=legiscan counts=%s", session_code, counts)
     return counts

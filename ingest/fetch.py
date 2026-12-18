@@ -319,12 +319,14 @@ def fetch_file(
     source: SourceFile,
     *,
     force: bool = False,
-    now: Callable[[], datetime] = utc_now,
+    now: Callable[[], datetime] | None = None,
 ) -> FetchResult:
     """Fetch one LIS file, archive it if its content is new, and log the fetch in the manifest.
 
-    `force` drops the conditional headers (the body is still deduplicated by hash).
+    `force` drops the conditional headers (the body is still deduplicated by hash). `now` is the
+    clock; it defaults to `utc_now`, looked up at call time so tests can replace it.
     """
+    now = now or utc_now
     prev = last_entry(source.url)
     prev_changed = last_entry(source.url, changed_only=True)
     headers: dict[str, str] = {}

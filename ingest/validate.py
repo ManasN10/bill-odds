@@ -304,6 +304,21 @@ def last_validated_rows(session_code: str, file: str) -> int | None:
     return rows
 
 
+def validation_status(archive_rel: str) -> bool | None:
+    """The last validation verdict recorded for an archived file: True, False, or None if never
+    checked. Lets the CLI tell a version that already failed apart from one not yet checked."""
+    path = _validation_log()
+    if not path.exists():
+        return None
+    status = None
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            e = json.loads(line)
+            if e["archive_path"] == archive_rel:
+                status = bool(e["valid"])
+    return status
+
+
 def validate_file(*, era: Era, session_code: str, file: str, archive_rel: str) -> dict[str, Any]:
     """Check one archived file against its contract and, if it passes, copy it to validated/.
 

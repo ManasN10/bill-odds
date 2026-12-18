@@ -384,20 +384,39 @@ def test_backfill_twice_produces_byte_identical_bronze(isolated_data):
     server = FakeServer()
     _serve_legacy_fixtures(server)
     with server.client() as client:
-        assert process_lis(
-            client, "20231", ["Members", "Committees"], backfill=True, force=False, dry_run=False
-        ) == (0, 0)
+        assert (
+            process_lis(
+                client,
+                "20231",
+                ["Members", "Committees"],
+                backfill=True,
+                force=False,
+                dry_run=False,
+            ).exit_code
+            == 0
+        )
         first = _bronze_bytes(isolated_data)
         n_requests = len(server.requests)
-        assert process_lis(
-            client, "20231", ["Members", "Committees"], backfill=True, force=False, dry_run=False
-        ) == (0, 0)
+        assert (
+            process_lis(
+                client,
+                "20231",
+                ["Members", "Committees"],
+                backfill=True,
+                force=False,
+                dry_run=False,
+            ).exit_code
+            == 0
+        )
         # Closed sessions are fetched once: the second backfill sends no request at all.
         assert len(server.requests) == n_requests
         # Rebuilding bronze from the same validated files gives the same bytes.
-        assert process_lis(
-            client, "20231", ["Members", "Committees"], backfill=True, force=True, dry_run=False
-        ) == (0, 0)
+        assert (
+            process_lis(
+                client, "20231", ["Members", "Committees"], backfill=True, force=True, dry_run=False
+            ).exit_code
+            == 0
+        )
     second = _bronze_bytes(isolated_data)
     assert set(first) == {
         "members/session_code=20231/"
@@ -593,3 +612,158 @@ def test_legacy_vote_statements_dates_are_iso_not_the_legacy_era_format():
     assert check_table(contract, header, rows, session_code="20231") == []
     rows[0][2] = "02/22/23"
     assert any("Vote_Date" in p for p in check_table(contract, header, rows, session_code="20231"))
+
+
+# --- Live versions in bronze (section 1.5) ------------------------------------------------------
+
+
+class Clock:
+    """A fake UTC clock that moves one hour per call, so every fetch gets its own stamp."""
+
+    def __init__(self) -> None:
+        from datetime import UTC, datetime
+
+        self.t = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+
+    def __call__(self):
+        from datetime import timedelta
+
+        self.t += timedelta(hours=1)
+        return self.t
+
+
+def _sponsors(extra_rows: int = 0, duplicate: bool = False) -> bytes:
+    """A blob Sponsors file (with the real quoting defect) plus optional extra or duplicate rows."""
+    body = (FIX / "lis" / "blob_Sponsors_defect.csv").read_bytes()
+    for i in range(extra_rows):
+        body += f'"Example Member X{i}","H01{i:02d}","HB9",'.encode() + b'"1" - Chief Patron\n'
+    if duplicate:
+        body += b'"Example Member One","H0001","HB1","1" - Chief Patron\n'
+    return body
+
+
+def _blob_members(n: int) -> bytes:
+    lines = ['"MBR_HOU","MBR_MBRNO","MBR_NAME"']
+    lines += [f'"H","H{i:04d}","Example, Member {i:03d}"' for i in range(1, n + 1)]
+    return ("\ufeff" + "\n".join(lines) + "\n").encode()
+
+
+def _parts(root: Path, table: str, session: str = "20271") -> list[Path]:
+    return sorted((root / "warehouse" / "bronze" / table / f"session_code={session}").glob("*"))
+
+
+def test_live_versioned_file_keeps_every_version_even_after_a_revert(isolated_data, monkeypatch):
+    import pyarrow.parquet as pq
+
+    from ingest.run import process_lis
+
+    monkeypatch.setattr("ingest.fetch.utc_now", Clock())
+    server = FakeServer()
+    url = _source("20271", "Sponsors").url
+    # v2 corrects a name; v3 reverts it, so its bytes equal v1's (row counts stay the same, as
+    # the live shrink check requires).
+    v1 = _sponsors()
+    versions = [v1, v1.replace(b"Member Two", b"Member 2"), v1]
+    with server.client() as client:
+        for i, body in enumerate(versions):
+            server.put(url, body, f'"v{i}"')
+            assert process_lis(client, "20271", ["Sponsors"]).exit_code == 0
+    parts = _parts(isolated_data, "sponsors")
+    assert len(parts) == 3  # the revert is its own version, with its own fetch time
+    stamps = [pq.read_table(p).column("fetched_at_utc")[0].as_py() for p in parts]
+    rows = [pq.read_table(p).num_rows for p in parts]
+    assert stamps == sorted(set(stamps)) and rows == [2, 2, 2]
+
+
+def test_live_file_outside_the_versioned_list_keeps_only_the_newest(isolated_data, monkeypatch):
+    from ingest.run import process_lis
+
+    monkeypatch.setattr("ingest.fetch.utc_now", Clock())
+    server = FakeServer()
+    url = _source("20271", "Members").url
+    with server.client() as client:
+        for i, n in enumerate((140, 141)):
+            server.put(url, _blob_members(n), f'"v{i}"')
+            assert process_lis(client, "20271", ["Members"]).exit_code == 0
+    parts = _parts(isolated_data, "members")
+    assert len(parts) == 1 and parts[0].name.endswith(".parquet")
+    assert len(_archived_files(isolated_data)) == 2  # the raw archive still keeps both
+
+
+def test_superseded_invalid_version_fails_until_replaced_then_is_skipped(
+    isolated_data, monkeypatch, caplog
+):
+    from ingest.run import process_lis
+
+    monkeypatch.setattr("ingest.fetch.utc_now", Clock())
+    server = FakeServer()
+    url = _source("20271", "Sponsors").url
+    with server.client() as client:
+        server.put(url, _sponsors(), '"good1"')
+        assert process_lis(client, "20271", ["Sponsors"]).exit_code == 0
+        server.put(url, _sponsors(duplicate=True), '"bad"')
+        bad = process_lis(client, "20271", ["Sponsors"])
+        assert bad.exit_code == 2 and bad.outcomes["20271/Sponsors"] == "contract_failed"
+        # Still the newest version an hour later (304): the run keeps failing loudly.
+        assert process_lis(client, "20271", ["Sponsors"]).exit_code == 2
+        server.put(url, _sponsors(extra_rows=1), '"good2"')
+        caplog.set_level(logging.WARNING)
+        assert process_lis(client, "20271", ["Sponsors"]).exit_code == 0
+    assert "superseded_invalid_version" in caplog.text
+    assert len(_parts(isolated_data, "sponsors")) == 2  # the two valid versions only
+
+
+def test_rebuild_bronze_sends_no_request_and_gives_identical_bytes(isolated_data):
+    from ingest.run import main
+
+    server = FakeServer()
+    _serve_legacy_fixtures(server)
+    args = ["--sessions", "20231", "--files", "Members,Committees"]
+    assert main(args, client_factory=server.client) == 0
+    before, n = _bronze_bytes(isolated_data), len(server.requests)
+    assert main([*args, "--rebuild-bronze"], client_factory=server.client) == 0
+    assert len(server.requests) == n
+    assert _bronze_bytes(isolated_data) == before
+
+
+# --- Command line (section 1.6) -----------------------------------------------------------------
+
+
+def test_cli_exit_code_is_3_on_fetch_failure_and_2_on_contract_failure(isolated_data):
+    from ingest.run import main
+
+    server = FakeServer()  # serves nothing: every GET is a 404
+    assert main(["--sessions", "20231", "--files", "Members"], client_factory=server.client) == 3
+
+    server.put(
+        _source("20231", "Members").url,
+        (FIX / "lis" / "legacy_Members.csv").read_bytes().replace(b"MBR_NAME", b"MBR_FULL"),
+        '"x"',
+    )
+    assert main(["--sessions", "20231", "--files", "Members"], client_factory=server.client) == 2
+
+
+def test_cli_dry_run_sends_no_request_and_writes_nothing(isolated_data):
+    from ingest.run import main
+
+    def no_client():
+        raise AssertionError("a dry run must not open a client")
+
+    assert main(["--live", "--dry-run"], client_factory=no_client) == 0
+    assert not (isolated_data / "raw" / "_manifest.jsonl").exists()
+
+
+def test_cli_rejects_a_session_or_file_outside_the_registry(isolated_data):
+    from ingest.run import main
+
+    for argv in (["--sessions", "20221"], ["--sessions", "20231", "--files", "Bogus"]):
+        with pytest.raises(SystemExit) as exc:
+            main(argv)
+        assert exc.value.code == 2  # argparse usage error
+
+
+def test_cli_waits_for_the_lock_and_gives_up_with_exit_3(isolated_data):
+    from ingest.run import main, run_lock
+
+    with run_lock(timeout=0):
+        assert main(["--live", "--lock-timeout", "0"], client_factory=FakeServer().client) == 3
