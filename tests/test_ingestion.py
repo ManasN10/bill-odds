@@ -767,3 +767,107 @@ def test_cli_waits_for_the_lock_and_gives_up_with_exit_3(isolated_data):
 
     with run_lock(timeout=0):
         assert main(["--live", "--lock-timeout", "0"], client_factory=FakeServer().client) == 3
+
+
+# --- Guard against publishing raw data (section 1.7) --------------------------------------------
+
+
+def _guard():
+    import importlib.util
+
+    path = settings.REPO_ROOT / "scripts" / "check_no_raw_data.py"
+    spec = importlib.util.spec_from_file_location("check_no_raw_data", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _scratch_repo(root: Path) -> Path:
+    """A throwaway git repository with our contracts, so the guard can recognise LIS headers."""
+    import shutil
+    import subprocess
+
+    repo = root / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    shutil.copytree(settings.CONTRACTS_DIR, repo / "ingest" / "contracts")
+    return repo
+
+
+def _stage(repo: Path, files: dict[str, bytes]) -> None:
+    import subprocess
+
+    for rel, data in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_bytes(data)
+    subprocess.run(["git", "-C", str(repo), "add", *files], check=True)
+
+
+def test_guard_catches_a_staged_lis_csv_and_a_staged_legiscan_zip(tmp_path, capsys):
+    guard = _guard()
+    repo = _scratch_repo(tmp_path)
+    vote_lines = b'"H0101V0001","H0001","Y","H0002","N"\n"H0101V0002","H0001","Y"\n'
+    _stage(
+        repo,
+        {
+            "exports/members.csv": _blob_members(3),
+            "exports/VA_2027.zip": _dataset_zip(),
+            "exports/votes.csv": vote_lines,
+            "exports/person.json": (FIX / "legiscan" / "person_1.json").read_bytes(),
+            "data/raw/notes.txt": b"anything at all",
+            "docs/derived.csv": b"session_code,bills\n20271,505\n",  # derived data is fine
+        },
+    )
+    problems = guard.find_problems(repo)
+    flagged = sorted(p.split(":")[0] for p in problems)
+    assert flagged == [
+        "data/raw/notes.txt",
+        "exports/VA_2027.zip",
+        "exports/members.csv",
+        "exports/person.json",
+        "exports/votes.csv",
+    ]
+    assert any("lis_blob/Members" in p for p in problems)
+    assert guard.main(["--repo", str(repo)]) == 1
+    assert "refusing to commit" in capsys.readouterr().err
+
+
+def test_guard_allows_reproducible_fixtures_but_not_an_edited_copy(tmp_path):
+    import shutil
+
+    guard = _guard()
+    repo = _scratch_repo(tmp_path)
+    fixtures = repo / "tests" / "fixtures"
+    fixtures.mkdir(parents=True)
+    shutil.copy(FIX / "make_fixtures.py", fixtures / "make_fixtures.py")
+    staged: dict[str, bytes] = {}
+    for p in sorted(FIX.rglob("*")):
+        if p.is_file() and p.suffix in (".csv", ".json", ".py"):
+            staged[(Path("tests/fixtures") / p.relative_to(FIX)).as_posix()] = p.read_bytes()
+    _stage(repo, staged)
+    assert guard.find_problems(repo) == []
+
+    edited = staged["tests/fixtures/lis/legacy_Members.csv"].replace(b"Member 001", b"Member 999")
+    _stage(repo, {"tests/fixtures/lis/legacy_Members.csv": edited})
+    (problem,) = guard.find_problems(repo)
+    assert problem.startswith("tests/fixtures/lis/legacy_Members.csv")
+    assert "not reproduced by make_fixtures.py" in problem
+
+
+def test_guard_finds_the_api_key_and_files_excluded_on_this_machine(tmp_path):
+    guard = _guard()
+    repo = _scratch_repo(tmp_path)
+    _stage(repo, {"notes.md": f"key is {FAKE_KEY}\n".encode(), "private.md": b"plans\n"})
+    (repo / ".git" / "info" / "exclude").write_text("private.md\n")
+    problems = guard.find_problems(repo, api_key=FAKE_KEY)
+    assert problems == [
+        "notes.md: contains the value of LEGISCAN_API_KEY",
+        "private.md: tracked, but .git/info/exclude keeps it on this machine only",
+    ]
+    assert all(FAKE_KEY not in p for p in problems)  # the key itself is never printed
+
+
+def test_this_repository_passes_the_guard():
+    # No key: this test file contains FAKE_KEY on purpose (and the real key is checked by the
+    # pre-commit hook, which runs in the owner's shell where LEGISCAN_API_KEY is set).
+    assert _guard().find_problems(settings.REPO_ROOT, api_key=None) == []

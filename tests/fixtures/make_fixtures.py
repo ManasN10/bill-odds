@@ -228,13 +228,22 @@ def dataset_list() -> dict:
     }
 
 
-def main() -> None:
-    LIS.mkdir(parents=True, exist_ok=True)
-    LEGISCAN.mkdir(parents=True, exist_ok=True)
-    (LIS / "legacy_Members.csv").write_bytes(legacy_members())
-    (LIS / "legacy_Committees.csv").write_bytes(legacy_committees())
-    (LIS / "bills_cp1252.csv").write_bytes(bills_cp1252())
-    (LIS / "blob_Sponsors_defect.csv").write_bytes(blob_sponsors_defect())
+def write_all(out: Path = HERE) -> list[Path]:
+    """Write every fixture under `out` (default: this folder). Returns the paths written.
+
+    `scripts/check_no_raw_data.py` calls this with a temporary folder: a CSV or LegiScan file
+    under tests/fixtures/ is allowed only if this function reproduces it byte for byte, which
+    proves it is synthetic and not a real LIS or LegiScan file dropped into the folder.
+    """
+    lis, legiscan = out / "lis", out / "legiscan"
+    lis.mkdir(parents=True, exist_ok=True)
+    legiscan.mkdir(parents=True, exist_ok=True)
+    files: dict[Path, bytes] = {
+        lis / "legacy_Members.csv": legacy_members(),
+        lis / "legacy_Committees.csv": legacy_committees(),
+        lis / "bills_cp1252.csv": bills_cp1252(),
+        lis / "blob_Sponsors_defect.csv": blob_sponsors_defect(),
+    }
     objs = {
         "bill_HB1.json": {"bill": bill(101, "HB1")},
         "bill_SB2.json": {"bill": bill(102, "SB2")},
@@ -244,7 +253,14 @@ def main() -> None:
         "dataset_list.json": dataset_list(),
     }
     for name, obj in objs.items():
-        (LEGISCAN / name).write_text(json.dumps(obj, indent=1, sort_keys=True) + "\n")
+        files[legiscan / name] = (json.dumps(obj, indent=1, sort_keys=True) + "\n").encode()
+    for path, data in files.items():
+        path.write_bytes(data)
+    return list(files)
+
+
+def main() -> None:
+    write_all()
 
 
 if __name__ == "__main__":

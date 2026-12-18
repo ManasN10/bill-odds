@@ -1,0 +1,13 @@
+# Checks that run before every commit. Install once per clone: `uv run pre-commit install`.
+# Phase 5 runs the same scripts in CI, so a clone without the hook cannot slip anything through.
+repos:
+  - repo: local
+    hooks:
+      # Invariant 6: never commit raw LIS or LegiScan data, or the LegiScan key (section 1.7).
+      # It inspects the whole index, not only the changed files, so it takes no filenames.
+      - id: check-no-raw-data
+        name: no raw LIS/LegiScan data or secrets
+        entry: uv run --frozen python scripts/check_no_raw_data.py
+        language: system
+        pass_filenames: false
+        always_run: true
