@@ -1,0 +1,50 @@
+version: 2
+
+# Bronze Parquet written by ingest/ (Phase 1) and config flattened by ingest/build_warehouse.py.
+# Paths are relative to the repo root, where the runner always starts dbt.
+#
+# Bronze reading rules (ingest/README.md):
+#   * hive_types_autocast=false keeps session_code a string ('20211', not 20211).
+#   * union_by_name=true lines up the legacy and new-era column sets.
+#   * For live 2027 the six hourly-versioned files stack every version; staging keeps only the
+#     newest (fetched_at_utc = max) so nothing is counted twice.
+
+sources:
+  - name: bronze
+    description: Parsed, validated LIS and LegiScan files, one Parquet part per source file.
+    meta:
+      external_location: "read_parquet('data/warehouse/bronze/{name}/*/*.parquet', hive_partitioning=true, hive_types_autocast=false, union_by_name=true)"
+    tables:
+      - name: bills
+      - name: history
+      - name: vote
+      - name: vote_statements
+      - name: members
+      - name: sponsors
+      - name: committees
+      - name: committee_members
+      - name: sub_committee_members
+      - name: docket
+      - name: subdocket
+      - name: summaries
+      - name: amendments
+      - name: fiscal_impact_statements
+      - name: legiscan_bills
+      - name: legiscan_history
+      - name: legiscan_sponsors
+      - name: legiscan_texts
+      - name: legiscan_roll_calls
+      - name: legiscan_votes
+      - name: legiscan_people
+
+  - name: config
+    description: config/*.yaml flattened to Parquet by the runner, so SQL never hardcodes a date.
+    meta:
+      external_location: "read_parquet('data/warehouse/config/{name}.parquet')"
+    tables:
+      - name: session_dates
+        description: One row per (session_code, date_name) from session_calendar.yaml.
+      - name: sessions
+        description: One row per session with its political context.
+      - name: excluded_bills
+        description: Budget bills listed by number in excluded_bills.yaml.

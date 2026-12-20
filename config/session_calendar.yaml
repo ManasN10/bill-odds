@@ -123,9 +123,11 @@ sessions:
       day_1:                    {date: 2021-01-13, status: official, source: "DLS cal2021_2.pdf"}
       bill_filing_deadline:     {date: 2021-01-22, status: official, source: "DLS cal2021_2.pdf (day 10)"}
       crossover:                {date: 2021-02-05, status: official, source: "DLS cal2021_2.pdf (day 24)"}
-      adjournment_sine_die:     {date: 2021-02-11, status: verify, source: "DLS cal2021_2.pdf shows day 30 on Feb 11; the regular session was continued as Special Session I (20212) - confirm the handoff dates against data when available"}
-      reconvened_session:       {date: 2021-04-07, status: verify, source: "not printed on cal2021_2.pdf; secondary sources"}
-    notes: "20211 + 20212 are one session (same bill numbers). The DLS calendar covers only the 30-day regular part."
+      adjournment_sine_die:     {date: 2021-03-01, status: verify, source: "History (LegiScan 20212): the last floor votes and 36 'Left in' actions are dated 2021-03-01, then only enrolling and governor actions. This is Special Session I's adjournment, which ended the merged session; cal2021_2.pdf prints the regular part's day 30 as Feb 11, and DLS has no Special Session I calendar (D-43)"}
+      special_session_adjournment: {date: 2021-03-01, status: verify, source: "as adjournment_sine_die: bills continued to Special Session I (2021-02-08) died here, not at the reconvened session (D-43)"}
+      governor_action_deadline: {date: 2021-03-31, status: estimated, basis: "adjournment + 30 days; History: the last approvals before the reconvened session are dated 2021-03-30 (58) and 2021-03-31 (59)"}
+      reconvened_session:       {date: 2021-04-07, status: verify, source: "History: 359 chamber actions dated 2021-04-07 and one other in April before it; not printed on cal2021_2.pdf"}
+    notes: "20211 + 20212 are one session (same bill numbers). The DLS calendar covers only the 30-day regular part; Special Session I dates come from History (D-43). No committee action deadline is set: History shows no cluster of 'Left in' actions before adjournment."
   "20201":
     year: 2020
     kind: regular
@@ -136,7 +138,7 @@ sessions:
       bill_filing_deadline:     {date: 2020-01-17, status: official, source: "DLS cal2020_2.pdf (day 10)"}
       crossover:                {date: 2020-02-11, status: official, source: "DLS cal2020_2.pdf (day 35)"}
       committee_action_deadline: {date: 2020-03-02, status: official, source: "DLS cal2020_2.pdf (day 55)"}
-      adjournment_sine_die:     {date: 2020-03-07, status: verify, source: "DLS cal2020_2.pdf schedule (day 60); the session was extended to finish the budget - confirm"}
+      adjournment_sine_die:     {date: 2020-03-12, status: verify, source: "History: the session ran past the scheduled day 60 (Mar 7, DLS cal2020_2.pdf) to finish the budget; the last floor votes (18) and 22 'Left in' actions are dated 2020-03-12, and governor approvals end 2020-04-11 = adjournment + 30 days (D-43)"}
       governor_action_deadline: {date: 2020-04-11, status: verify, basis: "30 days after the actual adjournment"}
       reconvened_session:       {date: 2020-04-22, status: official, source: "DLS cal2020_2.pdf note"}
   "20191":

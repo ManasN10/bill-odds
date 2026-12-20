@@ -1,0 +1,10 @@
+# Committed on purpose (D-11): it holds no secrets, only the local DuckDB file.
+# Paths are relative to the repo root, where ingest.build_warehouse always runs dbt.
+bill_odds:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: data/warehouse/bill_odds.duckdb
+      # One thread keeps builds byte-for-byte repeatable and the log readable (D-11).
+      threads: 1

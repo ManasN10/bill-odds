@@ -1,0 +1,4 @@
+session_code,person_key,party,reason,source
+20271,lis:H0408,D,"gap, not a correction: LegiScan has no record of Sonia Vasquez Luna (H0408), so no LegiScan party exists; the official House member page lists her as a Democrat (also docs/RECON.md party spot-check)",https://house.vga.virginia.gov/members/H0408 (read 2026-12-17)
+20231,lis:H0000,R,"gap, not a correction: LIS Vote.csv records the Speaker's vote as H0000, not by member id; Todd Gilbert (R) was Speaker for the 2022-2023 sessions",https://history.house.virginia.gov/speakers_and_clerks (read 2026-12-19)
+20241,lis:H0000,D,"gap, not a correction: LIS Vote.csv records the Speaker's vote as H0000, not by member id; Don Scott (D) was elected Speaker on 2024-01-10, day 1",https://history.house.virginia.gov/speakers_and_clerks (read 2026-12-19)

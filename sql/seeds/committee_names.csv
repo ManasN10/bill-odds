@@ -1,0 +1,40 @@
+chamber,committee_name,committee_family,is_money_committee,note
+H,"Agriculture, Chesapeake and Natural Resources","Agriculture, Chesapeake and Natural Resources",false,LIS H01
+H,Agriculture Chesapeake and Natural Resources,"Agriculture, Chesapeake and Natural Resources",false,spelling without the comma in action text
+H,Appropriations,Appropriations,true,LIS H02; a money committee (budget)
+H,Commerce and Labor,Commerce and Labor,false,name through 2019
+H,Labor and Commerce,Commerce and Labor,false,LIS H14; name 2020-2021 and 2024 on
+H,Commerce and Energy,Commerce and Labor,false,LIS H23; 2022-2023 name for the commerce committee
+H,"Communications, Technology and Innovation","Communications, Technology and Innovation",false,LIS H21; from 2020
+H,Science and Technology,"Communications, Technology and Innovation",false,name through 2019
+H,"Counties, Cities and Towns","Counties, Cities and Towns",false,LIS H07
+H,Courts of Justice,Courts of Justice,false,LIS H08
+H,Education,Education,false,LIS H09
+H,Finance,Finance,true,LIS H10; a money committee (taxes and revenue)
+H,General Laws,General Laws,false,LIS H11
+H,"Health, Welfare and Institutions",Health and Human Services,false,LIS H12; name through 2023
+H,Health and Human Services,Health and Human Services,false,LIS H24; from 2024
+H,"Militia, Police and Public Safety",Public Safety,false,name through 2019
+H,Public Safety,Public Safety,false,LIS H15; from 2020
+H,Privileges and Elections,Privileges and Elections,false,LIS H18
+H,Rules,Rules,false,LIS H20
+H,Transportation,Transportation,false,LIS H19
+S,"Agriculture, Conservation and Natural Resources","Agriculture, Conservation and Natural Resources",false,LIS S01
+S,Commerce and Labor,Commerce and Labor,false,LIS S02
+S,Commerce Labor,Commerce and Labor,false,typo in one action
+S,Courts of Justice,Courts of Justice,false,LIS S13; name through 2019 and from 2024
+S,Judiciary,Courts of Justice,false,LIS S03; name 2020-2023
+S,the Judiciary,Courts of Justice,false,"""Committee for the Judiciary"" in action text, 2020-2023"
+S,Education and Health,Education and Health,false,LIS S04
+S,Finance and Appropriations,Finance and Appropriations,true,LIS S05; a money committee (budget and revenue)
+S,Finance,Finance and Appropriations,true,Senate Finance before it became Finance and Appropriations (action text 2016-2019)
+S,Fin.,Finance and Appropriations,true,abbreviation in action text
+S,Fin and Approp,Finance and Appropriations,true,abbreviation in action text
+S,Fin. and Approp.,Finance and Appropriations,true,abbreviation in action text
+S,General Laws and Technology,General Laws and Technology,false,LIS S12
+S,General Laws,General Laws and Technology,false,LIS S06 (listed in 2025 only)
+S,Local Government,Local Government,false,LIS S07
+S,Privileges and Elections,Privileges and Elections,false,LIS S08
+S,Rehabilitation and Social Services,Rehabilitation and Social Services,false,LIS S09
+S,Rules,Rules,false,LIS S10
+S,Transportation,Transportation,false,LIS S11

@@ -1,0 +1,79 @@
+# dbt project for the Bill Odds warehouse (D-11).
+#
+# Run it through `uv run python -m ingest.build_warehouse`, never with bare `dbt`: the runner
+# first writes config/*.yaml to Parquet (so SQL reads dates from config, never hardcoded),
+# runs from the repo root (so every relative path below resolves), then logs row counts.
+name: bill_odds
+version: "1.0.0"
+config-version: 2
+profile: bill_odds
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+packages-install-path: "../data/warehouse/dbt_packages"
+clean-targets: []
+
+flags:
+  send_anonymous_usage_stats: false
+  partial_parse: false
+
+models:
+  bill_odds:
+    # Staging reads bronze and is rebuilt each run; tables keep the later joins fast.
+    staging:
+      +materialized: table
+    core:
+      +materialized: table
+    labels:
+      +materialized: table
+
+seeds:
+  bill_odds:
+    # Every seed column is text unless listed: regexes and ids must never be coerced.
+    +quote_columns: false
+    action_patterns:
+      +column_types:
+        pattern: varchar
+        not_pattern: varchar
+        event_type: varchar
+        chamber_scope: varchar
+        milestone: varchar
+        terminal_class: varchar
+        is_vote_bearing: boolean
+        notes: varchar
+    member_crosswalk_manual:
+      +column_types:
+        member_id: varchar
+        people_id: bigint
+        name: varchar
+        chamber: varchar
+        reason: varchar
+        source: varchar
+    member_party_overrides:
+      +column_types:
+        session_code: varchar
+        person_key: varchar
+        party: varchar
+        reason: varchar
+        source: varchar
+    history_corrections:
+      +column_types:
+        session_code: varchar
+        bill_number: varchar
+        event_date: date
+        marker: varchar
+        action_text: varchar
+        outcome: varchar
+        chapter_number: integer
+        acts_volume: varchar
+        reason: varchar
+        source: varchar
+    committee_names:
+      +column_types:
+        chamber: varchar
+        committee_name: varchar
+        committee_family: varchar
+        is_money_committee: boolean
+        note: varchar

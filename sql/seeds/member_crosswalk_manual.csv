@@ -1,0 +1,3 @@
+member_id,people_id,name,chamber,reason,source
+H0408,,Sonia Vasquez Luna,H,"no LegiScan people record in any session (LegiScan 2027 lists 138 people); she gets person_key lis:H0408 and her party from member_party_overrides.csv",https://house.vga.virginia.gov/members/H0408 (read 2026-12-17)
+S0116,19473,Emily M. Jordan,S,"same person as LegiScan 19473 ""Emily Brewer"": LIS H0291 ""Brewer, Emily M."" (House HD-64, 2023) became S0116 ""Emily M. Jordan"" in 2024; LegiScan keeps the name Brewer with Senate SD-017 for 2024-2027, and the official Senate roster lists Emily M. Jordan, District 17, Republican",https://apps.senate.virginia.gov/Senator/index.php (read 2026-12-17)
