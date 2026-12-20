@@ -32,6 +32,7 @@ from ingest.sources import (  # noqa: E402
     LEGACY_FILES,
     LEGACY_URL,
     LEGISCAN_API,
+    LEGISCAN_PEOPLE_ONLY_ROLES,
     LEGISCAN_SESSIONS,
     LIS_SESSIONS,
     LIVE_VERSIONED_FILES,
@@ -319,10 +320,14 @@ def render() -> str:
     out.append("## LegiScan tables")
     out.append("")
     leg_sessions = ", ".join(s.session_code for s in LEGISCAN_SESSIONS)
+    people_only = ", ".join(
+        s.session_code for s in LEGISCAN_SESSIONS if s.role in LEGISCAN_PEOPLE_ONLY_ROLES
+    )
     out += [
         f"All seven come from one dataset ZIP per session ({leg_sessions}), fetched through "
-        f"`{LEGISCAN_API}` (`getDatasetList`, then `getDataset`). The live session loads "
-        "`legiscan_people` only. Child tables keep the id of the bill or roll call they hang from.",
+        f"`{LEGISCAN_API}` (`getDatasetList`, then `getDataset`). Sessions {people_only} load "
+        "`legiscan_people` only (member party, D-25). Child tables keep the id of the bill or "
+        "roll call they hang from.",
         "",
     ]
     for t in LEGISCAN_TABLES:

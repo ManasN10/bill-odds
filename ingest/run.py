@@ -5,6 +5,7 @@ Usage:
     uv run python -m ingest.run --live                   # the live session from config/splits.yaml
     uv run python -m ingest.run --backfill [--dry-run]   # every closed session in D-05
     uv run python -m ingest.run --legiscan-sessions 20271   # 2027 people records only
+    uv run python -m ingest.run --legiscan-sessions 20251,20261   # 2025-2026 people (party, D-25)
     uv run python -m ingest.run --backfill --rebuild-bronze # rewrite bronze offline
 
 What one run does, for every file in scope:
@@ -52,6 +53,7 @@ from ingest import settings
 from ingest.fetch import FetchError, PoliteClient, fetch_file, last_entry, read_manifest, redact
 from ingest.legiscan import MissingKeyError, fetch_dataset, get_dataset_list
 from ingest.sources import (
+    LEGISCAN_PEOPLE_ONLY_ROLES,
     LEGISCAN_SESSIONS,
     LIS_SESSIONS,
     SessionMappingError,
@@ -262,6 +264,18 @@ def _last_legiscan_archive(code: str) -> str | None:
     return rel
 
 
+def legiscan_tables_for(session_code: str) -> tuple[str, ...]:
+    """Bronze tables to load from one LegiScan dataset.
+
+    The live session and sessions registered for party only (2025, 2026) load just the people
+    records: bills, actions and votes for those years come from LIS (D-05, D-25).
+    """
+    role = next((s.role for s in LEGISCAN_SESSIONS if s.session_code == session_code), "")
+    if session_code == live_session() or role in LEGISCAN_PEOPLE_ONLY_ROLES:
+        return LEGISCAN_PEOPLE_ONLY
+    return LEGISCAN_TABLES
+
+
 def process_legiscan(
     client: PoliteClient | None,
     codes: list[str],
@@ -271,7 +285,7 @@ def process_legiscan(
     dry_run: bool = False,
     rebuild_bronze: bool = False,
 ) -> Report:
-    """Fetch, validate and load LegiScan datasets. The live session loads people records only."""
+    """Fetch, validate and load LegiScan datasets; legiscan_tables_for picks the tables."""
     report = Report()
     keys = {c: f"{c}/legiscan" for c in codes}
     if dry_run:
@@ -320,7 +334,7 @@ def process_legiscan(
             report.fetch_failures += 1
             report.set(keys[c], "fetch_failed")
             continue
-        tables = LEGISCAN_PEOPLE_ONLY if c == live_session() else LEGISCAN_TABLES
+        tables = legiscan_tables_for(c)
         try:
             if not validated_path(rel).exists():
                 validate_legiscan_dataset(session_code=c, archive_rel=rel)

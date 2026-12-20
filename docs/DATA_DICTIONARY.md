@@ -442,7 +442,7 @@ Statements members file to explain or correct a recorded vote ("Delegate X was r
 
 ## LegiScan tables
 
-All seven come from one dataset ZIP per session (20161, 20171, 20181, 20191, 20201, 20211, 20221, 20212, 20222, 20231, 20241, 20271), fetched through `https://api.legiscan.com/` (`getDatasetList`, then `getDataset`). The live session loads `legiscan_people` only. Child tables keep the id of the bill or roll call they hang from.
+All seven come from one dataset ZIP per session (20161, 20171, 20181, 20191, 20201, 20211, 20221, 20212, 20222, 20231, 20241, 20251, 20261, 20271), fetched through `https://api.legiscan.com/` (`getDatasetList`, then `getDataset`). Sessions 20251, 20261, 20271 load `legiscan_people` only (member party, D-25). Child tables keep the id of the bill or roll call they hang from.
 
 ### legiscan_bills
 

@@ -222,7 +222,7 @@ class LegiScanSession:
     year: int
     special: bool
     name_pattern: str  # a regex matched against the dataset's `session_name`
-    role: str  # training | overlap_check | live_people
+    role: str  # training | overlap_check | party_people | live_people
 
 
 # The D-05 table. 2021 Special Session I (20212) is the second half of the 2021 session (same
@@ -236,8 +236,14 @@ LEGISCAN_SESSIONS: list[LegiScanSession] = [
     LegiScanSession("20222", 2022, True, r"^2022 Special I$", "training"),
     LegiScanSession("20231", 2023, False, r"^2023 Regular Session$", "overlap_check"),
     LegiScanSession("20241", 2024, False, r"^2024 Regular Session$", "overlap_check"),
+    # 2025 and 2026: people only, for member party (D-25: LegiScan party for every session).
+    LegiScanSession("20251", 2025, False, r"^2025 Regular Session$", "party_people"),
+    LegiScanSession("20261", 2026, False, r"^2026 Regular Session$", "party_people"),
     LegiScanSession("20271", 2027, False, r"^2027 Regular Session$", "live_people"),
 ]
+
+# Sessions whose LegiScan dataset is loaded for its people records only.
+LEGISCAN_PEOPLE_ONLY_ROLES = frozenset({"party_people", "live_people"})
 
 
 class SessionMappingError(ValueError):
