@@ -86,13 +86,15 @@ def match_action(patterns: list[dict], marker: str, norm: str) -> dict | None:
         marker must be one of them;
       * a row with NO marker (new-era governor rows such as "Approved by Governor-Chapter 5")
         matches every scope. Without this rule new-era enactments would match nothing.
-    Patterns are tried in file order; the first match wins.
+    Patterns are tried in `priority` order; the first match wins. A row with a `not_pattern`
+    matches only when that second regex does NOT match: DuckDB's regex engine (RE2) has no
+    lookahead, so exclusions are written as their own column.
     """
     for p in patterns:
         scope = p["chamber_scope"]
         if marker and scope not in ("any", "") and marker not in scope:
             continue
-        if p["_re"].search(norm):
+        if p["_re"].search(norm) and not (p["_not"] and p["_not"].search(norm)):
             return p
     return None
 
@@ -104,7 +106,8 @@ def load_patterns() -> list[dict]:
         rows = list(csv.DictReader(fh))
     for r in rows:
         r["_re"] = re.compile(r["pattern"], re.I)
-    return rows
+        r["_not"] = re.compile(r["not_pattern"], re.I) if r.get("not_pattern") else None
+    return sorted(rows, key=lambda r: int(r.get("priority") or 0))
 
 
 def main() -> None:

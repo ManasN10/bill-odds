@@ -80,7 +80,6 @@ def test_terminal_actions_map_to_the_right_class():
         "H Continued to next session in Rules (Voice Vote)": "continued",
         "S Continued to 2023 in Finance and Appropriations (15-Y 0-N)": "continued",
         "H Continued  pursuant to House Rule 22 to 2027 in Courts of Justice": "continued",
-        "H Continued to 2026 Sp. Sess. 1 pursuant to HJR 316": "continued",
         "H House sustained Governor's veto": "failed",
     }
     for desc, terminal in cases.items():
@@ -90,7 +89,12 @@ def test_terminal_actions_map_to_the_right_class():
 
 
 def test_delays_and_vetoes_are_not_terminal():
+    # A continuation to a special session is not terminal either (D-35): the bill goes on in
+    # the special session under the same number and takes its outcome from there (D-27.4).
     for desc in (
+        "H Continued to 2026 Sp. Sess. 1 pursuant to HJR 316",
+        "S Continued to 2021 Sp. Sess. 1 in Transportation (15-Y 0-N)",
+        "H Continued to Special Session 1 in Courts of Justice by voice vote",
         "H Passed by for the day",
         "G Vetoed by Governor",
         "H Tabled in Appropriations (12-Y 9-N)",
