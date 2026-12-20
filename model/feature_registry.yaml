@@ -1,0 +1,792 @@
+# Feature registry (invariant 1, D-29, D-46).
+#
+# Every candidate feature is listed here, `active` or `excluded`. An active feature is a column of
+# feat_bill_day (sql/models/features/feat_bill_day.sql), computed as of the END of snapshot date d,
+# the same way for history and live, from a valid source in every training session (2016-2022
+# LegiScan, 2023-2024 LIS legacy, 2025-2026 LIS blob) and live 2027. tests/test_feature_registry.py
+# checks that the active list equals the table's columns and that no column is forbidden
+# (model/forbidden_columns.yaml).
+#
+# Fields:
+#   definition      what the value means
+#   type            int | float | bool | category
+#   source_tables   warehouse tables it is computed from
+#   as_of_rule      why it uses nothing dated after d
+#   parity          how history and live compute it (must be the same code path)
+#   source_fields   the raw fields behind it, per source (bronze table.column)
+#   sessions        sessions with a valid source
+#   status          active | excluded
+#   reason          for excluded features: which rule it fails, and what would fix it
+#   leakage_notes   known risks
+#
+# Gate (D-28, D-46): until the 2023-2024 overlap check passes, feat_bill_day is built for the LIS
+# sessions only (dbt var include_legiscan_sessions = false), and prior rates read LIS sessions only.
+# The source rule is judged on all sessions regardless.
+
+keys: [bill_key, session_code, snapshot_date]
+
+# Event types counted by total_events_to_date and events_last_7d: those that occur at similar
+# per-bill rates in all three eras (rates in D-46). tests/test_feature_registry.py checks each
+# occurs in every era.
+counted_event_types:
+  - referred
+  - rereferred
+  - assigned_subcommittee
+  - subcommittee_report
+  - subcommittee_report_amended
+  - subcommittee_table
+  - subcommittee_pbi
+  - subcommittee_strike
+  - subcommittee_continue
+  - subcommittee_incorporate
+  - subcommittee_failed
+  - committee_reported
+  - committee_reported_amended
+  - committee_pbi
+  - committee_defeated
+  - committee_tabled
+  - left_in_committee
+  - continued
+  - incorporated
+  - stricken
+  - discharged
+  - read_first
+  - read_second
+  - read_third
+  - engrossed
+  - passed_chamber
+  - floor_defeated
+  - concurrence_vote
+  - conference_report_agreed
+  - enrolled
+  - governor_approved
+  - vetoed
+  - governor_amendments_received
+  - governor_amendments_adopted
+  - veto_sustained
+  - reenrolled
+
+_history_fields: &history_fields
+  legiscan: legiscan_history.date, legiscan_history.action, legiscan_history.chamber
+  lis_legacy: history.history_date, history.history_description
+  lis_blob: history.history_date, history.history_description (live 2027 also Bills.csv last-action fields, version by version, as provisional events, D-36)
+
+_calendar_fields: &calendar_fields
+  legiscan: config/session_calendar.yaml (DLS calendars)
+  lis_legacy: config/session_calendar.yaml (DLS calendars)
+  lis_blob: config/session_calendar.yaml (DLS calendars; 2027 estimated until day 1)
+
+_vote_fields: &vote_fields
+  legiscan: legiscan_history.action (tally in the text, D-29, D-41)
+  lis_legacy: history.history_description (tally in the text)
+  lis_blob: history.history_description (tally in the text)
+
+_patron_fields: &patron_fields
+  legiscan: legiscan_sponsors.sponsor_order = 1, legiscan_people.party
+  lis_legacy: sponsors.member_id (chief patron) or bills.patron_id, through dim_member_crosswalk to legiscan_people.party
+  lis_blob: sponsors.member_id (chief patron) or bills.patron_id, through dim_member_crosswalk to legiscan_people.party
+
+features:
+  # ---------------------------------------------------------------- calendar and time
+  - name: session_day
+    type: int
+    definition: Days since day 1, counting day 1 as 1; 0 is the day before day 1, negative during prefiling, and it keeps counting after adjournment.
+    source_tables: [spine_bill_day, dim_session]
+    as_of_rule: snapshot date and the scheduled day 1, known in advance.
+    parity: same SQL for every session.
+    source_fields: *calendar_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: frac_of_session
+    type: float
+    definition: session_day / scheduled_length_days (30, 46 or 60).
+    source_tables: [spine_bill_day, dim_session]
+    as_of_rule: scheduled length, known in advance.
+    parity: same SQL.
+    source_fields: *calendar_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: 2021 uses its scheduled 30 days, not the 46 it ran to through Special Session I (D-46).
+
+  - name: phase
+    type: category
+    definition: prefile (before day 1), session (to the scheduled adjournment), governor (after it, before the reconvened session), reconvened (from the reconvened session).
+    source_tables: [spine_bill_day, dim_session]
+    as_of_rule: scheduled adjournment (D-43), never the realized one; the reconvened date is fixed by the Constitution relative to adjournment.
+    parity: same SQL.
+    source_fields: *calendar_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: 2020 ran 5 days past its scheduled end, 2021 continued as Special Session I; those days read 'governor' (D-46).
+
+  - name: days_to_crossover
+    type: int
+    definition: Scheduled crossover date minus d; negative once passed.
+    source_tables: [dim_session]
+    as_of_rule: scheduled date from the DLS calendar.
+    parity: same SQL; 2027 uses the estimate until the procedural resolution passes on day 1.
+    source_fields: *calendar_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: days_to_committee_deadline
+    type: int
+    definition: Scheduled committee action deadline minus d; the scheduled adjournment for a session with no such deadline (2021).
+    source_tables: [dim_session]
+    as_of_rule: scheduled dates only.
+    parity: same SQL.
+    source_fields: *calendar_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: days_to_adjournment
+    type: int
+    definition: Scheduled adjournment (dim_session.scheduled_adjournment_date) minus d.
+    source_tables: [dim_session]
+    as_of_rule: the end printed on day 1, never the realized one (D-43).
+    parity: same SQL.
+    source_fields: *calendar_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: the realized 2020 and 2021 ends are label-only.
+
+  - name: is_short_session
+    type: bool
+    definition: Scheduled length under 60 days (odd years).
+    source_tables: [dim_session]
+    as_of_rule: constitutional, known in advance.
+    parity: same SQL.
+    source_fields: *calendar_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: constant within a session.
+
+  - name: session_allows_continuation
+    type: bool
+    definition: Bills may be continued to the next session (even years).
+    source_tables: [dim_session]
+    as_of_rule: constitutional, known in advance.
+    parity: same SQL.
+    source_fields: *calendar_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: identical to not is_short_session except in 2021; kept for readability of explanations.
+
+  - name: is_prefiled
+    type: bool
+    definition: The bill existed before day 1.
+    source_tables: [dim_bill]
+    as_of_rule: static at introduction.
+    parity: same SQL.
+    source_fields:
+      legiscan: first legiscan_history.date
+      lis_legacy: bills.introduction_date
+      lis_blob: bills.introduction_date
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: days_since_introduction
+    type: int
+    definition: d minus the day the bill first appeared (introduction date or first event, whichever is earlier).
+    source_tables: [spine_bill_day]
+    as_of_rule: static at introduction.
+    parity: same SQL.
+    source_fields:
+      legiscan: first legiscan_history.date
+      lis_legacy: bills.introduction_date, history.history_date
+      lis_blob: bills.introduction_date, history.history_date
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: is_senate_bill
+    type: bool
+    definition: Chamber of origin is the Senate (SB).
+    source_tables: [dim_bill]
+    as_of_rule: static.
+    parity: same SQL.
+    source_fields:
+      legiscan: legiscan_bills.bill_number
+      lis_legacy: bills.bill_id
+      lis_blob: bills.bill_id
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: is_carryover
+    type: bool
+    definition: The bill was continued from the previous session.
+    source_tables: [dim_bill]
+    as_of_rule: static.
+    parity: n/a
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: excluded
+    reason: constant in the spine. Every carryover so far was resolved before day 1 (D-24), so carryovers get no spine rows and the column would always be false. Revisit if a carryover survives the fall deadline.
+    leakage_notes: none.
+
+  # ---------------------------------------------------------------- stage and momentum
+  - name: current_stage
+    type: int
+    definition: Highest milestone reached by d, 0-4 (M1 cleared a committee, M2 passed a chamber, M3 enrolled, M4 enacted).
+    source_tables: [fact_bill_event]
+    as_of_rule: running maximum over events with event_date <= d (ASOF).
+    parity: same SQL; live events include provisional ones (D-36).
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: read from events, not from label_stage_timeline. Never 4 in the spine, which stops before resolution.
+
+  - name: days_in_stage
+    type: int
+    definition: d minus the first date the current stage was reached (the first appearance for stage 0).
+    source_tables: [fact_bill_event, spine_bill_day]
+    as_of_rule: dates of events on or before d.
+    parity: same SQL.
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: total_events_to_date
+    type: int
+    definition: Count of the bill's counted events (counted_event_types above) dated on or before d.
+    source_tables: [fact_bill_event]
+    as_of_rule: running total, ASOF on event_date <= d.
+    parity: same SQL; live provisional events (one per Bills.csv last-action change) may undercount same-day actions until History catches up (D-36).
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: event types whose frequency differs by era are not counted (D-46); the source-parity test in tests/test_leakage.py must confirm the rest.
+
+  - name: events_last_7d
+    type: int
+    definition: Counted events dated in (d - 7, d].
+    source_tables: [fact_bill_event]
+    as_of_rule: running total at d minus running total at d - 7.
+    parity: same SQL; see total_events_to_date.
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: as total_events_to_date.
+
+  - name: has_hearing_scheduled_next_3d
+    type: bool
+    definition: A committee or subcommittee meeting with the bill on its docket in (d, d + 3].
+    source_tables: [fact_docket, fact_bill_event]
+    as_of_rule: a docket known only from meeting_date - 1 day.
+    parity: n/a
+    source_fields:
+      legiscan: legiscan_bills.calendar[] (creation date unknown, RECON)
+      lis_legacy: none (Docket and Subdocket empty in legacy files)
+      lis_blob: docket.doc_date (Senate only, 2025-2026); House "Placed on ... Agenda" events from 2025
+    sessions: 2025-2026 Senate only
+    status: excluded
+    reason: fails D-29. No hearing schedule exists for 2016-2024, the Senate docket covers only 2025-2026, and House agendas appear only from 2025. Revisit once the live archive shows the real docket publication lag and a source exists for every training session.
+    leakage_notes: historical dockets were fetched after the fact (D-42).
+
+  - name: was_heard_and_held
+    type: bool
+    definition: On a docket whose meeting date has passed, with no action recorded.
+    source_tables: [fact_docket]
+    as_of_rule: meeting date <= d.
+    parity: n/a
+    source_fields:
+      legiscan: none
+      lis_legacy: none
+      lis_blob: docket (Senate, 2025-2026)
+    sessions: 2025-2026 Senate only
+    status: excluded
+    reason: fails D-29, for the same reason as has_hearing_scheduled_next_3d.
+    leakage_notes: none.
+
+  - name: subcommittee_recommendation
+    type: category
+    definition: The latest subcommittee recommendation in the committee holding the bill on d - report, table, pbi, continue, other (strike, incorporate, failed to recommend) - or none.
+    source_tables: [fact_bill_event, fact_committee_stay]
+    as_of_rule: latest subcommittee event dated <= d after the current stay's entry; the stay is open at d.
+    parity: same SQL. "Recommends referring to" (LegiScan, legacy) and "recommends reporting and referring" (blob) both count as report.
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: Senate committees rarely use subcommittees, so most Senate rows are none.
+
+  - name: reported_with_substitute
+    type: bool
+    definition: A committee or subcommittee reported the bill with a substitute on or before d.
+    source_tables: [fact_bill_event]
+    as_of_rule: running count, ASOF on event_date <= d.
+    parity: same SQL.
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: amendment_count
+    type: int
+    definition: Amendment events on or before d - reported with amendments or substitute (committee or subcommittee), conference amendments, governor's recommendations received.
+    source_tables: [fact_bill_event]
+    as_of_rule: running count, ASOF on event_date <= d.
+    parity: same SQL. Floor amendments and substitutes, and "House committee offered" rows, are left out - their wording or frequency differs by era (D-46).
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: governor amendment counts are higher under a divided government; that is behaviour, not era.
+
+  - name: rereferred_to_money_committee
+    type: bool
+    definition: The bill was rereferred to House Appropriations, House Finance or Senate Finance and Appropriations on or before d. Only a stay that is not the bill's first in that chamber counts, so a first referral there (in either chamber) does not.
+    source_tables: [fact_committee_stay]
+    as_of_rule: first such entry date <= d.
+    parity: same SQL.
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: pending_in_money_committee
+    type: bool
+    definition: The committee holding the bill on d is a money committee.
+    source_tables: [fact_committee_stay]
+    as_of_rule: stay entered <= d, no exit dated <= d, d on or before its scheduled deadline.
+    parity: same SQL.
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: has_fiscal_impact
+    type: bool
+    definition: A fiscal impact statement was published for the bill on or before d.
+    source_tables: [fact_bill_event]
+    as_of_rule: History "Impact statement from ..." rows, dated.
+    parity: n/a
+    source_fields:
+      legiscan: none (LegiScan history has no impact-statement rows)
+      lis_legacy: history.history_description ("Impact statement from DPB")
+      lis_blob: history.history_description, fiscal_impact_statements
+    sessions: 2023-2027
+    status: excluded
+    reason: fails D-29. Impact-statement rows exist only in LIS history (1.66-1.71 a bill), never in LegiScan, so the feature would mark the era.
+    leakage_notes: none.
+
+  # ---------------------------------------------------------------- patron and politics
+  - name: patron_party
+    type: category
+    definition: Party of the filing chief patron in the session (D or R), from LegiScan (D-25), with sourced overrides.
+    source_tables: [dim_bill, dim_member]
+    as_of_rule: party per session; static for the session.
+    parity: same SQL.
+    source_fields: *patron_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: a mid-session party switch would be invisible (RECON); none known.
+
+  - name: patron_is_majority
+    type: bool
+    definition: The patron's party holds the majority in the bill's chamber of origin (the chamber the patron filed in, known at filing).
+    source_tables: [dim_member, dim_session]
+    as_of_rule: majority from config/political_context.yaml, fixed at the start of the session.
+    parity: same SQL.
+    source_fields: *patron_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: patron_matches_governor_party
+    type: bool
+    definition: The patron's party is the party of the governor who acts on the session's bills.
+    source_tables: [dim_member, dim_session]
+    as_of_rule: the governor elected the previous November (D-07).
+    parity: same SQL.
+    source_fields: *patron_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: unified_government
+    type: bool
+    definition: One party holds the governorship and both chambers.
+    source_tables: [dim_session]
+    as_of_rule: fixed at the start of the session.
+    parity: same SQL.
+    source_fields: *calendar_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: constant within a session (D-07).
+
+  - name: patron_prior_pass_rate
+    type: float
+    definition: Share of the patron's bills enacted in the K = 2 allowed sessions just before this one, shrunk toward the enactment rate in those sessions of patrons with the same chamber and majority status, with prior strength 10 bills; NULL unless both window sessions exist.
+    source_tables: [label_bill_outcome, dim_bill, dim_member, dim_session]
+    as_of_rule: sessions strictly before the row's session, allowed by the gate; earlier sessions are fully resolved before the next one opens. A fixed window keeps the counts from growing with the length of the data (D-46).
+    parity: same SQL; the person follows person_key across sources (D-25).
+    source_fields: *patron_fields
+    sessions: 2018-2027 with the gate open (2025-2027 while it is closed)
+    status: active
+    leakage_notes: tests/test_leakage.py rebuilds it on a warehouse holding only earlier sessions.
+
+  - name: patron_prior_bills
+    type: int
+    definition: Number of the patron's bills in earlier sessions (the n behind patron_prior_pass_rate).
+    source_tables: [dim_bill]
+    as_of_rule: as patron_prior_pass_rate.
+    parity: n/a
+    source_fields: *patron_fields
+    sessions: 2016-2027
+    status: excluded
+    reason: a session counter. Over all earlier sessions it grows with the length of the data (4 earlier sessions for live 2027 against 0-3 in training while the gate is closed), the same left-censoring that excludes patron_seniority_years (leakage audit, D-46). The fixed-window n is used inside patron_prior_pass_rate only.
+    leakage_notes: none.
+
+  - name: patron_bills_this_session
+    type: int
+    definition: The patron's in-scope bills in this session that exist on d.
+    source_tables: [dim_bill]
+    as_of_rule: bills whose first appearance is <= d.
+    parity: same SQL.
+    source_fields: *patron_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: patron_seniority_years
+    type: int
+    definition: Years the patron has served.
+    source_tables: [dim_member]
+    as_of_rule: sessions before d.
+    parity: n/a
+    source_fields:
+      legiscan: legiscan_people per session (2016 on in the data)
+      lis_legacy: through the crosswalk
+      lis_blob: through the crosswalk
+    sessions: none valid
+    status: excluded
+    reason: left-censored. The data starts in 2016, so every member has 0 years in 2016 and service before 2016 is invisible; the bias shrinks year by year, which would let the feature mark the era. Fix in v1.1 by loading LegiScan people for 2010-2015 (6 queries) or a roster seed, and using a fixed look-back.
+    leakage_notes: none.
+
+  - name: patron_is_leadership
+    type: bool
+    definition: The patron is Speaker, majority or minority leader.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields: {legiscan: none, lis_legacy: none, lis_blob: none}
+    sessions: none
+    status: excluded
+    reason: no loaded source names roles; dropped from v1 by the owner (D-43). v1.1 idea - a reviewed seed from the clerks' sites.
+    leakage_notes: none.
+
+  - name: patron_is_committee_chair
+    type: bool
+    definition: The patron chairs the committee holding the bill on d.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields: {legiscan: none, lis_legacy: none, lis_blob: none}
+    sessions: none
+    status: excluded
+    reason: as patron_is_leadership (D-43).
+    leakage_notes: none.
+
+  - name: patron_on_committee
+    type: bool
+    definition: The patron sits on the committee holding the bill on d.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields:
+      legiscan: none (no committee memberships)
+      lis_legacy: committee_members (current-only)
+      lis_blob: committee_members (current-only)
+    sessions: none valid
+    status: excluded
+    reason: fails D-29. LegiScan has no committee memberships, and the LIS lists are current-only.
+    leakage_notes: none.
+
+  - name: is_by_request
+    type: bool
+    definition: The bill was introduced at a constituent's request.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields: {legiscan: none, lis_legacy: none, lis_blob: none}
+    sessions: none
+    status: excluded
+    reason: no loaded file marks it; dropped from v1 by the owner (D-42, D-43).
+    leakage_notes: none.
+
+  - name: n_copatrons
+    type: int
+    definition: Co-patrons and chief co-patrons on d.
+    source_tables: [fact_patron]
+    as_of_rule: n/a
+    parity: n/a
+    source_fields:
+      legiscan: legiscan_sponsors (final list)
+      lis_legacy: sponsors (final list)
+      lis_blob: sponsors (final list; hourly snapshots only from 2027)
+    sessions: none valid
+    status: excluded
+    reason: current-only in every source (RECON). Co-patrons are added and removed during session, so the final list is hindsight. Becomes dated from 2027 through the hourly Sponsors archive; usable only once every training session has it.
+    leakage_notes: none.
+
+  # ---------------------------------------------------------------- committee
+  - name: committee_family
+    type: category
+    definition: Family key of the committee holding the bill on d (stable across renames, D-40); NULL when it is not in a committee.
+    source_tables: [fact_committee_stay]
+    as_of_rule: stay entered <= d, no exit dated <= d, d on or before its scheduled deadline.
+    parity: same SQL; committee names are read from the action text in every era (D-40).
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: a floor motion to rerefer that names no committee opens no stay (246 rows, D-46).
+
+  - name: committee_prior_kill_rate
+    type: float
+    definition: Share of bills referred to this committee family in the K = 2 allowed sessions just before this one that it killed (label_committee_fate.is_killed), shrunk toward the chamber's kill rate in those sessions with prior strength 20 referrals; NULL when not in committee or unless both window sessions exist.
+    source_tables: [label_committee_fate, dim_session]
+    as_of_rule: sessions strictly before the row's session, allowed by the gate, fixed window (D-46).
+    parity: same SQL.
+    source_fields: *history_fields
+    sessions: 2018-2027 with the gate open (2025-2027 while it is closed)
+    status: active
+    leakage_notes: reads a label table, earlier sessions only.
+
+  - name: committee_prior_no_vote_death_rate
+    type: float
+    definition: As committee_prior_kill_rate, for kills with no recorded vote.
+    source_tables: [label_committee_fate, dim_session]
+    as_of_rule: as committee_prior_kill_rate.
+    parity: same SQL.
+    source_fields: *history_fields
+    sessions: 2018-2027 with the gate open (2025-2027 while it is closed)
+    status: active
+    leakage_notes: House subcommittees killed most bills by voice vote in 2016-2017 (D-45), so the 2017-2018 priors are higher; that is practice, not source.
+
+  - name: committee_backlog_as_of_d
+    type: int
+    definition: In-scope bills open in the committee holding the bill on d, itself included; NULL when not in committee.
+    source_tables: [fact_committee_stay, dim_bill]
+    as_of_rule: stays open on d by the same rule as committee_family.
+    parity: same SQL.
+    source_fields: *history_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: committee_chair_party_matches_patron
+    type: bool
+    definition: The chair of the committee holding the bill is of the patron's party.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields: {legiscan: none, lis_legacy: none, lis_blob: none}
+    sessions: none
+    status: excluded
+    reason: no chair source (D-43). In Virginia chairs come from the majority, so the idea is carried by patron_is_majority.
+    leakage_notes: none.
+
+  # ---------------------------------------------------------------- votes and friction
+  - name: last_vote_margin
+    type: float
+    definition: Yeas / (yeas + nays) of the bill's latest vote on or before d (committee, subcommittee or floor); NULL before any vote.
+    source_tables: [fact_vote]
+    as_of_rule: ASOF on vote event_date <= d; the day's last vote by file order.
+    parity: same SQL; tallies from the action text in every source (D-29, D-41).
+    source_fields: *vote_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: min_margin_to_date
+    type: float
+    definition: The smallest margin among the bill's votes on or before d.
+    source_tables: [fact_vote]
+    as_of_rule: running minimum, ASOF.
+    parity: same SQL.
+    source_fields: *vote_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: n_close_votes
+    type: int
+    definition: Votes on or before d with margin under 0.6.
+    source_tables: [fact_vote]
+    as_of_rule: running count, ASOF.
+    parity: same SQL.
+    source_fields: *vote_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: floor_vote_count
+    type: int
+    definition: Floor votes on the bill on or before d.
+    source_tables: [fact_vote]
+    as_of_rule: running count, ASOF.
+    parity: same SQL.
+    source_fields: *vote_fields
+    sessions: 2016-2027
+    status: active
+    leakage_notes: none.
+
+  - name: last_vote_was_party_line
+    type: bool
+    definition: The latest vote on or before d had at least 90% of each party on opposite sides (D-41).
+    source_tables: [fact_vote]
+    as_of_rule: ASOF on vote date.
+    parity: n/a
+    source_fields:
+      legiscan: legiscan_votes through legiscan_roll_calls
+      lis_legacy: vote
+      lis_blob: vote
+    sessions: 2016-2027, with era-dependent gaps
+    status: excluded
+    reason: fails D-29. It needs a matched roll call; votes without one have no value, 3.5-8.8% in 2016-2023 against 0.1-0.7% in 2024-2027 (fact_vote, 2026-12-20), so missingness would mark the era. Revisit with the source-parity test (D-29), or as a filled indicator if the gap closes.
+    leakage_notes: none.
+
+  # ---------------------------------------------------------------- content and history
+  - name: n_code_sections
+    type: int
+    definition: Code sections ("§" citations) in the introduced version.
+    source_tables: []
+    as_of_rule: introduced version only.
+    parity: n/a
+    source_fields:
+      legiscan: none (texts[] is metadata only; the document costs one getBillText query)
+      lis_legacy: section (current-only), summaries (introduced)
+      lis_blob: summaries (introduced); no section file
+    sessions: 2023-2027 only
+    status: excluded
+    reason: fails D-29. LegiScan has no introduced summary or text without about 26,000 extra queries (RECON); Section.csv is current-only and absent for 2027. v1.1 idea - fetch LegiScan introduced texts over two months of free-tier quota.
+    leakage_notes: none.
+
+  - name: has_emergency_clause
+    type: bool
+    definition: The introduced version has an emergency clause.
+    source_tables: []
+    as_of_rule: introduced version only.
+    parity: n/a
+    source_fields:
+      legiscan: none (introduced text not loaded)
+      lis_legacy: summaries (introduced)
+      lis_blob: summaries (introduced)
+    sessions: 2023-2027 only
+    status: excluded
+    reason: fails D-29, as n_code_sections. History's "Emergency clause added/deleted" rows record changes, not the introduced state.
+    leakage_notes: none.
+
+  - name: is_commission_recommendation
+    type: bool
+    definition: The introduced summary names a recognized commission.
+    source_tables: []
+    as_of_rule: introduced version only.
+    parity: n/a
+    source_fields:
+      legiscan: none
+      lis_legacy: summaries (introduced)
+      lis_blob: summaries (introduced)
+    sessions: 2023-2027 only
+    status: excluded
+    reason: fails D-29, as n_code_sections.
+    leakage_notes: none.
+
+  - name: has_active_companion
+    type: bool
+    definition: A bill in the other chamber with matching introduced text (Code-section Jaccard >= 0.8 or title-plus-summary TF-IDF cosine >= 0.85).
+    source_tables: []
+    as_of_rule: introduced versions only.
+    parity: n/a
+    source_fields:
+      legiscan: legiscan_bills.title (current-only, D-28)
+      lis_legacy: summaries (introduced), dim_bill.introduced_title
+      lis_blob: summaries (introduced), dim_bill.introduced_title
+    sessions: 2023-2027 only
+    status: excluded
+    reason: fails D-29. LegiScan has only current titles and descriptions, which change with substitutes (title_replaced events), so they are hindsight; the introduced title exists only for LIS sessions (D-42). companion_group_id is for evaluation clusters only. Same v1.1 fix as n_code_sections.
+    leakage_notes: none.
+
+  - name: companion_is_ahead
+    type: bool
+    definition: The companion's stage on d is higher than this bill's.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields: {legiscan: none, lis_legacy: see has_active_companion, lis_blob: see has_active_companion}
+    sessions: 2023-2027 only
+    status: excluded
+    reason: depends on has_active_companion.
+    leakage_notes: none.
+
+  - name: similar_prior_bill_outcome
+    type: float
+    definition: Outcome of the most similar bill in earlier sessions (TF-IDF on introduced title plus summary, vocabulary fit on earlier sessions only).
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields:
+      legiscan: none (no introduced title or summary)
+      lis_legacy: summaries (introduced)
+      lis_blob: summaries (introduced)
+    sessions: 2023-2027 only
+    status: excluded
+    reason: fails D-29 for the current bill's side - no as-of title or summary for 2016-2022 bills. Same v1.1 fix as n_code_sections.
+    leakage_notes: none.
+
+  - name: max_prior_similarity
+    type: float
+    definition: Similarity to that nearest earlier bill.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields: {legiscan: none, lis_legacy: summaries (introduced), lis_blob: summaries (introduced)}
+    sessions: 2023-2027 only
+    status: excluded
+    reason: as similar_prior_bill_outcome.
+    leakage_notes: none.
+
+  - name: times_introduced_before
+    type: int
+    definition: Earlier sessions with a matching bill.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields: {legiscan: none, lis_legacy: summaries (introduced), lis_blob: summaries (introduced)}
+    sessions: 2023-2027 only
+    status: excluded
+    reason: as similar_prior_bill_outcome.
+    leakage_notes: none.
+
+  - name: prior_version_vetoed_x_governor_changed
+    type: bool
+    definition: A matching earlier bill was vetoed, and the governor has changed since.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields: {legiscan: none, lis_legacy: summaries (introduced), lis_blob: summaries (introduced)}
+    sessions: 2023-2027 only
+    status: excluded
+    reason: needs the bill matching of similar_prior_bill_outcome, which fails D-29 for 2016-2022. Its main use, 2027 bills vetoed by the previous governor, could be shown on the site as context without entering the model.
+    leakage_notes: none.
+
+  - name: topic
+    type: category
+    definition: Subject of the bill.
+    source_tables: []
+    as_of_rule: n/a
+    parity: n/a
+    source_fields:
+      legiscan: legiscan_bills.subjects (current-only, 6 sessions)
+      lis_legacy: ci_bill_subjects (current-only)
+      lis_blob: none
+    sessions: none valid
+    status: excluded
+    reason: current-only and absent for 2027 (D-29). Phase 6 tags from introduced versions may join a later model version if they can be made for every training session.
+    leakage_notes: none.

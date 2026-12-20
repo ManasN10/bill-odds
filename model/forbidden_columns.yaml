@@ -1,0 +1,154 @@
+# Columns that must never be features (invariant 1, D-29, D-44, D-46).
+# tests/test_feature_registry.py checks feat_bill_day's columns and the registry's active features
+# against both lists. Phase 3 adds the model-matrix builder to the same test.
+#
+# exact: names compared case-insensitively. patterns: regular expressions, case-insensitive,
+# matched against the whole column name.
+
+exact:
+  # LIS Bills.csv current-state fields (labels only)
+  lis_status_flags:
+    - Passed
+    - Passed_house
+    - Passed_senate
+    - Failed
+    - Carried_over
+    - Approved
+    - Vetoed
+    - Chapter_id
+    - Last_actid
+  # LegiScan current-state fields that Phase 1 classed label-only or current-only (RECON, LegiScan)
+  legiscan_current_state:
+    - status
+    - status_date
+    - completed
+    - current_body
+    - current_body_id
+    - pending_committee_id
+    - committee
+    - progress
+    - title
+    - description
+    - sasts
+    - subjects
+  # Current titles and summaries, either source
+  current_text:
+    - title_current
+    - summary_current
+    - summary_plain
+    - catchline
+    - introduced_title   # LIS only (D-42): fails D-29 even though it is as-of
+  # Source and era markers (D-29, D-44): the source never predicts the outcome
+  source_columns:
+    - source
+    - source_era
+    - source_session_code
+    - source_refid
+    - source_rank
+    - source_position
+    - matched_pattern
+    - party_source
+    - is_carried_forward
+    - has_estimated_dates
+    - first_seen_utc
+    - last_seen_utc
+    - is_provisional
+  # Labels and hindsight about the session
+  labels:
+    - resolution_date
+    - resolution_reason
+    - terminal_class
+    - enacted
+    - policy_enacted
+    - death_stage
+    - chapter_number
+    - incorporated_into
+    - is_vetoed
+    - veto_round
+    - veto_overridden
+    - governor_amended
+    - terminal_event_seq
+    - n_terminal_classes
+    - n_reversed_terminals
+    - last_event_date
+    - reached_date
+    - is_killed
+    - is_no_vote_death
+    - companion_group_id
+    - data_through_date
+    - last_chamber_action_date
+  # Realized calendar dates (D-43): features use the scheduled ones
+  realized_calendar:
+    - adjournment_date
+    - special_session_adjournment
+    - final_outcomes_settled
+    - governor_action_deadline
+    - reconvened_date
+  # Whole-history or label columns of the committee stays and fates (D-45): features read a stay
+  # only through as-of predicates
+  committee_hindsight:
+    - exit_date
+    - exit_seq
+    - exit_kind
+    - exit_with_substitute
+    - is_last_stay
+    - n_votes
+    - n_votes_party_known
+    - n_party_line_votes
+    - has_subcommittee_action
+    - has_subcommittee_kill_rec
+    - first_action_date
+    - is_killed_in_subcommittee
+    - is_continued
+    - is_incorporated
+    - is_withdrawn
+    - is_reported
+    - is_reported_amended
+    - is_reported_substitute
+    - stay_no
+  # Era-shaped identifiers and match diagnostics (D-29, D-40, D-41)
+  era_markers:
+    - committee_id
+    - vote_id
+    - committee_name
+    - committee_name_text
+    - n_continuation_rows
+    - has_roll_call
+    - roll_source
+    - roll_key
+    - vote_id_format
+    - record_line_event_seq
+    - n_members_unmatched
+    - first_event_date
+    - first_event_type
+    - chief_patron_lis_id
+    - chief_patron_people_id
+    - chief_patron_name
+    - patron_prior_bills
+  # Source ids, source wording and matched-roll-call columns of the tables the features read
+  # (D-29, D-41): ids and wording differ by source, and the roll-call columns are blank far more
+  # often before 2024 (the reason last_vote_was_party_line is excluded)
+  source_ids_and_text:
+    - lis_committee_id
+    - legiscan_committee_id
+    - lis_first_session
+    - lis_last_session
+    - note
+    - people_id
+    - member_id
+    - raw_text
+    - normalized_text
+    - roll_yea
+    - roll_nay
+    - d_yea
+    - d_nay
+    - r_yea
+    - r_nay
+    - is_party_line
+
+patterns:
+  - '^last_.*action.*$'
+  - '^last_.*actid$'
+  - '^label_.*$'
+  - '.*_current$'
+  - '^days_until_resolution$'
