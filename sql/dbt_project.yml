@@ -28,6 +28,21 @@ models:
       +materialized: table
     labels:
       +materialized: table
+    # Diagnostic BI marts (D-45). The topic mart is an empty view until Phase 3 and 6 fill it.
+    marts:
+      +materialized: table
+      mart_topic_velocity:
+        +materialized: view
+    # The point-in-time spine and features (D-46).
+    features:
+      +materialized: table
+
+vars:
+  # Gate (D-28, D-46): the spine and features cover the LegiScan sessions (2016-2022) only once
+  # the 2023-2024 overlap check passes. Until then they cover the LIS sessions (2023 on), and the
+  # prior-session aggregates read LIS sessions only. Flip to true in the commit that records the
+  # passed check in docs/DECISIONS.md.
+  include_legiscan_sessions: false
 
 seeds:
   bill_odds:
