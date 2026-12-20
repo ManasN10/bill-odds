@@ -205,6 +205,8 @@ Members.csv has house, id and name only, in both eras, and no other LIS file car
   - an in-scope 2027 patron with no party is still a sanity failure (D-28 note).
 - **Also kept (owner, 2026-12-17):** one automatic build check, that LegiScan's majority party in each chamber equals `config/political_context.yaml` in every session from 2016 to 2027. The spot-check covers only 2027, and this check is the only test of LegiScan party for 2016-2026.
 
+*Amended by owner 2026-12-19 (D-43):* **the override seed may fill gaps as well as correct errors**, each row with a cited public source. It is still not a second party source: a row exists only where LegiScan has no party (a member it never lists, the Speaker's `H0000` vote) or a wrong one. A build check fails on any row without a source or that matches nothing.
+
 ### D-26 Recon User-Agent contact — decided (Phase 0); contact set 2026-12-17
 Phase 0 fetched with `BillOdds-Research/0.1 (+contact: placeholder-pending-owner)`. `scripts/recon/common.py` reads the `BILLODDS_CONTACT` environment variable so the real contact can be set without a code change.
 *2026-12-17:* the contact is now egv7pq@virginia.edu (D-16). `scripts/recon/common.py` reads it from `config/site.yaml`, and `BILLODDS_CONTACT` still overrides it. Phase 1's client builds its User-Agent from the `crawler.user_agent` template in the same file: `BillOdds/{version} (+https://billodds.manasniranjan.dev; egv7pq@virginia.edu)`.
@@ -305,6 +307,166 @@ Choices made while building `ingest/`, each from what the real files showed:
 
 ---
 
+### D-35 One event log across sources and special sessions — decided 2026-12-18 (Phase 2)
+- **Sources.** 2016-2022 from LegiScan history, 2023-2027 from LIS History.csv (legacy host for 2023-2024, blob for 2025+), plus provisional 2027 events (D-36). LegiScan 2023-2024 stays in bronze for the parity check only.
+- **2021.** The regular session (20211) and Special Session I (20212) are one session under `20211`. LegiScan's 20212 record of a continued bill repeats its 20211 history and then goes on. 20 of the 11,300 repeated rows are missing from the 20212 copy, so the merge is a union with exact copies removed: same bill, date, chamber marker, text and occurrence number on that day. HB5001 and HB5002 exist only in 20212 and are filed under 20211.
+- **2022.** The 47 bills "Continued to 2022 Sp. Sess. 1 pursuant to HJR455" take their later rows from the 20222 record, merged the same way (D-27.4). The rest of 20222 is a separate special session and out of scope. 45 of the 47 are in scope (HB29 and HB30 are budget bills): 20 enacted and 25 failed.
+- **Order.** `event_seq` orders by event date, then source (regular session, then special session, then provisional), then file order (D-22).
+- **Continuation to a special session is not terminal.** The seed rows for "Continued to <year> Sp. Sess." and the 2021 wording "Continued to Special Session 1 in X" now have terminal class `none`: the bill goes on under the same number. In 2016-2026 only 2021, 2022 and the 2026 budget bill HB30 use them.
+- **Seed changes.** `action_patterns.csv` gains `priority` (dbt seeds do not keep file order) and `not_pattern`, because DuckDB's RE2 engine has no lookahead; the one lookahead row became a pattern plus a `not_pattern`. 40 rows were added for LegiScan-era wording (2016-2022) so that no in-scope action in a training session is unclassified. Two fixes changed classifications. (1) Row 50, `<Committee> Substitute agreed to`, matches regardless of case, so it was swallowing 3,369 floor-passage rows ("Passed Senate with substitute (25-Y 15-N)"); it now excludes text that starts with a floor or committee verb. (2) "Acts of Assembly Chapter text reprinted (CHAPnnnn)" is its own event type, `chapter_text_reprinted`, because for 2026 HB329 it is the only row that carries the chapter number. `scripts/recon/action_vocab.py` follows the same rules, and a test checks that the SQL and Python matchers agree on every distinct string.
+
+### D-36 Provisional live events from hourly Bills.csv versions — decided 2026-12-18 (Phase 2)
+- For the live session, each hourly Bills.csv version's four last-action fields (House, Senate, conference, governor) give dated actions. Each distinct (bill, chamber, date, text) is kept once, with `first_seen_utc` set to the fetch time of the first version that showed it.
+- **No double counting.** History is nightly and complete for every date it covers. A provisional event is kept only if it is dated after the last History date for that bill. Text matching cannot do this job, because Bills.csv and History word the same action differently ("Left in Committee Education" against "Left in Education").
+- **Invariant 1.** The last-action fields are current-state for a closed session, so they are read only from versioned sessions, version by version. Each version is what LIS published at that hour.
+- **Finding (2026-12-18).** The 2027 History.csv holds only the 443 carryovers' 2026 history. Their "Left in" deaths on 2026-11-17, and every action on the 62 new 2027 bills, exist today only as Bills.csv last actions. The provisional path is the only 2027 event source until LIS starts refreshing the 2027 History.csv.
+
+### D-37 Outcome label rules as built — decided 2026-12-18 (Phase 2; extends D-27 and D-31)
+1. **Reopening.** A terminal event no longer counts when a later event reopens the bill: "Reconsidered by …", "Removed from the table", or any later M1-M3 milestone. This covers the four reversed 2026 bills.
+2. **Class and date.** Among terminal events after the last reopening, the **last** decides the class (D-27). The **first event of the final run of that class** decides the date. So a 2026 bill "Continued to 2027", then "Left in" on 2026-11-17, failed on that day. A bill passed by indefinitely on Feb 1 and then "Left in" at crossover died on Feb 1.
+3. **Implicit deaths.** A bill with no valid terminal event dies at the first deadline its stage was subject to: crossover if its own chamber had not passed it, adjournment if both chambers had not, the governor's deadline after enrolment, and the reconvened session after a veto. Then:
+   - a veto issued on or after the reconvened session ends the bill on the veto date (2025 HB1716);
+   - a bill continued to a special session, or one that moved after every config deadline, dies on the session's last chamber action before September. That date is taken from the data, because neither special session has a calendar in config. It is approximate: 2022's is 2022-07-28, and 2021's is 2021-04-07, the reconvened day, a little later than the special session's own end.
+4. **Open.** Only a live-session bill can be `open`. It stays open, with no resolution date, until the data runs past its deadline (`dim_session.data_through_date` > the deadline). The deadline day itself is still live: the floor votes on crossover day. A bill dated by the fallback rule stays open until outcomes settle (`final_outcomes_settled`). An enrolled bill the governor returned with amendments waits for the reconvened session and the governor's second look (`reconvened_return_deadline`), not the first deadline. The wall clock is never used, so rebuilding on another day gives the same labels. *Added after the leakage audit.*
+4b. **No date earlier than the bill's own actions.** A "Left in" date is the latest deadline on or before the action, but never earlier than the bill's last action before it. A provisional event dated after the day it was first seen fails the build. *Added after the leakage audit.*
+5. **`incorporated_into`.** Taken from History_refid (new era), then the parentheses in the action text, then the surviving bill's own "Incorporates <bill>" row (LegiScan's "Incorporated by <committee>" rows name no bill), then the subcommittee's "recommends incorporating (<bill>)" row. 36 of 1,012 incorporated bills (2016-2026) still have no target. Their `policy_enacted` is 0, which may understate it.
+6. **Vetoes.** `veto_round` is 1 if the last veto came before the reconvened session and 2 on or after it. `veto_overridden` is true only if the bill was then enacted. No override succeeded in 2016-2026: in 2016 the House overrode HB298 and HB587, and the Senate sustained both.
+7. **Budget bills.** The title rule is an exact match on "Budget Bill." 2020 SB526, "Budget bill; broadband and economic development.", is an ordinary bill. `config/excluded_bills.yaml` now lists 2027 HB1600 and SB900, whose title is "Budget Bill." in Bills.csv on 2026-12-18.
+
+### D-38 Warehouse runner — decided 2026-12-18 (Phase 2; implements D-11)
+- `ingest/build_warehouse.py` first writes `config/session_calendar.yaml`, `political_context.yaml` and `excluded_bills.yaml` to Parquet in `data/warehouse/config/`, which dbt reads as sources. SQL therefore never hardcodes a date.
+- It runs dbt (`build`, or `test` with `--tests-only`) in a child process from the repo root. dbt-duckdb keeps its database connection open for the life of its process, which would lock out the row-count step that follows.
+- After the build it logs each model's row count. Any failed model or test exits 1; a config error exits 2.
+- One dbt thread, so builds are repeatable (a slow test builds twice and compares every table). dbt target, logs and packages live in `data/warehouse/` (gitignored). dbt-core 1.12.8 and dbt-duckdb 1.12.0 are pinned.
+- **Assertions.** Training-session actions that no pattern matches fail the build (`sql/tests/unmapped_actions.sql`). For the live session they are a warning (`unmapped_actions_live.sql`), so a new wording during session is reviewed without stopping the hourly build.
+
+### D-39 Members, party and the crosswalk as built — decided 2026-12-18 (Phase 2; implements D-25)
+- **Person key.** `dim_member` is one row per (session, `person_key`). `person_key` is the LegiScan `people_id` as text; a member LegiScan never lists gets `lis:<member_id>` (today only Sonia Vasquez Luna, H0408).
+- **LegiScan people for 2025 and 2026.** Phase 1 had fetched LegiScan for 2016-2024 and 2027 only, which left D-25's "every session" short. Both are now in the registry with role `party_people`, which loads `legiscan_people` only (`ingest.run.legiscan_tables_for`).
+- **Crosswalk (`dim_member_crosswalk`).**
+  - **Inputs.** Members.csv has no district, so matching uses chamber and name: the LIS name must end with LegiScan's surname. The score is the number of shared given names (first name or nickname), plus 0.5 when first initials agree, summed over the member's sessions.
+  - **Fallback.** A member with no same-session candidate is matched against every LegiScan person (Bagby: LIS House 2023, LegiScan already Senate).
+  - **Name cleanup.** Clerk notes ("- to resign 12/31"), suffixes and quotes are stripped. Members who appear only in Sponsors.csv are included (2023: Campbell, Keam, Kiggans).
+  - **Result.** 225 LIS member ids: 222 matched by same-session name, 1 by the fallback, 2 through the reviewed seed `sql/seeds/member_crosswalk_manual.csv`, 0 unmatched.
+  - **Seed.** Emily M. Jordan (S0116) is LegiScan 19473 "Emily Brewer", formerly H0291; Vasquez Luna has no LegiScan record.
+  - **Check.** On every in-scope 2023-2024 bill, the filing chief patron from LIS, through the crosswalk, is LegiScan's chief patron: 2,060 of 2,060 and 2,280 of 2,280.
+- **Gaps in a session's LegiScan list.** LegiScan 2027 lacks four sitting delegates (Torian, Don Scott, Kirk McPike, Andrew Rice). Their latest earlier LegiScan record is carried forward, marked `party_source = 'legiscan_prior_session'`; only earlier sessions are used.
+- **Party overrides.** `sql/seeds/member_party_overrides.csv` is keyed by (session, `person_key`) and remains the only non-LegiScan party source. It has one row: Vasquez Luna, 2027, D, from her official House page. That row fills a gap; it does not correct LegiScan, and the owner should confirm this use. *Confirmed by owner 2026-12-19 (D-43).*
+- **Majority-party check** (`sql/tests/member_majority_party.sql`). It weights each member by roll-call votes cast (yea, nay or abstain) in the session.
+  - **Why not people.** LegiScan lists departed members and their replacements: the 2017 Senate has 44 people, 22 D and 22 R.
+  - **Why not districts.** LegiScan's 2024-2025 districts are pre-redistricting numbers.
+  - **Fallback.** A session with no roll calls (2027 before day 1) counts people.
+  - **Result.** It passes for every session, 2016-2027.
+- **Not built: leadership and chair roles.** No loaded file names them: CommitteeMembers.csv is in member-number order, not chair first, and LegiScan has no roles. The 2023-2025 Vote.csv records the House Speaker's vote as `H0000`; its party stays unresolved (`fact_vote.n_members_unmatched`). This is an open question for the owner.
+  - *Answered by owner 2026-12-19 (D-43):* dropped from v1. `H0000` occurs in 2023 and 2024 only, and now takes its party from one override row per session.
+
+### D-40 Committees — decided 2026-12-18 (Phase 2)
+- **Family.** `committee_family_key` ("H:Courts of Justice") is the stable key across renames. The reviewed seed `sql/seeds/committee_names.csv` maps every name seen in LIS Committees.csv (2023-2027), LegiScan referrals (2016-2024) and action text onto 25 families: 14 House and 11 Senate.
+  - House: Commerce and Labor = Labor and Commerce = Commerce and Energy; Science and Technology → Communications, Technology and Innovation; Militia, Police and Public Safety → Public Safety; Health, Welfare and Institutions → Health and Human Services.
+  - Senate: Judiciary = Courts of Justice; Finance → Finance and Appropriations; General Laws → General Laws and Technology.
+- **Money committees** are House Appropriations, House Finance and Senate Finance and Appropriations: the committees that handle spending and revenue. *Confirmed by owner 2026-12-19, House Finance included; the reason is in D-43.*
+- **Event committee.** `fact_bill_event` reads the committee name from the action text in every era ("Reported from X", "Left in X", "Referred to Committee for the Judiciary", …). It takes the first committee from "X and referred to Y": the key is the committee the action names, not the one holding the bill afterwards. There is no fallback to the LIS refid: only 2025-on rows carry one, so it would fill the column for one era alone (D-29), and it added only 17 procedural rows. In 2016-2026, 1 committee mention out of 94,111 stays unresolved ("Privileges and Rereferred to Elections"); the build allows at most 0.1% per session.
+- **`dim_committee`** is one row per (session, family) for each committee that acted that session. It carries the session's most-used name, its LIS id (only in sessions whose LIS list has it), its LegiScan id and `is_money_committee`.
+
+### D-41 Votes — decided 2026-12-18 (Phase 2; implements D-29 and D-32)
+- **What counts as a vote.** `fact_vote` has one row per event that carries a "(n-Y n-N)" tally. Yeas, nays and abstentions come from the text.
+- **Duplicate record lines.** Legacy LIS and LegiScan write a floor vote twice (the action and a "VOTE: …" line). The k-th action and the k-th record line with the same bill, date, chamber and tally are one vote, and the action inherits the record line's vote id. Extra record lines remain separate votes; 2024 HB30 has six budget-amendment votes at 54-45.
+- **Vote-id formats** (one pattern each; an unknown format fails the build for training sessions and warns live): `floor` `[HS]V9999`; `house_floor_numeric` (7 digits in 2025, 8 in 2026); `committee_short` `[HS]99V9999` (one-digit committee numbers too, "S5V2819"); `subcommittee_short` `[HS]9999V9999`; `committee_long` `[HS]99V9999999`; `subcommittee_long` `[HS]99999V9999999`.
+- **Roll-call match, LIS.** The vote id is looked up in that session's Vote.csv. A carried-over bill's interim votes (dated before day 1) are looked up only in the previous session's file, because ids restart each year and a reused id could otherwise match a later roll call: all 837 votes of 2027 are 2026 interim votes.
+- **Roll-call match, LegiScan.** An event matches a roll call on the same bill, date and chamber with the same tally, and repeats pair in order. The tally is parsed from the roll call's `desc`, because in 2016 the House `yea` field runs 1-3 above the official count; this raised the 2016 match rate from 65% to 95%.
+- **Results.**
+  - Join rate: 91.9% (2021) to 99.9% (2024).
+  - Member-level counts agree with the text tally on at least 98.3% of matched votes in every session.
+  - Every member-vote resolves to a party except the Speaker placeholder `H0000`. *2026-12-19 (D-43): `H0000` now has a party too, from one override row per session.*
+- **Alert.** The 2027 alert threshold is 90%, once there are 50 votes (`sql/tests/fact_vote_live.sql`, a warning). Each build logs the rate per session (`event=roll_call_join_rate`).
+- **`is_party_line`.** At least 90% of each party's yea-or-nay voters are on opposite sides. It is null without a roll call or when a party cast no yea or nay.
+
+### D-42 Patrons, versions, dockets and the other dim_bill fields — decided 2026-12-18 (Phase 2)
+- **`fact_patron`** uses one source per era: LegiScan before 2023, LIS from 2023. The filing chief patron is the lowest order, and later chief patrons are `successor_chief_patron` (2023 SB1322: McClellan, then Hashmi).
+  - When Sponsors.csv has dropped a chief patron who left the chamber, the chief patron comes from Bills.csv `Patron_id` (17 bills). `Patron_id` is the filing patron, not the current one: on all 58 bills of 2023-2025 with a successor chief patron, it names the filing patron.
+  - Every in-scope bill has exactly one chief patron with a party; the build fails otherwise (D-25).
+  - Co-patrons are `current-only` (RECON).
+- **`dim_bill`** gains three fields:
+  - `chief_patron_id`: the filing chief patron's `person_key`.
+  - `introduced_title`: the bold catchline of the introduced summary. It exists only for LIS sessions (99.4-100%), because LegiScan has only current titles, so it is NULL for 2016-2022.
+  - `companion_group_id`: in-scope HB and SB in one session whose current titles match after normalization, when the group spans both chambers. It is built from current titles, so it is for evaluation clustering only, never a feature. Exact introduced-summary matches (LIS only) agree on 1,096 pairs; title matching adds 508 more and misses 241. *Confirmed by owner 2026-12-19 (D-43): title matching in every era.*
+- **Not built: `is_by_request`.** No loaded file marks "By Request": not Sponsors, Bills, History or LegiScan; 5 summaries mention it in prose. This is an open question for the owner. *Answered by owner 2026-12-19 (D-43): dropped from v1.*
+- **`fact_bill_version`.** Text versions are dated: LIS Bills.csv `Full_text_doc/date` 1-6, LegiScan text metadata. Summaries carry a stage but no date. The legacy 2023 Summaries file also holds 93 summaries of 2022 bills that 2023 Bills.csv does not list; they are dropped.
+- **`fact_docket`.** It holds LIS Docket and Subdocket rows (Senate only, 2025-2026) with `first_seen_utc`. Historical dockets were fetched after the fact, so they are not as-of data (D-29).
+- **Exclusion.** 20161:HB9999 is a LegiScan test record ("Test of a bill. Please disregard."). It is excluded through the `other` list of `config/excluded_bills.yaml`, with reason `not_a_bill`.
+- **Runner.** `ingest.build_warehouse` always passes `--full-refresh` to `dbt build`, because otherwise dbt keeps an existing seed table's columns and a changed seed fails to load.
+
+### D-43 Owner answers to the Phase 2 questions — decided by owner 2026-12-19 (Phase 2)
+1. **Leadership and chair roles: dropped from v1.** No loaded file has them (D-39). *v1.1 idea:* a reviewed seed of Speaker, floor leaders and committee chairs per session from the clerks' sites, for features like "patron chairs the committee holding the bill".
+   - **The Speaker's vote.** LIS Vote.csv records it as `H0000` in 2023 (1,414 roll calls) and 2024 (1,760). `sql/seeds/member_party_overrides.csv` has one row per session, with person key `lis:H0000`: 2023 R (Todd Gilbert), 2024 D (Don Scott, elected 2024-01-10, day 1), source `https://history.house.virginia.gov/speakers_and_clerks`. `fact_vote` uses it only when a LIS vote key has no crosswalk row, so `dim_member` gains no placeholder member. Every member vote on every roll call now has a party; the build fails otherwise.
+2. **`is_by_request`: dropped from v1.** No source marks it (D-42). The glossary feature is not built.
+3. **Overrides may fill gaps** as well as correct errors, each row with a cited source (amends D-25). Rows today: Vasquez Luna 2027 (D), `H0000` 2023 (R) and 2024 (D). A build check fails on any row without a source or that matches no member or vote.
+4. **The four 2027 delegates LegiScan lacks** (Torian, Don Scott, McPike, Rice) keep their 2026 record, and `dim_member.is_carried_forward` flags those rows. A test fails if any other row is carried, which would mean LegiScan dropped someone new.
+5. **Companions are matched on title in every era** (D-42), for confidence-interval clusters only.
+6. **House Finance is a money committee.** It takes the bills that change taxes and revenue, as Appropriations takes spending; the Senate handles both in one committee (Finance and Appropriations). Counting only Appropriations would make the House and Senate definitions differ (invariant 7), and a House bill's fiscal fate can be decided in either House committee.
+7. **2021 Special Session I dates** come from DLS calendars and History. The DLS 2021 calendar covers only the 30-day regular part, and DLS has no Special Session I calendar, so:
+   - `adjournment_sine_die` 2021-03-01 (`verify`). History has the last floor votes and 36 "Left in" actions that day, and only enrolling and governor actions after it. This adjournment ended the merged 20211 + 20212 session; the printed day 30 (Feb 11) was the regular part's.
+   - `special_session_adjournment` 2021-03-01 (`verify`, new optional date). A bill continued to a special session now dies at that session's adjournment when the calendar has the date, and otherwise at the session's last chamber action, as before (D-37; 2022 has no such date).
+   - `governor_action_deadline` 2021-03-31 (`estimated`: adjournment + 30 days). History agrees: the last approvals before the reconvened session are dated 03-30 and 03-31.
+   - `reconvened_session` 2021-04-07 stays `verify`, now sourced to History (359 chamber actions that day).
+   - No committee action deadline: History shows no cluster of "Left in" actions before adjournment.
+   - **2020 adjournment** (the other `verify` date the label audit named) is now 2020-03-12, not the printed day 60 (03-07). The session ran on to finish the budget; the last floor votes and 22 "Left in" actions are on 03-12, and approvals end on 04-11, exactly 30 days later, matching the config's governor deadline.
+   - **Status convention.** A date confirmed by History but printed by no DLS calendar keeps `verify` with its History evidence, as 2022's carryover deadline does; a date computed by rule is `estimated`.
+   - **Effect on labels.** No terminal class, `enacted`, `policy_enacted` or death stage changed. Resolution dates moved for 12 bills in 2020 (03-07 → 03-12) and 49 in 2021: most to 03-01, 8 to 03-31 and 3 to 02-05. One golden fixture date changed with it: 20201 SB364, "dies at adjournment", 2020-03-07 → 03-12; the rule it tests is unchanged.
+   - **Leakage audit of this change.** Realized dates (2020 and 2021 adjournment and governor deadline, 2021 reconvened session, `special_session_adjournment`) describe what happened, so they serve labels only. Features and backtest checkpoints must use scheduled dates (DLS: 2020-03-07; 2021-02-11 for the regular part); a `scheduled_adjournment` column comes with the checkpoints. The `dim_session` header says so.
+   - **"Left in" dating (amends D-31.1 and D-37).** A "Left in" is dated to the latest deadline on or before it that the bill had not already passed: never before the bill's own earlier actions, and never crossover for a bill its own chamber passed. With no such deadline it is dated the day it was recorded. This changed 24 resolution dates across 2019-2024 (1 to 18 days later, no class change). Example: 2021 HB2313 was left in a Senate committee on 02-23, during Special Session I, and was dated 02-05 before. The old rule clamped such deaths to the bill's last earlier action, a day it was still alive (2023 HB2192: a DPB impact statement on 02-21, "Left in" on 02-24).
+   - **Guard.** A bill continued to a special session that was later enrolled is dated by its stage deadline (a veto stands until the reconvened session), not by the special session's end. No bill is affected today; a build check covers it.
+   - **Live member party.** A live-session member vote with no party is a warning, not a build failure (`fact_vote_live.sql`), so a special-election winner LegiScan does not list yet cannot stop the hourly build. Training sessions still fail.
+8. **The 10-bill label spot-check against LIS bill pages is the owner's.** The sample is unchanged, except that 20201 SB364 is now dated 2020-03-12.
+9. **The other open questions, decided on the recommendation:**
+   - **2027 History before day 1.** It holds only the 443 carryovers, so the new 2027 bills' events come only from provisional Bills.csv events (D-36). Accepted as expected before day 1. Filing-day features use the filing date and introduced text, not History. The live freshness check of Phase 5 alerts if History still lacks new bills after day 1.
+   - **The recon-helper test change** stands. "Continued to 2026 Sp. Sess. 1" and the two 2021 wordings are non-terminal under D-27.4 and D-35.
+   - **The D-35 seed reclassification** stands. The floor-passage fix (3,369 rows) never touched enactment labels, and the Phase 0 RECON figures still match exactly.
+   - **Dates in this log** are UTC dates, as in the earlier entries.
+
+### D-44 Reviewed history corrections; the 2021 regular-session chapters — decided by owner 2026-12-19 (Phase 2)
+- **The gap.** Eight 2021 bills stop at "Enrolled" (2021-02-08) in LegiScan, with no governor action and no chapter: HB1743, HB1768, HB1825, HB1859, HB1927, HB1949, HB2333, SB1445. LegiScan's own status for them is 3 (Enrolled), and its Special Session I dataset has no copy of them. So the labels said `failed` at the governor stage, which cannot be right: an enrolled bill is signed, vetoed, amended or becomes law.
+- **Owner decision:** fix them with a reviewed correction seed. Confirm each bill's final status on the LIS website or in the 2021 Acts of Assembly, not the LIS API; a bill that cannot be confirmed is excluded from training as a data gap.
+- **Result: all eight confirmed enacted**, so none is excluded. Each was read on 2026-12-19 from its legacy LIS website page, `https://legacylis.virginia.gov/cgi-bin/legp604.exe?211+sum+<bill>`. They are 2021 Regular Session Acts of Assembly Chapters 1-8, the only chapters of the regular session:
+
+  | Bill | Approved | Chapter | Effective |
+  |---|---|---|---|
+  | HB2333 | 2021-02-15 | 1 | 2/15/21 |
+  | SB1445 | 2021-02-15 | 2 | 2/15/21 |
+  | HB1743 | 2021-03-01 | 3 | 7/1/21 |
+  | HB1768 | 2021-03-01 | 4 | 7/1/21 |
+  | HB1825 | 2021-03-01 | 5 | 7/1/21 |
+  | HB1859 | 2021-03-01 | 6 | 7/1/21 |
+  | HB1927 | 2021-03-01 | 7 | 7/1/21 |
+  | HB1949 | 2021-03-01 | 8 | 7/1/21 |
+
+- **How a correction is applied.** `sql/seeds/history_corrections.csv` holds the missing history row, copied verbatim from the page ("Approved by Governor-Chapter 3 (effective 7/1/21)"), with its date, marker, the expected outcome and chapter, the Acts volume, the reason and the source URL. `stg_history_unified` adds these rows as one more source (`source_era = 'lis_website'`), ordered after every source row of the same day. They then pass through the same action matcher and label rules as all other rows; `fact_bill_event.source` is `correction`. A label is never overridden directly.
+- **Checks.**
+  - Each seed row must yield exactly its recorded outcome, chapter and date.
+  - A row fails the build once its source carries the same action itself, and is then removed.
+  - In every closed session, an in-scope enrolled bill must have a governor action (approval, veto, amendments, re-enrolled enactment) or a chapter. A "Governor's Action Deadline" notice does not count.
+  - A row is also flagged once its source carries any approval, veto or chapter for the bill, in any wording or on any date.
+- **Effect.** 8 bills change from failed to enacted, and 2021 HB2328, incorporated into one of them, becomes `policy_enacted`. 2021 enacted rises from 551 to 559, which equals the bills that passed both chambers (559), as it must in a year with no veto. No other label changed.
+- **Open, before features or Acts links:**
+  - carry the chapter's source session (`20211` or `20212`) into the label, so a chapter is unique per Acts volume;
+  - list `source`, `source_era` and the other source columns in `model/forbidden_columns.yaml` when it is created, so the eight corrected (all enacted) bills cannot be told apart by their source.
+- **Chapter numbers repeat in 2021.** The merged 20211 session (D-35) spans two Acts volumes: Regular Session Chapters 1-8 and Special Session I Chapters 1-556. A chapter number is therefore unique only within its volume (`acts_volume` in the seed); nothing keys on `chapter_number` alone.
+- **Scan of every LegiScan session (2016-2022)** for in-scope bills that reached Enrolled with no governor action or chapter, before the corrections:
+
+  | Session | Bills |
+  |---|---|
+  | 2016 | 0 |
+  | 2017 | 0 |
+  | 2018 | 0 |
+  | 2019 | 0 |
+  | 2020 | 0 |
+  | 2021 | 8 (the bills above) |
+  | 2022 | 0 |
+
+  The LIS sessions 2023-2026 also have 0. The counts use real governor actions only. A leakage audit asked whether bills carrying only a deadline notice were hiding; rerun that way, the result is the same. Two wider readings found no further gap:
+  - **LegiScan's status field.** No other in-scope bill is at status 3 without governor action. 2022 SB591 is at status 3, but its events include the governor's amendments.
+  - **Passed both chambers but never enrolled.** These are conference failures, 8-26 a session in both eras, at similar rates. They are real outcomes, not gaps.
+
 ## Log
 _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-14 · D-05 · Filled in from Phase 0: LIS has no files before 2023; Options A and B recorded; owner to choose. · Phase 0 recon
@@ -331,3 +493,10 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-17 · D-33 · New: Phase 1 ingestion details (sessions ingested, LegiScan name mapping, Sponsors repair in both eras, generated-then-frozen contracts, bronze typing, log redaction, early CLI). · Phase 1
 - 2026-12-17 · D-34 · New: hourly archive on launchd, run lock, bronze parts named by archive file, live versions kept for six files, failed-version handling, new CLI options. · Phase 1
 - 2026-12-17 · D-34 · Review fixes: guard reads staged bytes and recognises vote files by shape; rebuild never empties a partition; superseded failed versions are never re-validated; versioned sessions fixed in `VERSIONED_SESSIONS`; failure notification; LegiScan per-session fetch; late start of the hourly archive recorded. Prompt-section citations in public files replaced by decision numbers. · Phase 1 review
+- 2026-12-18 · D-35, D-36, D-37, D-38 · New: one event log (2021 and 2022 special sessions merged; seed gains `priority` and `not_pattern`; floor-passage misclassification fixed), provisional live events, label rules as built, the warehouse runner. `config/excluded_bills.yaml`: 2027 HB1600 and SB900 added. · Phase 2
+- 2026-12-18 · D-24 · Counted from the warehouse: carryovers into 2017 (220), 2019 (186) and 2021 (365) all failed at the fall deadline (2019: 184 left in committee, 2 passed by indefinitely). None survived, so D-24 stands. · Phase 2
+- 2026-12-18 · D-37 · Leakage-audit fixes: open only in the live session and only once the data passes the deadline; governor-amended bills wait for the reconvened session; "Left in" never dated before the bill's earlier actions; future-dated provisional events fail the build; Leakage headers list hindsight and era columns. The remaining audit items are open for later Phase 2 steps. · Phase 2 audit
+- 2026-12-18 · D-39, D-40, D-41, D-42 · New: members, crosswalk and party (LegiScan people for 2025 and 2026 fetched for D-25; vote-weighted majority check; one sourced gap-fill override, Vasquez Luna), committees and money committees, votes and roll-call matching, patrons, versions, dockets, introduced title, companions. `config/excluded_bills.yaml`: 20161 HB9999 (test record). `docs/RECON.md`: LegiScan side of the party spot-check filled in, with no mismatch. · Phase 2
+- 2026-12-19 · D-43, D-25, D-39, D-40, D-42 · Owner answers to the Phase 2 questions: leadership roles and `is_by_request` dropped from v1 (roles a v1.1 idea); Speaker `H0000` party rows for 2023 and 2024; D-25 amended so overrides may fill gaps, each with a source; carried-forward members flagged; companions on title; House Finance a money committee, with the reason. `config/session_calendar.yaml`: 2021 Special Session I adjournment 2021-03-01, governor deadline 03-31 (estimated), reconvened sourced to History; 2020 adjournment 03-12. Golden fixture 20201 SB364 re-dated to 2020-03-12. · owner
+- 2026-12-19 · D-43, D-31, D-37 · Leakage-audit follow-ups: realized calendar dates are labels-only; "Left in" dated to the latest deadline the bill had not passed, else the day recorded (24 dates moved, no class change); special-session branch skips enrolled bills; live member party is a warning. · Phase 2 audit
+- 2026-12-19 · D-44 · Reviewed history corrections: the 8 2021 bills LegiScan left at Enrolled are 2021 Regular Session Chapters 1-8 (LIS website, one URL each), applied as verbatim history rows through the normal pipeline; 2021 enacted 551 → 559 = passed both chambers. Scan of 2016-2022: no other enrolled bill without governor action. · owner

@@ -423,7 +423,7 @@ the patterns, and lists bill-level disagreements in `docs/recon/label_mismatches
 - The config's veto figures reconcile with LIS as described in Special cases (2024: 201; 2025: 157 + 38; 2026: 8 + 23).
 - **Decision (2026-12-17, D-25):** party comes from LegiScan people records for every session, 2016-2027.
 
-**Party spot-check against the official rosters (D-25).** *Roster side done 2026-12-17; the LegiScan side waits for Phase 1 ingestion.*
+**Party spot-check against the official rosters (D-25).** *Roster side done 2026-12-17; LegiScan side filled 2026-12-17 from `dim_member` (2027, through `dim_member_crosswalk`).*
 - **Why a spot-check.** Members.csv has no party column in any session (legacy: `MBR_HOU`, `MBR_MBRNO`, `MBR_NAME`, `MBR_MBRID`; new: the first three), so LegiScan party cannot be checked against LIS. The owner chose to check 10 members against the official rosters instead.
 - **Sample.** `scripts/recon/party_spot_check_sample.py` draws it from the 2027 Members.csv with a fixed seed (20271): 6 House and 4 Senate members, in `docs/recon/party_spot_check_sample.csv`. Rerunning the script gives the same file. The members were drawn before any party was looked up, and the draw was not repeated.
 - **Official sources, read 2026-12-17:**
@@ -432,16 +432,16 @@ the patterns, and lists bill-level disagreements in `docs/recon/label_mismatches
 
 | member_id | Chamber | Name (Members.csv) | Name on official page | District | Official party | LegiScan party | Match |
 |---|---|---|---|---|---|---|---|
-| H0266 | House | Sam Rasoul | Sam Rasoul | 38 | D | _pending_ | _pending_ |
-| H0328 | House | Scott A. Wyatt | Scott A. Wyatt | 60 | R | _pending_ | _pending_ |
-| H0351 | House | Holly M. Seibold | Holly M. Seibold | 12 | D | _pending_ | _pending_ |
-| H0372 | House | Destiny LeVere Bolling | Destiny L. LeVere Bolling | 80 | D | _pending_ | _pending_ |
-| H0389 | House | Nicole Cole | Nicole Cole | 66 | D | _pending_ | _pending_ |
-| H0408 | House | Sonia Vasquez Luna | Sonia Vásquez Luna | 20 | D | _pending_ | _pending_ |
-| S0019 | Senate | L. Louise Lucas | L. Louise Lucas | 18 | Democrat | _pending_ | _pending_ |
-| S0067 | Senate | Mamie E. Locke | Mamie E. Locke | 23 | Democrat | _pending_ | _pending_ |
-| S0132 | Senate | Luther Cifers, III | Luther H. Cifers III | 10 | Republican | _pending_ | _pending_ |
-| S0135 | Senate | Elizabeth B. Bennett-Parker | Elizabeth Bennett-Parker | 39 | Democrat | _pending_ | _pending_ |
+| H0266 | House | Sam Rasoul | Sam Rasoul | 38 | D | D | yes |
+| H0328 | House | Scott A. Wyatt | Scott A. Wyatt | 60 | R | R | yes |
+| H0351 | House | Holly M. Seibold | Holly M. Seibold | 12 | D | D | yes |
+| H0372 | House | Destiny LeVere Bolling | Destiny L. LeVere Bolling | 80 | D | D | yes |
+| H0389 | House | Nicole Cole | Nicole Cole | 66 | D | D | yes |
+| H0408 | House | Sonia Vasquez Luna | Sonia Vásquez Luna | 20 | D | not in LegiScan | n/a (seed) |
+| S0019 | Senate | L. Louise Lucas | L. Louise Lucas | 18 | Democrat | D | yes |
+| S0067 | Senate | Mamie E. Locke | Mamie E. Locke | 23 | Democrat | D | yes |
+| S0132 | Senate | Luther Cifers, III | Luther H. Cifers III | 10 | Republican | R | yes |
+| S0135 | Senate | Elizabeth B. Bennett-Parker | Elizabeth Bennett-Parker | 39 | Democrat | D | yes |
 
 - **Sample mix.** The draw gave 8 D and 2 R. With 6 drawn from a 64-36 House and 4 from a 21-19 Senate, the expected number of Republicans is 4.06, and 2 or fewer happens with probability 0.147 (hypergeometric in each chamber). So this mix is ordinary chance, and the draw stands.
 - **What the roster read also confirms:**
@@ -449,7 +449,13 @@ the patterns, and lists bill-level disagreements in `docs/recon/label_mismatches
   - **House totals** were not counted: the member table was too long to read in full.
   - **Member ids.** The House detail-page addresses use the LIS `member_id` (`H0266` and so on), which confirms that LIS ids are the House's own member numbers.
   - **Names** differ only in form: middle initials, an accent, and "III" with or without a comma. Crosswalk matching on names must allow for this.
-- **Still to do (Phase 2).** Fill in the LegiScan columns. Any party mismatch is investigated and listed here, together with any correction in `sql/seeds/member_party_overrides.csv` and its source. A real mismatch (not a naming difference) means all 140 members of 2027 get checked against the House member table and the Senate roster.
+- **LegiScan result (Phase 2).** All 9 sampled members that LegiScan lists have the official party: no mismatch, so the full 140-member check is not triggered and no LegiScan party is corrected.
+  - **H0408 Sonia Vasquez Luna** has no LegiScan people record in any session. She is in `sql/seeds/member_crosswalk_manual.csv` (person key `lis:H0408`), and her 2027 party, D from her official House page, is the one row of `sql/seeds/member_party_overrides.csv`, a gap-fill rather than a correction (D-39); `dim_member` marks it `party_source = 'override'`.
+  - **District, not party:** LegiScan gives Bennett-Parker `SD-005`; the Senate roster says District 39. LegiScan's districts are not used for any label or for party, but they are not reliable either: for 2024 and 2025 LegiScan still carries the pre-redistricting numbers (Vivian Watts `HD-039` in 2025, `HD-014` in 2026).
+- **Other identity findings from the crosswalk (D-39).**
+  - **Emily M. Jordan (S0116)** is LegiScan 19473 "Emily Brewer": LIS H0291 "Brewer, Emily M." (House, 2023) became S0116 in 2024; LegiScan kept the surname Brewer. Mapped in the seed; the Senate roster lists Emily M. Jordan, District 17, Republican, which agrees with LegiScan's SD-017, R.
+  - **LegiScan 2027 is missing four sitting delegates** (Luke Torian H0227, Don Scott H0322, Kirk McPike H0406, Andrew Rice H0407) who are in its 2026 list. `dim_member` carries their 2026 record forward (`party_source = 'legiscan_prior_session'`).
+  - **LegiScan's 2017 Senate list has 44 people** for 40 seats: four members who left (Miller, Alexander, McEachin, Garrett) and their replacements. Counting people ties the parties 22-22, so the majority-party assertion weights members by roll-call votes cast (`sql/tests/member_majority_party.sql`).
 
 **Budget bills.** `config/excluded_bills.yaml` is filled for 20231, 20241, 20242, 20251, 20261, 20262. They were confirmed by the title "Budget Bill." in Bills.csv. The config's guesses SB29 and SB30 (2026) are confirmed. 20271 has none yet.
 
