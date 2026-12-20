@@ -6,6 +6,10 @@
 #         verify    = taken from a secondary source; Phase 0 confirms it against LIS data or DLS calendars
 #
 # Updating an estimate to its official value is a data correction, not a model change.
+#
+# scheduled_adjournment is set only where the session did not end on the day printed at day 1
+# (2020, 2021). Features read the scheduled end (dim_session.scheduled_adjournment_date), labels the
+# realized one (adjournment_sine_die): what happened later must not leak into a feature (D-43, D-46).
 # Log every update in docs/DECISIONS.md (D-17).
 
 sessions:
@@ -124,6 +128,7 @@ sessions:
       bill_filing_deadline:     {date: 2021-01-22, status: official, source: "DLS cal2021_2.pdf (day 10)"}
       crossover:                {date: 2021-02-05, status: official, source: "DLS cal2021_2.pdf (day 24)"}
       adjournment_sine_die:     {date: 2021-03-01, status: verify, source: "History (LegiScan 20212): the last floor votes and 36 'Left in' actions are dated 2021-03-01, then only enrolling and governor actions. This is Special Session I's adjournment, which ended the merged session; cal2021_2.pdf prints the regular part's day 30 as Feb 11, and DLS has no Special Session I calendar (D-43)"}
+      scheduled_adjournment:    {date: 2021-02-11, status: official, source: "DLS cal2021_2.pdf (day 30): the end known on day 1. The Governor's proclamation of 2021-02-04 called Special Session I from Feb 10, so from Feb 4 the expected end moved to about Mar 1; features use the day-1 schedule until that revision is modeled (D-46)"}
       special_session_adjournment: {date: 2021-03-01, status: verify, source: "as adjournment_sine_die: bills continued to Special Session I (2021-02-08) died here, not at the reconvened session (D-43)"}
       governor_action_deadline: {date: 2021-03-31, status: estimated, basis: "adjournment + 30 days; History: the last approvals before the reconvened session are dated 2021-03-30 (58) and 2021-03-31 (59)"}
       reconvened_session:       {date: 2021-04-07, status: verify, source: "History: 359 chamber actions dated 2021-04-07 and one other in April before it; not printed on cal2021_2.pdf"}
@@ -139,6 +144,7 @@ sessions:
       crossover:                {date: 2020-02-11, status: official, source: "DLS cal2020_2.pdf (day 35)"}
       committee_action_deadline: {date: 2020-03-02, status: official, source: "DLS cal2020_2.pdf (day 55)"}
       adjournment_sine_die:     {date: 2020-03-12, status: verify, source: "History: the session ran past the scheduled day 60 (Mar 7, DLS cal2020_2.pdf) to finish the budget; the last floor votes (18) and 22 'Left in' actions are dated 2020-03-12, and governor approvals end 2020-04-11 = adjournment + 30 days (D-43)"}
+      scheduled_adjournment:    {date: 2020-03-07, status: official, source: "DLS cal2020_2.pdf (day 60): the end known on day 1; the session ran to Mar 12 (D-43, D-46)"}
       governor_action_deadline: {date: 2020-04-11, status: verify, basis: "30 days after the actual adjournment"}
       reconvened_session:       {date: 2020-04-22, status: official, source: "DLS cal2020_2.pdf note"}
   "20191":

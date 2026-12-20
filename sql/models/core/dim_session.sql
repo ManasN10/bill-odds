@@ -10,9 +10,9 @@
 --          except realized ones taken from History: adjournment_date and
 --          governor_action_deadline for 2020 and 2021, reconvened_date for 2021, and
 --          special_session_adjournment (2021 only). Those describe what happened, so features
---          and backtest checkpoints must not read them; the scheduled 2020 and 2021 dates are
---          in the config notes, and a scheduled_adjournment column is due with the
---          checkpoints (D-43).
+--          and backtest checkpoints must not read them. They read scheduled_adjournment_date,
+--          the end printed on day 1 (config `scheduled_adjournment` where it differs from the
+--          realized end, else adjournment_sine_die) (D-43, D-46).
 --
 -- The session's calendar pivoted to one column per deadline, plus its political context.
 
@@ -29,6 +29,7 @@ WITH dates AS (
         max(date_value) FILTER (WHERE date_name = 'governor_action_deadline')   AS governor_action_deadline,
         max(date_value) FILTER (WHERE date_name = 'reconvened_session')         AS reconvened_date,
         max(date_value) FILTER (WHERE date_name = 'special_session_adjournment') AS special_session_adjournment,
+        max(date_value) FILTER (WHERE date_name = 'scheduled_adjournment')      AS scheduled_adjournment,
         max(date_value) FILTER (WHERE date_name = 'reconvened_return_deadline') AS reconvened_return_deadline,
         max(date_value) FILTER (WHERE date_name = 'carryover_action_deadline')  AS carryover_action_deadline,
         max(date_value) FILTER (WHERE date_name = 'final_outcomes_settled')     AS final_outcomes_settled,
@@ -78,6 +79,7 @@ SELECT
     d.crossover_date,
     d.committee_action_deadline,
     d.adjournment_date,
+    coalesce(d.scheduled_adjournment, d.adjournment_date)          AS scheduled_adjournment_date,
     d.governor_action_deadline,
     d.reconvened_date,
     d.special_session_adjournment,
