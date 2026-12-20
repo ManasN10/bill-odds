@@ -153,6 +153,7 @@ The Cumulative Index subject terms assigned to each bill. Legacy only.
 - **`lis_legacy`** (20231, 20241): `https://legacylis.virginia.gov/SiteInformation/csv/{yy}{type}/CiBillSubjects.csv`. Key: `Bill_Number`, `Subject_Name`, `Subject_Id`. Closed-session rows: type 1: at least 3837.
 - **Quirks:**
   - Absent from the new LIS.
+  - Present for 2023 (3,028 bills) and 2024 (3,595 bills) only. No LIS subject tags exist for 2025-2027, and LegiScan's (`legiscan_bills.subjects_json`) cover 2017, 2021 Special Session I and 2022-2024 only, so the warehouse has no topic for the live session. The topic mart `mart_topic_velocity` is therefore empty until bills are tagged from their introduced text (D-45).
 
 | Column | Type | Blank allowed | Eras | Meaning |
 |---|---|---|---|---|

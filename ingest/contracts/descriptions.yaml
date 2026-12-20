@@ -318,6 +318,7 @@ tables:
     as_of: current-only (assigned after the fact)
     quirks:
       - Absent from the new LIS.
+      - "Present for 2023 (3,028 bills) and 2024 (3,595 bills) only. No LIS subject tags exist for 2025-2027, and LegiScan's (`legiscan_bills.subjects_json`) cover 2017, 2021 Special Session I and 2022-2024 only, so the warehouse has no topic for the live session. The topic mart `mart_topic_velocity` is therefore empty until bills are tagged from their introduced text (D-45)."
     columns:
       bill_number: Bill number.
       subject_name: Subject term (`Firearms`).

@@ -261,6 +261,7 @@ The 2025 gap (619 votes) means some roll calls cannot be recovered from Vote.csv
   | 2027 (from 2026) | 443 | 429 | 429 | "Left in …" 2026-11-17 (429) |
 
   "Carried into" means introduced before July 1 of the prior year. Among non-HB/SB carryovers, 3 resolutions in 2025 did not fail (one got "Assigned Chapter 600"). A bill a committee wants to move gets reintroduced under a new number.
+- **The LegiScan rounds (Phase 2, D-24).** Carried into 2017: 220 HB/SB, 2019: 186, 2021: 365, all counted from the warehouse. Every one was resolved before day 1 except two in 2019: **SB208 and SB944**, both reported from Senate Local Government on 2018-07-24 (5-Y 2-N) during the interim, read on the 2019 floor from 2019-01-09, recommitted on 01-17 and passed by indefinitely on 2019-01-29. So two carryovers survived a fall deadline once in the 2016-2026 record; both still failed. *(Corrected 2026-12-20: the Phase 2 count of 2026-12-18 read their January deaths as fall-deadline deaths.)*
 - **Why HB496, HB994, SB328 and SB729 are missing from 2027.** They were continued in 2026 but are not in 20271, because they did not stay continued. The committee took each one up again within days and reported it, and all four were enacted:
   - HB496: continued Feb 6, then `2/13/2026 H Reconsidered by Counties, Cities and Towns`, reported; Chapter 623.
   - SB328: continued Feb 20, then `2/27/2026 H Reconsidered by Counties, Cities and Towns (Voice Vote)`, reported; Chapter 79.
