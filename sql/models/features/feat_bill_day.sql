@@ -28,10 +28,12 @@ WITH sp AS (
         s.bill_key, s.session_code, s.snapshot_date, s.first_seen_date, s.session_day, s.phase,
         b.chamber_of_origin, b.is_prefiled, b.chief_patron_id,
         ds.session_year, ds.scheduled_length_days, ds.can_continue_bills,
+        {{ scheduled_length_as_of('ds', 's.snapshot_date') }}               AS scheduled_length_as_of,
         ds.is_unified_government, ds.house_majority, ds.senate_majority, ds.governor_party,
         ds.crossover_date,
-        coalesce(ds.committee_action_deadline, ds.scheduled_adjournment_date) AS committee_deadline,
-        ds.scheduled_adjournment_date
+        coalesce(ds.committee_action_deadline,
+                 {{ scheduled_end_as_of('ds', 's.snapshot_date') }})        AS committee_deadline,
+        {{ scheduled_end_as_of('ds', 's.snapshot_date') }}                  AS scheduled_adjournment_date
     FROM {{ ref('spine_bill_day') }} AS s
     JOIN {{ ref('dim_bill') }} AS b ON b.bill_key = s.bill_key
     JOIN {{ ref('dim_session') }} AS ds ON ds.session_code = s.session_code
@@ -105,9 +107,10 @@ ev_cum AS (
 
 -- [5] What: per (bill, vote date): the day's last margin and the running vote statistics.
 --     | Why: margins come from the tally in the action text, which every source has (D-29,
---       D-41). | Edge cases: a vote with no yeas and no nays has no margin; "last" is the
---       highest event_seq of the day, the file order (D-22); unpaired record lines are left
---       out (below).
+--       D-41). | Edge cases: a vote with no yeas and no nays has no margin, and
+--       last_vote_margin is the latest vote that has one, within a day (arg_max skips NULLs)
+--       and across days (IGNORE NULLS in vote_cum); "last" is the highest event_seq of the
+--       day, the file order (D-22); unpaired record lines are left out (below).
 vote_day AS (
     SELECT bill_key, event_date,
         arg_max(margin, event_seq)                                             AS last_margin,
@@ -126,8 +129,12 @@ vote_day AS (
     GROUP BY bill_key, event_date
 ),
 
+-- [5b] What: running vote statistics as of each vote date. | Why: ASOF-joined to the spine, the
+--     latest row on or before d gives the values at d. | Edge cases: an explicit ROWS frame, so
+--     same-date rows are never peers; the last margin skips votes without a tally (IGNORE NULLS).
 vote_cum AS (
-    SELECT bill_key, event_date, last_margin,
+    SELECT bill_key, event_date,
+        last_value(last_margin IGNORE NULLS) OVER w AS last_margin,
         min(min_margin) OVER w AS min_margin_cum,
         sum(n_close)    OVER w AS n_close_cum,
         sum(n_floor)    OVER w AS n_floor_cum
@@ -143,10 +150,13 @@ vote_cum AS (
 --       only as "has not happened by d" tests.
 stay_day AS (
     SELECT bill_key, entry_date,
-        arg_max(committee_family_key, entry_seq) AS committee_family_key,
-        arg_max(is_money_committee, entry_seq)   AS is_money_committee,
-        arg_max(exit_date, entry_seq)            AS exit_date,
-        arg_max(stage_deadline, entry_seq)       AS stage_deadline,
+        -- arg_max_null, not arg_max: arg_max skips a NULL value, so an open stay (exit_date
+        -- NULL) entered on the same day as a closed one would borrow the closed stay's exit.
+        -- The as-of replay test found this; it only bites live, where stays are still open.
+        arg_max_null(committee_family_key, entry_seq) AS committee_family_key,
+        arg_max_null(is_money_committee, entry_seq)   AS is_money_committee,
+        arg_max_null(exit_date, entry_seq)            AS exit_date,
+        arg_max_null(stage_deadline, entry_seq)       AS stage_deadline,
         max(entry_seq)                           AS entry_seq
     FROM {{ ref('fact_committee_stay') }}
     WHERE bill_key IN (SELECT bill_key FROM {{ ref('spine_bill_day') }})
@@ -218,6 +228,10 @@ backlog_delta AS (
     WHERE close_date > entry_date
 ),
 
+-- [9b] What: open stays per committee per day: a running sum of the +1/-1 changes.
+--     | Why: committee_backlog_as_of_d is its value on the latest change date on or before d
+--       (ASOF join). | Edge cases: same-day changes are summed first, so each date has one row,
+--       which the ASOF join needs.
 backlog_cum AS (
     SELECT session_code, committee_family_key, delta_date,
         sum(day_delta) OVER (PARTITION BY session_code, committee_family_key ORDER BY delta_date
@@ -241,6 +255,10 @@ patron AS (
     FROM {{ ref('dim_member') }} AS m
 ),
 
+-- [10b] What: per patron and session, how many of their bills existed by each date.
+--     | Why: patron_bills_this_session on d is the value on the latest date on or before d.
+--       | Edge cases: carryovers count from day 0 (see [10]); bills with the same first date are
+--       counted together, so each date has one row.
 patron_bill_cum AS (
     SELECT session_code, person_key, first_seen_date,
         sum(n) OVER (PARTITION BY session_code, person_key ORDER BY first_seen_date
@@ -275,6 +293,9 @@ allowed_years AS (
     JOIN {{ ref('dim_session') }} AS ds USING (session_code)
 ),
 
+-- [11b] What: for each session with spine rows, its two most recent allowed earlier sessions.
+--     | Why: the fixed K = 2 window of [11]. | Edge cases: ordered by session_year, newest
+--       first; the first allowed sessions find fewer than two.
 prior_window AS (
     SELECT c.session_code, a.session_code AS prior_session_code
     FROM (SELECT DISTINCT session_code, session_year FROM sp) AS c
@@ -283,6 +304,9 @@ prior_window AS (
                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) <= 2
 ),
 
+-- [11c] What: only the complete windows (both earlier sessions exist).
+--     | Why: a rate from one session would mix a shorter history into the same feature, so it
+--       is NULL instead. | Edge cases: the first two allowed sessions have none.
 full_window AS (
     SELECT session_code, prior_session_code
     FROM prior_window
@@ -290,6 +314,10 @@ full_window AS (
                            GROUP BY session_code HAVING count(*) = 2)
 ),
 
+-- [11d] What: every resolved in-scope bill with its patron, chamber of origin, whether the
+--     patron was then in the majority, and whether it was enacted. | Why: the inputs of the
+--     patron rates; the window join below keeps earlier sessions only. | Edge cases: carryovers
+--     are left out (their bill belongs to the year it was filed); open bills never count.
 prior_bills AS (
     SELECT b.session_code, b.chief_patron_id AS person_key, b.chamber_of_origin AS chamber,
            m.party = CASE b.chamber_of_origin WHEN 'H' THEN ds.house_majority
@@ -302,6 +330,9 @@ prior_bills AS (
     WHERE b.is_in_scope AND NOT b.is_carryover AND o.terminal_class <> 'open'
 ),
 
+-- [11e] What: each chief patron of a spine bill with the chamber of origin and majority status
+--     in this session. | Why: chooses the parent pool (same chamber, same majority status).
+--     | Edge cases: a patron who filed in both chambers appears once per chamber (2026 Jones).
 cur_patrons AS (
     SELECT DISTINCT sp.session_code, sp.chief_patron_id AS person_key,
            sp.chamber_of_origin AS chamber,
@@ -311,6 +342,8 @@ cur_patrons AS (
     JOIN patron AS p ON p.session_code = sp.session_code AND p.person_key = sp.chief_patron_id
 ),
 
+-- [11f] What: the window's enactment rate by chamber and majority status. | Why: the parent mean
+--     that the shrinkage pulls toward. | Edge cases: none for an incomplete window.
 patron_parent AS (
     SELECT w.session_code, pb.chamber, pb.was_majority, avg(pb.enacted) AS parent_rate
     FROM full_window AS w
@@ -318,6 +351,9 @@ patron_parent AS (
     GROUP BY w.session_code, pb.chamber, pb.was_majority
 ),
 
+-- [11g] What: each patron's own bills (n) and enactments (k) in the window. | Why: the data part
+--     of the shrunk rate. | Edge cases: a member new to the legislature has no row; n = k = 0
+--     below, so their rate is the parent mean.
 patron_own AS (
     SELECT w.session_code, pb.person_key, count(*) AS n_prior, sum(pb.enacted) AS k_prior
     FROM full_window AS w
@@ -325,6 +361,9 @@ patron_own AS (
     GROUP BY w.session_code, pb.person_key
 ),
 
+-- [11h] What: parent mean, n and k together per (session, patron, chamber). | Why: one join in
+--     the final select. | Edge cases: the inner join to the parent drops sessions without a
+--     complete window, so the feature is NULL there.
 patron_prior AS (
     SELECT c.session_code, c.person_key, c.chamber, pp.parent_rate,
            coalesce(po.n_prior, 0) AS n_prior, coalesce(po.k_prior, 0) AS k_prior
@@ -336,6 +375,9 @@ patron_prior AS (
       ON po.session_code = c.session_code AND po.person_key = c.person_key
 ),
 
+-- [11i] What: each committee fate of a resolved bill. | Why: the inputs of the committee rates;
+--     the window join below keeps earlier sessions only. | Edge cases: reads a label table, which
+--     is safe only because of that window.
 committee_fates AS (
     SELECT f.session_code, f.committee_family_key, left(f.committee_family_key, 1) AS chamber,
            f.is_killed, f.is_no_vote_death
@@ -344,6 +386,8 @@ committee_fates AS (
     WHERE o.terminal_class <> 'open'
 ),
 
+-- [11j] What: the window's kill and no-vote death rates by chamber. | Why: the parent means.
+--     | Edge cases: the chamber is the first letter of the committee family key.
 committee_parent AS (
     SELECT w.session_code, f.chamber,
            avg(f.is_killed::INTEGER) AS parent_kill,
@@ -353,6 +397,9 @@ committee_parent AS (
     GROUP BY w.session_code, f.chamber
 ),
 
+-- [11k] What: each committee family's referrals, kills and no-vote deaths in the window.
+--     | Why: the n and k of the shrunk rates. | Edge cases: a renamed committee counts as one
+--       family (dim_committee_crosswalk).
 committee_own AS (
     SELECT w.session_code, f.committee_family_key,
            count(*) AS n_prior,
@@ -363,6 +410,9 @@ committee_own AS (
     GROUP BY w.session_code, f.committee_family_key
 ),
 
+-- [11l] What: every committee family of the chamber with its parent rates and own counts.
+--     | Why: a family with no referrals in the window still gets the parent rate. | Edge cases:
+--       missing counts become 0.
 committee_prior AS (
     SELECT cp.session_code, k.committee_family_key, cp.parent_kill, cp.parent_no_vote,
            coalesce(co.n_prior, 0) AS n_prior, coalesce(co.k_killed, 0) AS k_killed,
@@ -418,7 +468,7 @@ SELECT
     j.snapshot_date,
     -- calendar and time (scheduled dates only)
     j.session_day,
-    CAST(j.session_day AS DOUBLE) / j.scheduled_length_days                    AS frac_of_session,
+    CAST(j.session_day AS DOUBLE) / j.scheduled_length_as_of                   AS frac_of_session,
     j.phase,
     CAST(datediff('day', j.snapshot_date, j.crossover_date) AS INTEGER)        AS days_to_crossover,
     CAST(datediff('day', j.snapshot_date, j.committee_deadline) AS INTEGER)    AS days_to_committee_deadline,
@@ -464,7 +514,15 @@ SELECT
     j.min_margin_cum                                                           AS min_margin_to_date,
     CAST(coalesce(j.n_close_cum, 0) AS INTEGER)                                AS n_close_votes,
     CAST(coalesce(j.n_floor_cum, 0) AS INTEGER)                                AS floor_vote_count
+{%- if var('inject_canary') %},
+    -- CANARY, test builds only (var inject_canary): a deliberately leaky column that reads the
+    -- label. tests/test_leakage.py injects it to prove the truncation test can fail.
+    CAST(canary.resolution_date - j.snapshot_date AS INTEGER)                  AS days_until_resolution
+{%- endif %}
 FROM joined AS j
+{%- if var('inject_canary') %}
+LEFT JOIN {{ ref('label_bill_outcome') }} AS canary ON canary.bill_key = j.bill_key
+{%- endif %}
 -- chamber too: a patron can file in both chambers in one session (D-42 filing patron)
 LEFT JOIN patron_prior AS pp
   ON pp.session_code = j.session_code AND pp.person_key = j.chief_patron_id

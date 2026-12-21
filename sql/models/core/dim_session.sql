@@ -15,6 +15,8 @@
 --          realized end, else adjournment_sine_die) (D-43, D-46).
 --
 -- The session's calendar pivoted to one column per deadline, plus its political context.
+-- In an as-of replay (dbt var asof_date, tests only) later sessions are dropped and the
+-- replayed session's data_through_date is the replay day.
 
 -- [1] What: one column per named date. | Why: label code compares event dates to deadlines.
 --     | Edge cases: a date missing from config stays NULL (e.g. 2021 has no committee deadline).
@@ -30,6 +32,8 @@ WITH dates AS (
         max(date_value) FILTER (WHERE date_name = 'reconvened_session')         AS reconvened_date,
         max(date_value) FILTER (WHERE date_name = 'special_session_adjournment') AS special_session_adjournment,
         max(date_value) FILTER (WHERE date_name = 'scheduled_adjournment')      AS scheduled_adjournment,
+        max(date_value) FILTER (WHERE date_name = 'schedule_revised_on')        AS schedule_revised_on,
+        max(date_value) FILTER (WHERE date_name = 'revised_adjournment')        AS revised_adjournment,
         max(date_value) FILTER (WHERE date_name = 'reconvened_return_deadline') AS reconvened_return_deadline,
         max(date_value) FILTER (WHERE date_name = 'carryover_action_deadline')  AS carryover_action_deadline,
         max(date_value) FILTER (WHERE date_name = 'final_outcomes_settled')     AS final_outcomes_settled,
@@ -80,6 +84,10 @@ SELECT
     d.committee_action_deadline,
     d.adjournment_date,
     coalesce(d.scheduled_adjournment, d.adjournment_date)          AS scheduled_adjournment_date,
+    -- a mid-session change of schedule, public from schedule_revised_on (2021, D-49); features
+    -- read it only on or after that day (macro scheduled_end_as_of)
+    d.schedule_revised_on,
+    d.revised_adjournment                                          AS revised_adjournment_date,
     d.governor_action_deadline,
     d.reconvened_date,
     d.special_session_adjournment,
@@ -88,8 +96,20 @@ SELECT
     d.final_outcomes_settled,
     d.has_estimated_dates,
     f.last_chamber_action_date,
+{%- if var('asof_date') %}
+    -- As-of replay: the replayed session's data runs to the end of asof_date, action or not,
+    -- just as the live session's data runs to the latest fetch.
+    CASE WHEN s.session_year = {{ asof_session_year() }} THEN DATE '{{ var("asof_date") }}'
+         ELSE t.data_through_date END                              AS data_through_date
+{%- else %}
     t.data_through_date
+{%- endif %}
 FROM {{ source('config', 'sessions') }} AS s
 JOIN dates AS d USING (session_code)
 LEFT JOIN floor_end AS f USING (session_code)
 LEFT JOIN data_through AS t USING (session_code)
+{% if var('asof_date') %}
+-- As-of replay (tests/test_leakage.py): sessions that had not begun by asof_date do not exist
+-- yet, so the replayed session is the newest one, the "live" session of label_bill_outcome.
+WHERE s.session_year <= {{ asof_session_year() }}
+{% endif %}

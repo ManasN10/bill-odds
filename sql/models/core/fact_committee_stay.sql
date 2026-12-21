@@ -47,6 +47,9 @@ dest_text AS (
                          'procedural')
 ),
 
+-- [2b] What: every event that sends a bill into a committee, with the destination's family.
+--     | Why: each one opens a stay. | Edge cases: a destination name that the crosswalk does not
+--       know opens no stay (the 246 unnamed floor rereferrals, header).
 entries AS (
     SELECT e.bill_key, e.event_seq, e.committee_family_key AS dest_key
     FROM ev AS e
@@ -106,6 +109,9 @@ paired AS (
                  ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
 ),
 
+-- [4b] What: only the entries (boundaries that open a stay), numbered per bill. | Why: a stay is
+--     an entry plus its exit. | Edge cases: stay_no follows event_seq, so it uses only earlier
+--     entries.
 stays AS (
     SELECT bill_key, event_seq AS entry_seq, dest_key, exit_seq,
            row_number() OVER (PARTITION BY bill_key ORDER BY event_seq
@@ -133,6 +139,9 @@ window_votes AS (
     GROUP BY s.bill_key, s.stay_no
 ),
 
+-- [5b] What: per stay, the first (sub)committee action and whether a subcommittee acted or
+--     recommended a kill. | Why: the mart's days-to-first-action and subcommittee-kill metrics.
+--     | Edge cases: the same (entry, exit] window as window_votes.
 window_events AS (
     SELECT s.bill_key, s.stay_no,
            -- the first event that needs a meeting: a (sub)committee recommendation or decision
@@ -178,7 +187,13 @@ SELECT
     coalesce(ex.exit_kind, 'none')                                        AS exit_kind,
     coalesce(regexp_matches(ex.raw_text, 'substitute', 'i'), FALSE)       AS exit_with_substitute,
     CASE WHEN left(s.dest_key, 1) = b.chamber_of_origin THEN ds.crossover_date
-         ELSE coalesce(ds.committee_action_deadline, ds.scheduled_adjournment_date)
+         WHEN ds.committee_action_deadline IS NOT NULL THEN ds.committee_action_deadline
+         -- a schedule revised before the day-1 end (2021, D-49) moves the deadline. Using the
+         -- revised date outright is still as of d: the deadline is only ever read as "d is
+         -- past it", which on any d past the day-1 end is a day the revision was public.
+         WHEN ds.schedule_revised_on <= ds.scheduled_adjournment_date
+             THEN ds.revised_adjournment_date
+         ELSE ds.scheduled_adjournment_date
     END                                                                   AS stage_deadline,
     we.first_action_date,
     coalesce(wv.n_votes, 0)                                               AS n_votes,

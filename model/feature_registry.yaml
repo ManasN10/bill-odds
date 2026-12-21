@@ -19,9 +19,9 @@
 #   reason          for excluded features: which rule it fails, and what would fix it
 #   leakage_notes   known risks
 #
-# Gate (D-28, D-46): until the 2023-2024 overlap check passes, feat_bill_day is built for the LIS
-# sessions only (dbt var include_legiscan_sessions = false), and prior rates read LIS sessions only.
-# The source rule is judged on all sessions regardless.
+# Gate (D-28, D-46, D-47): the 2023-2024 overlap check passed on 2026-12-20, so feat_bill_day
+# covers 2016-2027 (dbt var include_legiscan_sessions = true). The source rule is judged on all
+# sessions.
 
 keys: [bill_key, session_code, snapshot_date]
 
@@ -101,25 +101,25 @@ features:
 
   - name: frac_of_session
     type: float
-    definition: session_day / scheduled_length_days (30, 46 or 60).
+    definition: session_day / the scheduled length as of d (30, 46 or 60 days; 2021 from Feb 4, day 1 to the revised end, 48).
     source_tables: [spine_bill_day, dim_session]
-    as_of_rule: scheduled length, known in advance.
+    as_of_rule: scheduled length known on d (macro scheduled_length_as_of, D-49).
     parity: same SQL.
     source_fields: *calendar_fields
     sessions: 2016-2027
     status: active
-    leakage_notes: 2021 uses its scheduled 30 days, not the 46 it ran to through Special Session I (D-46).
+    leakage_notes: 2021's revision (proclamation of Feb 4) is read only from Feb 4 (D-49).
 
   - name: phase
     type: category
     definition: prefile (before day 1), session (to the scheduled adjournment), governor (after it, before the reconvened session), reconvened (from the reconvened session).
     source_tables: [spine_bill_day, dim_session]
-    as_of_rule: scheduled adjournment (D-43), never the realized one; the reconvened date is fixed by the Constitution relative to adjournment.
+    as_of_rule: scheduled adjournment as known on d (D-43, D-49), never the realized one. The reconvened date read here is the realized one, but it is the sixth Wednesday after adjournment and differs from a scheduled derivation only on days after the realized adjournment, when it was already fixed (2020, 2021; audit 2026-12-20, D-49).
     parity: same SQL.
     source_fields: *calendar_fields
     sessions: 2016-2027
     status: active
-    leakage_notes: 2020 ran 5 days past its scheduled end, 2021 continued as Special Session I; those days read 'governor' (D-46).
+    leakage_notes: 2020 ran 5 days past its scheduled end; those days read 'governor' (D-46). 2021 reads the revised end from Feb 4 (D-49).
 
   - name: days_to_crossover
     type: int
@@ -134,9 +134,9 @@ features:
 
   - name: days_to_committee_deadline
     type: int
-    definition: Scheduled committee action deadline minus d; the scheduled adjournment for a session with no such deadline (2021).
+    definition: Scheduled committee action deadline minus d; the scheduled adjournment as of d for a session with no such deadline (2021).
     source_tables: [dim_session]
-    as_of_rule: scheduled dates only.
+    as_of_rule: scheduled dates as known on d (D-49).
     parity: same SQL.
     source_fields: *calendar_fields
     sessions: 2016-2027
@@ -145,9 +145,9 @@ features:
 
   - name: days_to_adjournment
     type: int
-    definition: Scheduled adjournment (dim_session.scheduled_adjournment_date) minus d.
+    definition: Scheduled adjournment as of d (dim_session.scheduled_adjournment_date, or revised_adjournment_date from schedule_revised_on) minus d.
     source_tables: [dim_session]
-    as_of_rule: the end printed on day 1, never the realized one (D-43).
+    as_of_rule: the end printed on day 1, or a revision once public, never the realized one (D-43, D-49).
     parity: same SQL.
     source_fields: *calendar_fields
     sessions: 2016-2027
@@ -227,7 +227,7 @@ features:
     source_fields: *history_fields
     sessions: 2016-2027
     status: excluded
-    reason: constant in the spine. Every carryover so far was resolved before day 1 (D-24), so carryovers get no spine rows and the column would always be false. Revisit if a carryover survives the fall deadline.
+    reason: almost constant in the spine. Carryovers resolved before day 1 get no spine rows (D-24); only 2 of about 23,000 bills (2019 SB208 and SB944) survived the fall deadline, too few to learn from. Revisit if carryovers start surviving.
     leakage_notes: none.
 
   # ---------------------------------------------------------------- stage and momentum
@@ -595,7 +595,7 @@ features:
   # ---------------------------------------------------------------- votes and friction
   - name: last_vote_margin
     type: float
-    definition: Yeas / (yeas + nays) of the bill's latest vote on or before d (committee, subcommittee or floor); NULL before any vote.
+    definition: Yeas / (yeas + nays) of the bill's latest vote with a tally on or before d (committee, subcommittee or floor); a vote with no yeas and no nays is skipped; NULL before any such vote.
     source_tables: [fact_vote]
     as_of_rule: ASOF on vote event_date <= d; the day's last vote by file order.
     parity: same SQL; tallies from the action text in every source (D-29, D-41).

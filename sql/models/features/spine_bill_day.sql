@@ -47,7 +47,8 @@ WITH bills AS (
         END                                                                  AS first_seen_date,
         least(coalesce(o.resolution_date - 1, s.data_through_date),
               s.data_through_date)                                           AS last_day,
-        s.day_1, s.scheduled_adjournment_date, s.reconvened_date, s.crossover_date
+        s.day_1, s.scheduled_adjournment_date, s.schedule_revised_on, s.revised_adjournment_date,
+        s.reconvened_date, s.crossover_date
     FROM {{ ref('dim_bill') }} AS b
     JOIN {{ ref('label_bill_outcome') }} AS o ON o.bill_key = b.bill_key
     JOIN {{ ref('dim_session') }} AS s ON s.session_code = b.session_code
@@ -106,14 +107,23 @@ origin_passed AS (
     GROUP BY bill_key
 ),
 
+-- [4b] What: per bill and entry day, the latest stay entered that day, with its exit and
+--     scheduled deadline. | Why: the "in a committee past its deadline" test of [5], by ASOF
+--     join on entry day. | Edge cases: one row per day, which the ASOF join needs.
 stay_day AS (
     SELECT bill_key, entry_date,
-           arg_max(exit_date, entry_seq)      AS exit_date,
-           arg_max(stage_deadline, entry_seq) AS stage_deadline
+           -- arg_max_null keeps an open stay's NULL exit (arg_max would skip it, see
+           -- feat_bill_day [6])
+           arg_max_null(exit_date, entry_seq)      AS exit_date,
+           arg_max_null(stage_deadline, entry_seq) AS stage_deadline
     FROM {{ ref('fact_committee_stay') }}
     GROUP BY bill_key, entry_date
 ),
 
+-- [4c] What: per bill and day, whether the day's last relevant event ends the bill (a terminal
+--     event) or reopens it. | Why: the latest such day on or before d says whether the bill is
+--     "terminated but not yet reopened" on d (Leakage header). | Edge cases: a later M1-M3
+--     milestone counts as a reopening, as in the labels (D-37.1).
 terminal_state AS (
     SELECT bill_key, event_date,
            arg_max(terminal_class IS NOT NULL, event_seq) AS is_terminated
@@ -164,7 +174,7 @@ SELECT
     CAST(datediff('day', b.day_1, c.snapshot_date) + 1 AS INTEGER)           AS session_day,
     CASE
         WHEN c.snapshot_date < b.day_1                       THEN 'prefile'
-        WHEN c.snapshot_date <= b.scheduled_adjournment_date THEN 'session'
+        WHEN c.snapshot_date <= {{ scheduled_end_as_of('b', 'c.snapshot_date') }} THEN 'session'
         WHEN c.snapshot_date < b.reconvened_date             THEN 'governor'
         ELSE 'reconvened'
     END                                                                      AS phase,
