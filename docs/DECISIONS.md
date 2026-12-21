@@ -562,6 +562,57 @@ The as-of replay (D-48) rebuilds day d from the final History rows dated on or b
   - If History goes stale, no new day is forecast. That already stops publishing with a visible "stale" notice (D-23, invariant 9).
   - The live runner, and a test that builds with a last event two days old, come with Phase 3.
 
+### D-51 Walking skeleton: Baseline 2, the web data contract, the writer and the site — decided 2026-12-20 (Phase 2B)
+The thinnest end-to-end slice, from warehouse to web page, so later phases land on a site that already works and the launch has a fallback.
+
+- **Baseline 2** (`model/baselines.py`, `model/priors/baseline2.csv`) is the empirical P(enacted | `current_stage`, `is_short_session`).
+  - **Training sessions:** 2016-2025 (`config/splits.yaml`). 2026 is the test session (invariant 4). The overlap check had already passed (D-47), so the 2023-2025-only fallback was not needed.
+  - **Unit:** a training bill counts once in each (stage, session length) cell it occupied on some forecast day. Bills, not bill-days, so a bill that sat for 60 days does not weigh 60 times as much; this is the scorecard's unit too (D-10).
+  - **Smoothing:** additive with alpha = 1, p = (k + 1) / (n + 2). With cells of 4,053 to 12,010 bills it changes nothing visible; it only rules out 0% or 100%.
+  - **Rates:** stage 0: 38.2% (60-day) and 42.9% (46-day); stage 1: 71.0% and 70.3%; stage 2: 79.1% and 77.3%; stage 3: 94.0% and 92.9%.
+  - **Live use:** `model/score_live.py --model baseline2 --dry-run` scores every in-scope 2027 bill as of `dim_session.data_through_date`. The live stage is the highest milestone among events dated on or before that day, the same rule as the `current_stage` feature; a test checks they agree on every row of 2020-02-11 and 2025-02-04. Resolved bills get no probability. On 2026-12-20: 485 in-scope bills, 56 open (all stage 0, so 42.9%), 429 carryovers already failed (D-24).
+- **The contract.** Pydantic models in `model/web_contract.py` are the single source.
+  - `scripts/gen_web_contracts.py` writes `contracts/web/{meta,status,bills_index,bill}.schema.json`, plus synthetic example payloads (made-up bills, no LIS text) in `contracts/web/examples/`. Its `--check` mode runs in pre-commit and in `tests/test_web_contract.py`.
+  - The writer validates each payload twice: with the model, then against the committed schema (`jsonschema`, draft 2020-12).
+  - The website's zod schemas (`web/src/lib/contract.ts`) are tested against the same files (`contract.test.ts`): same keys, required keys, nullability, enum values and bounds, and the examples must parse. Renaming one zod field fails 5 of the 13 tests (checked).
+  - **Rules:** every key is always present (null, never missing); unknown keys are rejected; dates are Eastern calendar dates and timestamps are UTC with a Z.
+  - **Display rules live in the contract:** p_law is strictly between 0 and 1. The tier is computed from the whole percentage the reader sees, rounded half-up as JavaScript's Math.round does, so a bill shown at 70% is always Likely. Resolved bills have p_law and tier null and an outcome object instead.
+  - **Fields beyond the minimum:** `is_carryover` on index rows; `title_full`; `site` in meta (name, owner and contact from `config/site.yaml`, so the website hardcodes none of them, D-16). `updated_at` is the date of the bill's latest recorded action. `stage` is 0-4 (current_stage, plus 4 for enacted) with a neutral `stage_label`.
+- **The writer** (`model/publish.py`) builds the whole `web/public/data/` tree in a staging folder, validates it, then swaps it in, so the site never reads a mix of two runs. A contract failure stops the publish before the swap; HB1299, a carryover with no introduced title, was caught this way and now falls back to its current title.
+  - **Snapshot:** each run also writes a local D-09 snapshot, `data/_local/snapshots/<UTC time>/forecasts.csv.gz` (gzip with mtime 0, so the same rows give the same bytes), plus `manifest.json` with its SHA-256 and the previous manifest's hash. CI writes the real audit log in Phase 5 (invariant 5).
+  - **File ages:** `status.json` takes each LIS file's age from the fetch manifest (`data/raw/_manifest.jsonl`, LIS records only). The status and check time come from the latest fetch, and Last-Modified from the latest fetch that recorded one.
+  - **Staleness:** `stale_after_minutes` is 1,560 (a day plus two hours, for the daily schedule) in `config/site.yaml`. Phase 5 tightens it for hourly runs.
+  - **Display only:** current titles, summaries and outcomes are LIS current-state fields. They are shown to readers and never used as features (invariant 1).
+- **The site** (`web/`): Next.js 16.5.3 (App Router, TypeScript, Tailwind 4) on Node 24 LTS, which is pinned in `engines` and must match the Vercel project setting.
+  - **Cache Components off:** the scaffold turns it on, but it makes data reads dynamic by default and does not support `dynamicParams`. Classic static generation is simpler to explain for a site rebuilt from files on every run.
+  - **Next's agent files off:** `agentRules: false` and `experimental.agentUpgrade: false`, so `next dev` does not write instruction files into the repo.
+  - **Fonts:** system font stack, so nothing is downloaded at build or page load.
+  - **Home page:** the server renders the top 100 bills by chance, so the text arrives before any JavaScript. The browser then fetches the full `bills/index.json`, a static file the CDN caches, for search, the chamber and stage filters, and sorting. Sending every row inside the HTML made the home page 256 KB (31 KB gzipped) at 485 bills and would grow with the session.
+  - **Bill page:** the headline probability with its tier written out, or the outcome for a resolved bill. Also the stage, patrons with party as text, committee, next hearing, latest action, last updated, the official summary, and the LIS link (`https://lis.virginia.gov/bill-details/<session>/<bill>`, which answered 200).
+  - **Accessibility basics:** a skip link, visible focus, a label on every control, a table caption, and a live result count.
+  - **Tests:** 8 Playwright smoke tests (`npm run test:e2e`) at 390 and 1280 px.
+- **Bill pages render on demand.** Measured `next build` times on the owner's Mac:
+
+  | | Real data, 485 bills | Scale test, 3,500 bills, all static | Scale test, 3,500 bills, on demand (chosen) |
+  |---|---|---|---|
+  | `next build` wall time | 2.5 s (2.8 s all static) | 10.7 s | 2.5 s |
+  | Pages prerendered | 103 | 3,503 | 103 |
+  | Server output (`.next/server/app`) | 4.8 MB, 551 files | 146 MB, 17,551 files | 5.5 MB, 551 files |
+  | Data (`public/data`) | 2.2 MB, 488 files | 18 MB, 3,503 files | 18 MB, 3,503 files |
+  | Largest page | home: 119 KB HTML (15 KB gzipped); bill pages up to 26 KB | home 128 KB | home 128 KB |
+  | `bills/index.json` | 154 KB | 1.1 MB (145 KB gzipped) | same |
+
+  - **Scale data:** the scale test cloned the real bill files under 3,500 new numbers (2,300 HB, 1,200 SB; 2023-2026 had 2,060-2,362 in-scope bills), with 120-point trajectories as a late-session worst case. The generator was a throwaway script and is not kept.
+  - **Why:** build time is no problem anywhere. The output size is: Vercel caps CLI uploads on the Hobby plan at 15,000 files and 100 MB. Its docs state those caps for "source files" without saying whether a prebuilt upload counts, while the `--prebuilt` docs advise `--archive` "to avoid hitting upload limits". At launch size, full static output would break both caps under the strict reading, so bill pages render on demand instead.
+  - **How:** `dynamicParams = true` and `revalidate = false`. The build prerenders the 100 bills the home page shows first, and every other bill page renders on its first visit (45 ms locally, then 1 ms from cache). Each pipeline run is a new deployment carrying its own data, so a page never needs refreshing within one deployment. `outputFileTracingIncludes` ships `public/data/**/*.json` with the bill-page function, and all 3,503 files were traced in the scale test.
+  - **Path safety:** the bill number from the URL must match `^(HB|SB)[1-9][0-9]*$` before it becomes a file path. Unknown and malformed numbers return 404, and `..%2F..%2Fpackage` was checked.
+  - **Known build warning:** Turbopack warns that `data.ts`'s computed file path "matches N files". It is expected (those files must ship), and `turbopack.ignoreIssue` did not silence it in `next build`, so it is left visible.
+- **Open items found by the measurements.**
+  - **JavaScript:** each page ships about 175 KB of gzipped JavaScript, above the web rules' ~150 KB target. It is the React and Next.js runtime (the bill page has no client component, and no zod reaches the browser). The HTML is server-rendered, so the text does not wait for it. Phase 4 measures LCP and looks at trimming it.
+  - **Search index:** at launch size `bills/index.json` is 145 KB gzipped, fetched after the page renders. Phase 4 may publish a slimmer index for search.
+  - **On-demand rendering on Hobby:** it uses function invocations and ISR writes, which have Hobby quotas. The deploy-only-when-data-changed rule (the deploy workflow, next in Phase 2B) keeps rewrites down. Phase 5 checks the quotas against hourly deploys.
+  - **Preview deployments:** they cannot build until `web/public/data/` exists, because data.ts fails loudly when it is missing and the data is not in git (D-03). The deploy workflow decides how previews get data, or whether previews stay off until then.
+
 ## Log
 _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-14 · D-05 · Filled in from Phase 0: LIS has no files before 2023; Options A and B recorded; owner to choose. · Phase 0 recon
@@ -610,3 +661,4 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-20 · D-50, D-43, D-46 · Final leakage audit (no blocker): two live-path majors recorded under D-50 for Phase 3 (provisional events on or before the as-of date; "History covers d" undefined before day 1, an owner question); D-43.9 and the D-46 live-parity note corrected. · Phase 2 audit
 - 2026-12-20 · D-49 · Final leakage audit minors: 2021 revised end 03-01 → 02-27 (day 46; Mar 1 was the realized end, hindsight), 38 bills dead by rule two days earlier, spine 1,159,895; `dim_session` assertions for the revision; SQL lint counts each allowed use and forbids the revision columns outside the calendar macro, with a negative test; a second canary (`patron_bills_later_sessions`, the patron's bills in every later session) proves the earlier-session comparison can fail (a first version read only the next session, which every replay holds, and its test failed); `asof_date` comments say replay and live (D-50). · Phase 2 audit
 - 2026-12-20 · D-50 · Launch-day coverage: option (b), "History covers d" means History was regenerated on or after d, so new bills get day-0 forecasts from provisional events until History lists them; a History-only rebuild of 2027-01-12 will be compared and published in Phase 3. · owner
+- 2026-12-20 · D-51 · New: Baseline 2 (2016-2025, bills per cell, alpha 1), the pydantic-first web contract with generated schemas and a zod shape test, the staging-swap writer with a local hash-chained snapshot, the Next.js 16.5.3 site, and the build measurements: bill pages render on demand because full static output at launch size (146 MB, 17,551 files) would break Vercel Hobby's CLI upload caps. · Phase 2B
