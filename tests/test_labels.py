@@ -44,6 +44,12 @@ REQUIRED_PATHS = {
     "merged_2021_special_session",
     "merged_2022_special_session",
     "reversed_continuance",
+    # added after the Phase 2 review (D-49)
+    "veto_sustained_2020_analog",
+    "conference_then_amendments_rejected_then_vetoed",
+    "governor_amendments_rejected_then_signed",
+    "death_after_money_committee_rereferral",
+    "committee_substitute_enacted",
 }
 
 

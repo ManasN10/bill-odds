@@ -14,10 +14,9 @@ Three kinds of evidence, from cheapest to most expensive:
    rebuilt as it stood at the end of d (dbt var `asof_date`: every action dated after d is
    dropped, later sessions do not exist yet, and d's session becomes the "live" session). Every
    feature row on d must be identical to the full build's row. A feature that peeked past d
-   would change when the future is removed. The replay is close to what the live pipeline
-   would build that night, but not equal: live has History only through d-1 or d-2 plus
-   provisional events, and takes data_through_date from the latest event (D-49, open). So it is
-   a partial training/serving parity check. On
+   would change when the future is removed. It is also the live code path: a day is forecast
+   only once History covers it, and the live build then runs with asof_date set to that day
+   (D-50), so a replayed day is computed exactly as live will compute it. On
    day 0 of a session it checks the prior-session aggregates against a warehouse that holds only
    earlier sessions (plus the new session's prefiled bills). Each replay also holds every
    earlier session in full, and all of those rows must equal the full build's too: a feature
@@ -61,7 +60,11 @@ from ingest.overlap_check import (
 from ingest.overlap_check import connect as connect_overlap
 
 TEST_DIR = WAREHOUSE_DIR / "_test"
-CANARY = ("days_until_resolution", "int")
+CANARY = ("days_until_resolution", "int")  # reads the label: caught on day d
+# reads every later session: caught in the earlier-session rows, which CANARY cannot reach
+# (closed sessions have the same resolution dates in every build). Reading only the next session
+# would not do: an earlier session's next session is at most d's, which the replay holds.
+CANARY_NEXT = ("patron_bills_later_sessions", "int")
 
 # Replay days: both sources, every phase of the calendar, and day 0 of a session in each source
 # (the prior-aggregate check). Dates come from config/session_calendar.yaml (dim_session).
@@ -165,7 +168,9 @@ def test_no_row_before_the_bill_existed(warehouse):
 
 
 def test_2021_schedule_revision_is_read_only_once_public(warehouse):
-    """2021's end moved from Feb 11 to Mar 1 by the proclamation of Feb 4 (D-49).
+    """2021's end moved past Feb 11 once the Governor's call was reported on Feb 4 (D-49).
+
+    Config gives the revised end as Feb 27, an estimate (day 46, the usual length, D-49).
 
     Before Feb 4 a feature must read the day-1 end; from Feb 4 the revised one. And bills in
     second-chamber committees must not be dropped as "past their deadline" at the old end:
@@ -283,6 +288,11 @@ def compare_day(full_db: Path, replay_db: Path, day: str, columns: list[tuple[st
     return result
 
 
+def leaking_columns(r: DayResult, columns: list[tuple[str, str]]) -> dict[str, list[tuple]]:
+    """The columns whose value on d changed when the future was removed, with examples."""
+    return {name: r.diffs[name] for name, _ in columns if r.n_diff[name]}
+
+
 @pytest.fixture(scope="module")
 def replays() -> dict[str, DayResult]:
     """Build the canary full copy, then each replay in turn; compare; delete each replay."""
@@ -300,7 +310,7 @@ def replays() -> dict[str, DayResult]:
         work_dir=TEST_DIR / "full_canary_dbt",
         log_file=TEST_DIR / "full_canary_build.log",
     ), f"canary build failed, see {TEST_DIR / 'full_canary_build.log'}"
-    columns = [*active_features(), CANARY]
+    columns = [*active_features(), CANARY, CANARY_NEXT]
     results = {}
     for day in REPLAY_DAYS:
         db = TEST_DIR / f"replay_{day}.duckdb"
@@ -325,9 +335,7 @@ def test_replayed_day_has_the_same_rows_as_the_full_build(replays, day):
 @pytest.mark.parametrize("day", list(REPLAY_DAYS), ids=list(REPLAY_DAYS))
 def test_features_unchanged_when_future_events_removed(replays, day):
     """Truncation invariance: every active feature on d is the same without the future."""
-    r = replays[day]
-    leaks = {name: r.diffs[name] for name, _ in active_features() if r.n_diff[name]}
-    assert leaks == {}
+    assert leaking_columns(replays[day], active_features()) == {}
 
 
 @pytest.mark.slow
@@ -337,7 +345,8 @@ def test_earlier_sessions_unchanged_when_later_sessions_removed(replays, day):
     r = replays[day]
     assert r.earlier_rows[0] == r.earlier_rows[1]
     assert r.earlier_key_mismatch == 0
-    assert {k: v for k, v in r.earlier_diffs.items() if v} == {}
+    features = {name for name, _ in active_features()}
+    assert {k: v for k, v in r.earlier_diffs.items() if v and k in features} == {}
     # Not vacuous after the first session with features (2016 has no earlier session).
     assert day < "2017" or r.earlier_rows[0] > 10_000
 
@@ -352,9 +361,32 @@ def test_replays_cover_both_sources_and_at_least_500_pairs(replays):
 
 @pytest.mark.slow
 def test_canary_leaky_feature_fails_the_truncation_test(replays):
-    """The canary reads the label, so removing the future must change it on some day."""
-    flagged = {day: r.n_diff[CANARY[0]] for day, r in replays.items() if r.n_diff[CANARY[0]]}
-    assert flagged, "the truncation comparison did not catch a feature that reads the label"
+    """The truncation test's own check, run on the features plus the canary, must fail.
+
+    The canary reads the label, so removing the future changes it. Running the same
+    `leaking_columns` check as test_features_unchanged_when_future_events_removed, with the
+    canary added to the feature list, must flag the canary and nothing else.
+    """
+    with_canary = [*active_features(), CANARY, CANARY_NEXT]
+    flagged = {day: leaking_columns(r, with_canary) for day, r in replays.items()}
+    flagged = {day: set(cols) for day, cols in flagged.items() if cols}
+    assert any(CANARY[0] in cols for cols in flagged.values()), (
+        "the truncation test did not catch a feature that reads the label"
+    )
+    # only canaries are ever flagged: no real feature leaks on any replay day
+    assert set().union(*flagged.values()) <= {CANARY[0], CANARY_NEXT[0]}
+
+
+@pytest.mark.slow
+def test_canary_later_sessions_column_fails_the_earlier_session_comparison(replays):
+    """A column that reads later sessions must change in the earlier-session rows.
+
+    Without this, a broken earlier-session comparison (an empty join, a wrong predicate) would
+    pass silently, and that comparison is the guard against features reading later sessions.
+    """
+    flagged = {day: r.earlier_diffs[CANARY_NEXT[0]] for day, r in replays.items()}
+    assert any(n > 0 for n in flagged.values()), flagged
+    assert all(r.earlier_diffs[CANARY[0]] == 0 for r in replays.values())
 
 
 @pytest.mark.slow

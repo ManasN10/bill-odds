@@ -84,6 +84,11 @@ exact:
     - final_outcomes_settled
     - governor_action_deadline
     - reconvened_date
+  # A mid-session schedule revision (2021, D-49): read only through sql/macros/calendar.sql, which
+  # switches to it on the day it was public. A direct read would use the revised end too early.
+  schedule_revision:
+    - schedule_revised_on
+    - revised_adjournment_date
   # Whole-history or label columns of the committee stays and fates (D-45): features read a stay
   # only through as-of predicates
   committee_hindsight:
@@ -152,3 +157,4 @@ patterns:
   - '^label_.*$'
   - '.*_current$'
   - '^days_until_resolution$'
+  - '^patron_bills_later_sessions$'

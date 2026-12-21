@@ -515,13 +515,24 @@ SELECT
     CAST(coalesce(j.n_close_cum, 0) AS INTEGER)                                AS n_close_votes,
     CAST(coalesce(j.n_floor_cum, 0) AS INTEGER)                                AS floor_vote_count
 {%- if var('inject_canary') %},
-    -- CANARY, test builds only (var inject_canary): a deliberately leaky column that reads the
-    -- label. tests/test_leakage.py injects it to prove the truncation test can fail.
-    CAST(canary.resolution_date - j.snapshot_date AS INTEGER)                  AS days_until_resolution
+    -- CANARIES, test builds only (var inject_canary): deliberately leaky columns that
+    -- tests/test_leakage.py injects to prove its comparisons can fail. The first reads the label
+    -- (caught on day d); the second reads every later session (caught in the earlier-session
+    -- rows: a replay holds no session after d's, so an earlier session's count drops).
+    CAST(canary.resolution_date - j.snapshot_date AS INTEGER)                  AS days_until_resolution,
+    CAST(coalesce(canary_later.n_bills, 0) AS INTEGER)                         AS patron_bills_later_sessions
 {%- endif %}
 FROM joined AS j
 {%- if var('inject_canary') %}
 LEFT JOIN {{ ref('label_bill_outcome') }} AS canary ON canary.bill_key = j.bill_key
+LEFT JOIN (SELECT cur.session_year, nb.chief_patron_id, count(*) AS n_bills
+           FROM {{ ref('dim_bill') }} AS nb
+           JOIN {{ ref('dim_session') }} AS ns ON ns.session_code = nb.session_code
+           JOIN (SELECT DISTINCT session_year FROM {{ ref('dim_session') }}) AS cur
+             ON ns.session_year > cur.session_year
+           GROUP BY ALL) AS canary_later
+       ON canary_later.session_year = j.session_year
+      AND canary_later.chief_patron_id = j.chief_patron_id
 {%- endif %}
 -- chamber too: a patron can file in both chambers in one session (D-42 filing patron)
 LEFT JOIN patron_prior AS pp

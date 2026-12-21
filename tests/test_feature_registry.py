@@ -5,6 +5,7 @@ tables and skip when no warehouse exists (a fresh clone has no raw data, invaria
 """
 
 import re
+from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -220,44 +221,80 @@ def test_gate_setting_matches_the_feature_layer(warehouse):
 
 
 # Forbidden names that the spine and feature SQL may still mention, each for a reason that keeps
-# the value out of the features. Anything else forbidden in that SQL fails the lint below, which
-# catches what the column-name tests cannot: a forbidden column used inside an expression.
-FORBIDDEN_IN_SQL_ALLOWED = {
-    "spine_bill_day": {
-        "data_through_date": "bounds the spine: an open bill's last row is the last day of data",
-        "resolution_date": "bounds the spine: the last row is the day before resolution",
-        "first_event_date": "starts the spine: a bill's first row is when it was first seen",
-        "exit_date": "only compared with d: 'has not left the committee by d'",
-        "terminal_class": "only on events dated <= d: 'terminated and not yet reopened by d'",
-        "reconvened_date": "phase; equals the scheduled date on every day it matters (D-49)",
-        "source": "the overlap gate filter (include_legiscan_sessions), not a value",
+# the value out of the features, and how many times. Anything else forbidden in that SQL, or an
+# allowed name used more often, fails the lint below. That catches what the column-name tests
+# cannot: a forbidden column used inside an expression. Counting matters because the lint cannot
+# tell which table a name comes from (table names sit inside ref('...'), a string literal), so a
+# second use of an allowed name, from another table, must be looked at.
+FORBIDDEN_IN_SQL_ALLOWED: dict[str, dict[str, tuple[int, str]]] = {
+    "features/spine_bill_day.sql": {
+        "data_through_date": (2, "bounds the spine: an open bill's last row is the last day"),
+        "resolution_date": (2, "bounds the spine: the last row is the day before resolution"),
+        "first_event_date": (2, "starts the spine: a bill's first row is when it was first seen"),
+        "exit_date": (4, "only compared with d: 'has not left the committee by d'"),
+        "terminal_class": (2, "only on events dated <= d: 'terminated, not yet reopened, by d'"),
+        "reconvened_date": (2, "phase; equals the scheduled date on every day it matters (D-49)"),
+        "source": (1, "the overlap gate filter (include_legiscan_sessions), not a value"),
+        "schedule_revised_on": (1, "passed through to the calendar macro, read nowhere else"),
+        "revised_adjournment_date": (1, "passed through to the calendar macro, read nowhere else"),
     },
-    "feat_bill_day": {
-        "source": "the overlap gate filter, as in the spine",
-        "first_event_date": "a patron's bill counts from when each bill was first seen (<= d)",
-        "exit_date": "only compared with d, as in the spine",
-        "raw_text": "the substitute flag, on events dated <= d (D-29: same wording both sources)",
-        "terminal_class": "prior rates: closed earlier sessions only",
-        "enacted": "prior rates: labels of the two sessions before the row's session",
-        "is_killed": "prior committee rates: earlier sessions only",
-        "is_no_vote_death": "prior committee rates: earlier sessions only",
-        "resolution_date": "the canary only, built when inject_canary is set (test_leakage)",
-        "days_until_resolution": "the canary itself",
+    "features/feat_bill_day.sql": {
+        "source": (1, "the overlap gate filter, as in the spine"),
+        "first_event_date": (2, "a patron's bill counts from when each bill was first seen (<= d)"),
+        "exit_date": (6, "only compared with d, as in the spine"),
+        "raw_text": (1, "the substitute flag, on events dated <= d (D-29: same wording)"),
+        "terminal_class": (2, "prior rates: closed earlier sessions only"),
+        "enacted": (3, "prior rates: labels of the two sessions before the row's session"),
+        "is_killed": (3, "prior committee rates: earlier sessions only"),
+        "is_no_vote_death": (3, "prior committee rates: earlier sessions only"),
+        "resolution_date": (1, "the canary only, built when inject_canary is set (test_leakage)"),
+        "days_until_resolution": (1, "the canary itself"),
+        "patron_bills_later_sessions": (1, "the later-sessions canary itself"),
+    },
+    "../macros/calendar.sql": {
+        "schedule_revised_on": (
+            2,
+            "the macro: switches to the revision from the day it was public",
+        ),
+        "revised_adjournment_date": (2, "the macro: the revised end, from schedule_revised_on"),
     },
 }
 
 
-def sql_identifiers(model: str) -> set[str]:
-    """Identifiers in a feature model's SQL, without comments or string literals."""
-    sql = (REPO_ROOT / "sql" / "models" / "features" / f"{model}.sql").read_text()
+def forbidden_uses(sql: str) -> Counter:
+    """How many times each forbidden identifier occurs in SQL, without comments or literals."""
     sql = re.sub(r"--[^\n]*", "", sql)
+    sql = re.sub(r"\{#.*?#\}", "", sql, flags=re.DOTALL)
     sql = re.sub(r"'[^']*'", "''", sql)
-    return set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", sql))
+    words = re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", sql)
+    hits = set(forbidden_hits(sorted(set(words))))
+    return Counter(w for w in words if w in hits)
+
+
+def lint_problems(sql: str, allowed: dict[str, tuple[int, str]]) -> list[str]:
+    """Forbidden names not allowed, used more often than allowed, or allowed but gone."""
+    uses = forbidden_uses(sql)
+    problems = [f"{n} used {k}x, allowed {allowed[n][0] if n in allowed else 0}x"
+                for n, k in sorted(uses.items()) if k > allowed.get(n, (0, ""))[0]]  # fmt: skip
+    problems += [f"{n} allowed but unused (stale allowance)" for n in allowed if n not in uses]
+    return problems
 
 
 def test_feature_sql_uses_forbidden_columns_only_where_reviewed():
-    for model, allowed in FORBIDDEN_IN_SQL_ALLOWED.items():
-        hits = set(forbidden_hits(sorted(sql_identifiers(model))))
-        assert hits - set(allowed) == set(), model
-        # a stale allowance hides nothing but should go
-        assert set(allowed) - hits == set(), model
+    for path, allowed in FORBIDDEN_IN_SQL_ALLOWED.items():
+        sql = (REPO_ROOT / "sql" / "models" / path).read_text()
+        assert lint_problems(sql, allowed) == [], path
+
+
+def test_lint_flags_a_second_use_of_an_allowed_forbidden_name():
+    """The lint can fail: one more `terminal_class` (say, from the label table) is caught."""
+    path = "features/spine_bill_day.sql"
+    sql = (REPO_ROOT / "sql" / "models" / path).read_text()
+    leaky = sql + "\nSELECT o.terminal_class FROM label AS o"
+    assert lint_problems(leaky, FORBIDDEN_IN_SQL_ALLOWED[path]) == [
+        "terminal_class used 3x, allowed 2x"
+    ]
+    direct = sql + "\nSELECT ds.revised_adjournment_date FROM dim_session AS ds"
+    assert lint_problems(direct, FORBIDDEN_IN_SQL_ALLOWED[path]) == [
+        "revised_adjournment_date used 2x, allowed 1x"
+    ]
