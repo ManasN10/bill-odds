@@ -88,3 +88,20 @@ def test_warehouse_builds_identically_twice():
     first = _table_digests()
     assert bw.main([]) == 0
     assert _table_digests() == first
+
+
+def test_variant_build_refuses_the_training_warehouse(monkeypatch):
+    """Overlap and replay builds write elsewhere; the training warehouse is never a variant,
+    whether its path is given absolute or relative to the repo root."""
+    with pytest.raises(ValueError, match="training warehouse"):
+        bw.build_variant(bw.DB_PATH, {"asof_date": "2025-02-04"})
+    monkeypatch.chdir(bw.REPO_ROOT)
+    with pytest.raises(ValueError, match="training warehouse"):
+        bw.build_variant(bw.DB_PATH.relative_to(bw.REPO_ROOT), {})
+
+
+def test_training_warehouse_cannot_be_built_with_variant_vars():
+    for dbt_vars in ({"asof_date": "2025-02-04"}, {"overlap_source": "legiscan"},
+                     {"inject_canary": True}):  # fmt: skip
+        with pytest.raises(ValueError, match="training warehouse"):
+            bw.run_dbt("run", "feat_bill_day", dbt_vars=dbt_vars)

@@ -189,14 +189,12 @@ def test_2022_continued_bills_take_outcome_from_special_session(warehouse):
     assert counts.get("enacted", 0) > 0
 
 
-def test_odd_year_carryovers_link_to_continued_bills_and_none_survived(warehouse):
-    """D-24: every odd-year carryover was 'continued' the year before, and none survived."""
+def test_odd_year_carryovers_link_to_continued_bills(warehouse):
+    """D-24: every odd-year carryover was 'continued' the year before (linked by number)."""
     rows = warehouse.execute(
         """SELECT c.session_code,
                   count(*) AS n,
-                  count(*) FILTER (WHERE p.terminal_class = 'continued') AS linked,
-                  count(*) FILTER (
-                      WHERE c.terminal_class NOT IN ('failed', 'incorporated')) AS alive
+                  count(*) FILTER (WHERE p.terminal_class = 'continued') AS linked
            FROM label_bill_outcome AS c
            JOIN dim_bill AS b ON b.bill_key = c.bill_key
            LEFT JOIN label_bill_outcome AS p
@@ -205,12 +203,30 @@ def test_odd_year_carryovers_link_to_continued_bills_and_none_survived(warehouse
            WHERE c.is_carryover
            GROUP BY 1 ORDER BY 1"""
     ).fetchall()
-    by_session = {s: (n, linked, alive) for s, n, linked, alive in rows}
+    by_session = {s: (n, linked) for s, n, linked in rows}
     for s in ("20171", "20191", "20211", "20231", "20251", "20271"):
-        n, linked, alive = by_session[s]
+        n, linked = by_session[s]
         assert linked == n, f"{s}: {n - linked} carryovers without a continued bill in {s[:4]}-1"
-        assert alive == 0, f"{s}: {alive} carryovers survived the fall deadline (revisit D-24)"
     assert by_session["20271"][0] == 429
+
+
+def test_only_two_carryovers_ever_survived_the_fall_deadline(warehouse):
+    """D-24 (corrected 2026-12-20, owner approved): a carryover is alive on day 1 only if its
+    resolution comes on or after day 1. Only 2019 SB208 and SB944 (reported in the 2018 interim,
+    passed by indefinitely 2019-01-29) ever were; they start on day 0 in the spine."""
+    survivors = warehouse.execute(
+        """SELECT o.bill_key, o.terminal_class
+           FROM label_bill_outcome AS o JOIN dim_session AS d USING (session_code)
+           WHERE o.is_carryover AND coalesce(o.resolution_date >= d.day_1, TRUE)
+           ORDER BY 1"""
+    ).fetchall()
+    assert survivors == [("20191:SB208", "failed"), ("20191:SB944", "failed")]
+    first_rows = warehouse.execute(
+        """SELECT s.bill_key, min(s.snapshot_date) = d.day_1 - 1
+           FROM spine_bill_day AS s JOIN dim_session AS d USING (session_code)
+           WHERE s.bill_key IN ('20191:SB208', '20191:SB944') GROUP BY s.bill_key, d.day_1"""
+    ).fetchall()
+    assert sorted(first_rows) == [("20191:SB208", True), ("20191:SB944", True)]
 
 
 def test_continued_counts_equal_next_year_carryovers(warehouse):
