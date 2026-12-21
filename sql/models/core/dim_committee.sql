@@ -27,6 +27,8 @@ names AS (
     FROM mentions
     GROUP BY ALL
 ),
+-- [2b] What: the most used name per session and family. | Why: one display name per
+--     session. | Edge cases: ties go to the alphabetically first name.
 top_name AS (
     SELECT session_code, committee_family_key, committee_name
     FROM names

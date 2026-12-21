@@ -30,6 +30,8 @@ by_party AS (
     LEFT JOIN cast_votes AS c USING (session_code, person_key)
     GROUP BY m.session_code, m.chamber, m.party
 ),
+-- [3] What: the party with the most votes cast per session and chamber. | Why: compared with
+--     config. | Edge cases: ties break on the number of members, then the party name.
 majority AS (
     SELECT session_code, chamber, party
     FROM by_party

@@ -38,11 +38,20 @@ models:
       +materialized: table
 
 vars:
-  # Gate (D-28, D-46): the spine and features cover the LegiScan sessions (2016-2022) only once
-  # the 2023-2024 overlap check passes. Until then they cover the LIS sessions (2023 on), and the
-  # prior-session aggregates read LIS sessions only. Flip to true in the commit that records the
-  # passed check in docs/DECISIONS.md.
-  include_legiscan_sessions: false
+  # Gate (D-28, D-46, D-47): the spine and features cover the LegiScan sessions (2016-2022) only
+  # once the 2023-2024 overlap check passes. It passed on 2026-12-20
+  # (reports/overlap_2023_2024.md), so the gate is open. Set false to build the LIS sessions
+  # (2023 on) alone.
+  include_legiscan_sessions: true
+  # Variant builds only, each into its own DuckDB file (ingest/build_warehouse.py build_variant):
+  #   overlap_source: 'legiscan' builds 2023-2024 from LegiScan (D-28, ingest/overlap_check.py);
+  #   asof_date: 'YYYY-MM-DD' rebuilds the warehouse as it stood at the end of that day, the
+  #     replay behind the truncation and prior-aggregate tests (tests/test_leakage.py);
+  #   inject_canary: true adds the leaky column days_until_resolution to feat_bill_day, so the
+  #     truncation test can prove it fails.
+  overlap_source: lis
+  asof_date: null
+  inject_canary: false
 
 seeds:
   bill_odds:

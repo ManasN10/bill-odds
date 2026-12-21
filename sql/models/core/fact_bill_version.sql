@@ -15,10 +15,14 @@
 -- (2016-2022): text metadata only (type, date, doc id), no text and no summary (RECON).
 
 -- [1] What: LIS text versions, unpivoted from the six doc/date column pairs.
+--     | Why: the newest Bills.csv is the only LIS list of versions. | Edge cases: only the
+--       newest fetch per session is read.
 WITH lis_bills AS (
-    SELECT * FROM {{ source('bronze', 'bills') }}
+    SELECT * FROM {{ lis_bronze('bills') }}
     QUALIFY fetched_at_utc = max(fetched_at_utc) OVER (PARTITION BY session_code)
 ),
+-- [1b] What: one row per (bill, text version) from the six doc/date pairs. | Why: LIS stores
+--     versions as columns. | Edge cases: empty pairs are dropped.
 lis_text AS (
     SELECT session_code, trim(bill_id) AS bill_number, trim(doc) AS doc_id, d AS version_date, n
     FROM lis_bills,
@@ -54,7 +58,7 @@ lis_summary AS (
                                                                    AS catchline,
         trim(regexp_replace(regexp_replace(summary_text, '<[^>]+>', ' ', 'g'), '\s+', ' ', 'g'))
                                                                    AS summary_plain
-    FROM {{ source('bronze', 'summaries') }}
+    FROM {{ lis_bronze('summaries') }}
     QUALIFY fetched_at_utc = max(fetched_at_utc) OVER (PARTITION BY session_code)
 ),
 
@@ -68,10 +72,13 @@ legiscan_text AS (
         trim(t.type)                                               AS version_type,
         CAST(t.list_position AS INTEGER)                           AS n
     FROM {{ source('bronze', 'legiscan_texts') }} AS t
-    WHERE t.session_code IN ('20161', '20171', '20181', '20191', '20201', '20211', '20212', '20221')
+    WHERE t.session_code IN {{ legiscan_bill_sessions() }}
     QUALIFY t.fetched_at_utc = max(t.fetched_at_utc) OVER (PARTITION BY t.session_code)
 ),
 
+-- [4] What: LIS texts, LIS summaries and LegiScan texts in one shape. | Why: one table per
+--     concept, whatever the source. | Edge cases: LegiScan has no summary, so those columns are
+--     NULL for 2016-2022 (why content features are excluded, D-29).
 stacked AS (
     SELECT session_code, bill_number, 'text' AS version_kind, doc_id, version_date,
            CAST(NULL AS VARCHAR) AS version_type, CAST(NULL AS VARCHAR) AS version_stage, n,
@@ -92,8 +99,8 @@ stacked AS (
     FROM legiscan_text
 )
 
--- [4] What: in-scope bill numbers only, one row per key. | Edge cases: a 20211/20212 doc
---     listed twice keeps its first position.
+-- [5] What: in-scope bill numbers only, one row per key. | Why: the warehouse keys versions
+--     by bill_key. | Edge cases: a 20211/20212 doc listed twice keeps its first position.
 SELECT
     session_code || ':' || bill_number                             AS bill_key,
     session_code,

@@ -38,7 +38,7 @@ WITH lis AS (
         END                                                        AS patron_role,
         TRY_CAST(regexp_extract(s.patron_type, '^([0-9]+)', 1) AS INTEGER) AS patron_order,
         'lis_sponsors'                                             AS source
-    FROM {{ source('bronze', 'sponsors') }} AS s
+    FROM {{ lis_bronze('sponsors') }} AS s
     LEFT JOIN {{ ref('dim_member_crosswalk') }} AS x ON x.member_id = trim(s.member_id)
     QUALIFY s.fetched_at_utc = max(s.fetched_at_utc) OVER (PARTITION BY s.session_code)
 ),
@@ -77,9 +77,11 @@ lis_bills AS (
            CASE WHEN regexp_matches(trim(patron_id), '^[HS][0-9]+$')
                 THEN left(trim(patron_id), 1) || lpad(substr(trim(patron_id), 2), 4, '0') END
                                                                    AS member_id
-    FROM {{ source('bronze', 'bills') }}
+    FROM {{ lis_bronze('bills') }}
     QUALIFY fetched_at_utc = max(fetched_at_utc) OVER (PARTITION BY session_code)
 ),
+-- [3b] What: those Bills.csv chief patrons as patron rows, for bills Sponsors.csv has no
+--     chief patron for. | Why: see [3]. | Edge cases: patron_order 0 sorts them first.
 lis_bills_chief AS (
     SELECT b.session_code, b.bill_key, b.member_id,
            coalesce(CAST(x.people_id AS VARCHAR), 'lis:' || x.member_id) AS person_key,

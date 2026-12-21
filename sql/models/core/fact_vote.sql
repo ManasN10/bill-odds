@@ -51,6 +51,9 @@ numbered AS (
                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)   AS k
     FROM tallied
 ),
+-- [2b] What: actions and their record lines merged into one vote each (the k-th with the k-th).
+--     | Why: see [2]. | Edge cases: an unpaired record line stays as a vote of its own, which is
+--       why the features leave event_type 'vote_record' out (D-46).
 votes AS (
     SELECT a.bill_key, a.session_code, a.event_seq, a.event_date, a.chamber, a.event_type,
            a.committee_family_key, a.tally_yes, a.tally_no,
@@ -94,7 +97,8 @@ formatted AS (
     FROM votes
 ),
 
--- [4] What: LIS roll calls that exist, by session and vote id.
+-- [4] What: LIS roll calls that exist, by session and vote id. | Why: a History vote id is
+--     matched only if Vote.csv has it. | Edge cases: DISTINCT, as a roll call has a row per member.
 lis_rolls AS (
     SELECT DISTINCT roll_session_code, vote_id, roll_key
     FROM {{ ref('stg_roll_call_votes') }}
@@ -115,6 +119,7 @@ interim AS (
 -- [6] What: LegiScan roll calls paired to events in order.
 --     | Why: same bill, date, chamber and counts can occur more than once (reading dispensed
 --       and passage, both 40-0); the k-th event pairs with the k-th roll call.
+--       | Edge cases: only events with a text tally can pair (D-29, D-41).
 ls_events AS (
     SELECT bill_key, event_seq, event_date, chamber, tally_yes, tally_no,
            row_number() OVER (PARTITION BY bill_key, event_date, chamber, tally_yes, tally_no
@@ -123,6 +128,8 @@ ls_events AS (
     FROM formatted
     WHERE source_era = 'legiscan'
 ),
+-- [6b] What: LegiScan roll calls numbered the same way as ls_events. | Why: the k-th pairs
+--     with the k-th. | Edge cases: ordered by roll_call_id, LegiScan's own order.
 ls_rolls AS (
     SELECT roll_key, bill_key, roll_date, chamber, tally_yea AS yea, tally_nay AS nay,
            row_number() OVER (PARTITION BY bill_key, roll_date, chamber, tally_yea, tally_nay
@@ -130,6 +137,9 @@ ls_rolls AS (
                               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS k
     FROM {{ ref('stg_legiscan_roll_calls') }}
 ),
+-- [6c] What: the event each LegiScan roll call belongs to. | Why: gives the vote its member
+--     list (party splits). | Edge cases: a roll call whose counts match no event stays unmatched,
+--     and that vote has has_roll_call = false (D-32, D-41).
 ls_match AS (
     SELECT e.bill_key, e.event_seq, r.roll_key
     FROM ls_events AS e
@@ -138,7 +148,8 @@ ls_match AS (
      AND r.yea = e.tally_yes AND r.nay = e.tally_no AND r.k = e.k
 ),
 
--- [7] What: each vote's roll call, if any.
+-- [7] What: each vote's roll call, if any. | Why: one roll key whatever the source.
+--     | Edge cases: LIS by id, LegiScan by pairing, interim votes from the prior session.
 matched AS (
     SELECT f.*,
            coalesce(lm.roll_key, ls.roll_key, lp.roll_key)         AS roll_key,

@@ -31,7 +31,7 @@ WITH lis_bills AS (
         END                                                        AS chief_patron_lis_id,
         trim(patron_name)                                          AS chief_patron_name,
         'lis'                                                      AS source
-    FROM {{ source('bronze', 'bills') }}
+    FROM {{ lis_bronze('bills') }}
     QUALIFY fetched_at_utc = max(fetched_at_utc) OVER (PARTITION BY session_code)
 ),
 
@@ -50,7 +50,7 @@ legiscan_bills AS (
         'legiscan'                                                 AS source,
         CAST(bill_id AS BIGINT)                                    AS legiscan_bill_id
     FROM {{ source('bronze', 'legiscan_bills') }}
-    WHERE session_code IN ('20161', '20171', '20181', '20191', '20201', '20211', '20212', '20221')
+    WHERE session_code IN {{ legiscan_bill_sessions() }}
     QUALIFY fetched_at_utc = max(fetched_at_utc) OVER (PARTITION BY session_code)
         AND row_number() OVER (
                 PARTITION BY CASE session_code WHEN '20212' THEN '20211' ELSE session_code END,
@@ -72,6 +72,9 @@ legiscan_chief AS (
                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) = 1
 ),
 
+-- [3b] What: LIS and LegiScan bills in one shape, with LegiScan's chief patron attached.
+--     | Why: everything after this treats both sources the same (D-29). | Edge cases: LegiScan
+--       rows have no introduction date (filled from the first event below) and no LIS patron id.
 all_bills AS (
     SELECT session_code, bill_number, title_current, introduction_date, chief_patron_lis_id,
            chief_patron_name, CAST(NULL AS BIGINT) AS chief_patron_people_id, source
@@ -152,6 +155,7 @@ introduced AS (
 
 -- [7] What: the chief patron at filing, as the person key (D-25).
 --     | Why: one key across eras; a successor chief patron is not the filing patron.
+--       | Edge cases: a patron without a crosswalk match stays NULL (a build test fails on it).
 chief AS (
     SELECT bill_key, person_key AS chief_patron_id
     FROM {{ ref('fact_patron') }}
@@ -171,6 +175,9 @@ titled AS (
     FROM bills
     WHERE is_in_scope AND title_current IS NOT NULL
 ),
+-- [8b] What: each bill's companion group: the smallest bill key with the same normalized title.
+--     | Why: a stable group id for clustering. | Edge cases: n_chambers keeps only groups that
+--       span both chambers (a same-chamber duplicate is not a companion).
 companion AS (
     SELECT bill_key,
            min(bill_key) OVER (PARTITION BY session_code, title_norm)     AS companion_group_id,

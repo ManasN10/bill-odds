@@ -54,12 +54,19 @@ valid_terminal AS (
     WHERE ev.terminal_class IS NOT NULL
       AND ev.event_seq > coalesce(r.last_reopen_seq, 0)
 ),
+-- [3b] What: where the bill's final run of same-class terminal events begins. | Why: the
+--     outcome is dated by the first event of that run (passed by indefinitely on Feb 1, then
+--     "Left in" at crossover: died Feb 1). | Edge cases: 0 when every terminal event has the
+--     final class.
 run_start AS (
     SELECT bill_key,
            coalesce(max(event_seq) FILTER (WHERE terminal_class <> final_class), 0) AS before_run_seq
     FROM valid_terminal
     GROUP BY bill_key
 ),
+-- [3c] What: the terminal events of the final run, with the deciding event's type. | Why: the
+--     label is the last terminal event (D-27); its date is the run's first. | Edge cases: a
+--     reopened bill's earlier terminal events were already dropped in valid_terminal.
 decided AS (
     SELECT v.*,
            last_value(v.event_type) OVER (
@@ -136,6 +143,9 @@ incorporates AS (
                                ORDER BY event_date, bill_number, event_seq
                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) = 1
 ),
+-- [6b] What: bills a subcommittee incorporated, with the surviving bill from the parentheses.
+--     | Why: legacy and LegiScan name the survivor only there (D-31). | Edge cases: a missing
+--       number leaves into_number NULL.
 subcommittee_incorporate AS (
     SELECT bill_key,
            replace(regexp_extract(raw_text, '\(((?:HB|SB)\s*[0-9]+)', 1), ' ', '') AS into_number
@@ -213,6 +223,9 @@ outcome AS (
     LEFT JOIN subcommittee_incorporate AS si USING (bill_key)
     WHERE b.is_in_scope
 ),
+-- [8] What: the terminal class and resolution date, explicit or implied by a deadline.
+--     | Why: death is often implicit (invariant 2): no action by crossover or adjournment.
+--       | Edge cases: see the CASE branches; the live session can stay 'open' ([8b]).
 resolved AS (
     SELECT
         *,
@@ -233,11 +246,18 @@ resolved AS (
             WHEN last_event_date <= adjournment_date THEN adjournment_date
             ELSE greatest(last_event_date, last_chamber_action_date)
         END                                                         AS implicit_or_explicit_date,
+        -- read only by the live open-check [8b], so closed-session labels never depend on it
         explicit_class IS NULL
             AND NOT (is_vetoed AND reached_m3 AND last_veto_date >= reconvened_date)
-            AND ((went_to_special_session AND NOT coalesce(reached_m3, FALSE))
-                 OR last_event_date > coalesce(stage_deadline, DATE '1900-01-01'))
-            AND last_event_date > coalesce(adjournment_date, DATE '1900-01-01')
+            AND (
+                -- continued to a special session whose end the calendar does not know (2022):
+                -- live, nobody knows when it will end, so the bill stays open until outcomes
+                -- settle. Found by the as-of replay of 2022-03-25 (D-48): the replay had
+                -- dated these 45 bills' deaths to the regular session's last action.
+                (went_to_special_session AND NOT coalesce(reached_m3, FALSE)
+                 AND special_session_adjournment IS NULL)
+                OR (last_event_date > coalesce(stage_deadline, DATE '1900-01-01')
+                    AND last_event_date > coalesce(adjournment_date, DATE '1900-01-01')))
                                                                     AS uses_fallback_date
     FROM outcome
 ),

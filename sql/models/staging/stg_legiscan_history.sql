@@ -7,17 +7,18 @@
 -- LegiScan carries the 2016-2022 sessions that LIS no longer publishes as CSV (D-05). Its
 -- `action` text is LIS's History text, its `chamber` is H/S, and governor and conference rows
 -- have an empty chamber and a "Governor:" or "Conference:" prefix instead.
--- 2023 and 2024 are in bronze only for the parity check (D-29); LIS is their source here.
+-- 2023 and 2024 are in bronze only for the overlap check and the parity test (D-28, D-29); LIS
+-- is their source here, except in the overlap build (sql/macros/source_selection.sql).
 
 -- [1] What: keep the training-era LegiScan sessions, newest dataset only.
---     | Why: one source per session; 20231/20241 come from LIS. | Edge cases: 20212 and 20222
+--     | Why: one source per session; 20231/20241 come from LIS outside the overlap build.
+--       | Edge cases: 20212 and 20222
 --       (2021 and 2022 Special Session I) are kept: stg_history_unified folds them into their
 --       regular sessions (D-35).
 WITH newest AS (
     SELECT *
     FROM {{ source('bronze', 'legiscan_history') }}
-    WHERE session_code IN ('20161', '20171', '20181', '20191', '20201',
-                           '20211', '20212', '20221', '20222')
+    WHERE session_code IN {{ legiscan_history_sessions() }}
     QUALIFY fetched_at_utc = max(fetched_at_utc) OVER (PARTITION BY session_code)
 ),
 

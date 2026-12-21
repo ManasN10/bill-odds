@@ -5,6 +5,8 @@ bill_odds:
   outputs:
     local:
       type: duckdb
-      path: data/warehouse/bill_odds.duckdb
+      # Variant builds (the overlap check, as-of replays in tests/test_leakage.py) set
+      # BILL_ODDS_DB_PATH so they never write into the training warehouse.
+      path: "{{ env_var('BILL_ODDS_DB_PATH', 'data/warehouse/bill_odds.duckdb') }}"
       # One thread keeps builds byte-for-byte repeatable and the log readable (D-11).
       threads: 1

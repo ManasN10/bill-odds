@@ -15,15 +15,16 @@
 
 -- [1] What: every docket row from every stored version, with the first time we saw it.
 --     | Why: live dockets change hourly; the first sighting is the as-of time.
+--       | Edge cases: a closed session has one version, so first_seen_utc is its fetch time.
 WITH rows_all AS (
     SELECT session_code, trim(bill_no) AS bill_number, trim(com_no) AS committee_id,
            CAST(NULL AS VARCHAR) AS subcommittee_no, doc_date AS meeting_date,
            trim(doc_no) AS docket_no, 'docket' AS docket_kind, fetched_at_utc
-    FROM {{ source('bronze', 'docket') }}
+    FROM {{ lis_bronze('docket') }}
     UNION ALL
     SELECT session_code, trim(bill_no), trim(com_no), trim(sub_no), doc_date,
            CAST(NULL AS VARCHAR), 'subdocket', fetched_at_utc
-    FROM {{ source('bronze', 'subdocket') }}
+    FROM {{ lis_bronze('subdocket') }}
 )
 
 -- [2] What: one row per bill, committee, subcommittee and date. | Edge cases: a bill listed

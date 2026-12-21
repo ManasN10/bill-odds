@@ -123,6 +123,8 @@ rated AS (
     WINDOW ch AS (PARTITION BY session_code, chamber)
 ),
 
+-- [3b] What: the chamber's median stage rates per session. | Why: each member is shown
+--     against the median member. | Edge cases: members with no bills are left out of the medians.
 medians AS (
     SELECT session_code, chamber,
         median(rate_m1) AS med_m1, median(rate_m2) AS med_m2,

@@ -169,12 +169,36 @@ def _values(rows: list[dict], cols: list[str]) -> str:
 # ---------------------------------------------------------------------------
 
 
-def run_dbt(command: str, select: str | None) -> bool:
+# The dbt vars that make a variant build (sql/dbt_project.yml) and their training values. A build
+# of the training warehouse must leave them at these values, so an overlap, replay or canary
+# build can never be mistaken for it.
+VARIANT_DEFAULTS = {"overlap_source": "lis", "asof_date": None, "inject_canary": False}
+
+
+def run_dbt(
+    command: str,
+    select: str | None,
+    *,
+    db_path: Path = DB_PATH,
+    dbt_vars: dict | None = None,
+    work_dir: Path = WAREHOUSE_DIR,
+    with_tests: bool = True,
+    log_file: Path | None = None,
+) -> bool:
     """Run one dbt command from the repo root; True if every node succeeded.
 
     dbt runs in a child process, not in-process: dbt-duckdb keeps its database connection open
     for the life of the process, which would lock us out of the row-count step afterwards.
+
+    `db_path`, `dbt_vars` and `work_dir` exist for variant builds (see `build_variant`): the
+    DuckDB file comes from the BILL_ODDS_DB_PATH variable that sql/profiles.yml reads, and a
+    variant keeps its compiled SQL and logs in its own folder, so it never touches the training
+    warehouse or its build artefacts.
     """
+    if db_path.resolve() == DB_PATH.resolve():
+        variant = {k: v for k, v in (dbt_vars or {}).items() if VARIANT_DEFAULTS.get(k, v) != v}
+        if variant:
+            raise ValueError(f"variant vars {variant} must not build the training warehouse")
     dbt = Path(sys.executable).with_name("dbt")
     args = [
         str(dbt),
@@ -184,19 +208,73 @@ def run_dbt(command: str, select: str | None) -> bool:
         "--profiles-dir",
         str(PROJECT_DIR),
         "--target-path",
-        str(WAREHOUSE_DIR / "dbt_target"),
+        str(work_dir / "dbt_target"),
         "--log-path",
-        str(WAREHOUSE_DIR / "dbt_logs"),
+        str(work_dir / "dbt_logs"),
     ]
     if command == "build":
         # Seeds are reloaded from scratch: without this, dbt keeps an existing seed table's
         # columns, so a seed whose columns changed fails to load (or loads into stale columns).
         # Every model is a full table already, so a full refresh changes nothing else.
         args.append("--full-refresh")
+        if not with_tests:
+            args += ["--exclude-resource-type", "test"]
     if select:
         args += ["--select", select]
-    env = {**os.environ, "DBT_SEND_ANONYMOUS_USAGE_STATS": "false", "DBT_USE_COLORS": "false"}
-    return subprocess.run(args, cwd=REPO_ROOT, env=env, check=False).returncode == 0
+    if dbt_vars:
+        args += ["--vars", yaml.safe_dump(dbt_vars, default_flow_style=True).strip()]
+    env = {
+        **os.environ,
+        "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
+        "DBT_USE_COLORS": "false",
+        "BILL_ODDS_DB_PATH": str(db_path),
+    }
+    if log_file is None:
+        return subprocess.run(args, cwd=REPO_ROOT, env=env, check=False).returncode == 0
+    with open(log_file, "w") as fh:
+        result = subprocess.run(
+            args, cwd=REPO_ROOT, env=env, check=False, stdout=fh, stderr=subprocess.STDOUT
+        )
+    return result.returncode == 0
+
+
+def build_variant(
+    db_path: Path,
+    dbt_vars: dict,
+    *,
+    select: str | None = None,
+    with_tests: bool = False,
+    quiet: bool = True,
+) -> bool:
+    """Build a variant warehouse into its own DuckDB file (never the training warehouse).
+
+    Variants are the overlap build (`overlap_source: legiscan`, D-28) and as-of replays
+    (`asof_date`, the truncation tests). They read the same bronze archive and config as the
+    training build and differ only in the dbt vars. Assertions are skipped by default: several
+    of them pin facts about the full data (golden outcomes, base rates) that a variant is
+    expected to change. `select` limits the build (e.g. "+feat_bill_day", the features and
+    everything they read). Returns True if every model built.
+    """
+    # Absolute paths: dbt resolves a relative --target-path against sql/, not the repo root.
+    db_path = db_path.resolve()
+    if db_path == DB_PATH.resolve():
+        raise ValueError("a variant build must not write into the training warehouse")
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    db_path.unlink(missing_ok=True)
+    write_config_parquet()
+    work_dir = db_path.parent / (db_path.stem + "_dbt")
+    work_dir.mkdir(parents=True, exist_ok=True)
+    # dbt prints one line per model; a test suite running several replays only needs the
+    # result, so a quiet build logs to a file in the variant's work folder.
+    return run_dbt(
+        "build",
+        select,
+        db_path=db_path,
+        dbt_vars=dbt_vars,
+        work_dir=work_dir,
+        with_tests=with_tests,
+        log_file=work_dir / "build.log" if quiet else None,
+    )
 
 
 def model_row_counts(db_path: Path = DB_PATH) -> list[tuple[str, int]]:

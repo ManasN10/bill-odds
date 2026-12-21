@@ -29,13 +29,15 @@ sponsor_only AS (
                       WHERE r.session_code = s.session_code AND r.member_id = trim(s.member_id))
     QUALIFY s.fetched_at_utc = max(s.fetched_at_utc) OVER (PARTITION BY s.session_code)
 ),
+-- [2] What: roster and sponsor-only members together. | Why: one list per session.
+--     | Edge cases: listed_in says which file the member came from.
 newest AS (
     SELECT * FROM roster
     UNION ALL
     SELECT * FROM sponsor_only
 ),
 
--- [2] What: drop clerk notes ("Jen Kiggans - to resign 12/31") and the suffix, then put
+-- [3] What: drop clerk notes ("Jen Kiggans - to resign 12/31") and the suffix, then put
 --     "Last, Given" into "Given Last" order.
 --     | Why: the suffix is the only comma in a new-era name, so it must go before the comma
 --       test. | Edge cases: compound surnames ("Lopes Maldonado") stay whole in full_name.
@@ -45,8 +47,10 @@ no_suffix AS (
     FROM newest
 )
 
--- [3] What: a normalized "given ... last" string: lower case, no punctuation, hyphens as
+-- [4] What: a normalized "given ... last" string: lower case, no punctuation, hyphens as
 --     spaces, padded with a leading space so a surname can be matched with ends_with.
+--     | Why: the crosswalk compares names across sources. | Edge cases: DISTINCT, as a member
+--       can be in both files.
 SELECT DISTINCT
     session_code,
     member_id,

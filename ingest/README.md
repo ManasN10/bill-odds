@@ -103,7 +103,11 @@ Mixing two sources for one history is safe only if they would give the same answ
 4. milestone dates agree on at least 98% of (bill, milestone) pairs;
 5. the passed-both-chambers and enacted rates are within 0.5 points.
 
-No model trains on a LegiScan session until the check passes. In this phase the 2023 and 2024 LegiScan datasets are downloaded only for that check and never become training input.
+No model trains on a LegiScan session until the check passes. The 2023 and 2024 LegiScan datasets are used only for that check and never become training input.
+
+**Running it.** `uv run python -m ingest.overlap_check` builds a second warehouse, `data/warehouse/overlap/overlap.duckdb`, in which 2023 and 2024 come from LegiScan (`sql/macros/source_selection.sql`). It compares that build with the training warehouse and writes `reports/overlap_2023_2024.md`: one table per criterion, every disagreement with its cause, and the feature-parity check of D-29. `--no-build` reuses the last overlap build. It exits 0 when every criterion passes.
+
+**Result (2026-12-20, D-47).** All five criteria pass in both sessions. The one disagreement is 2024 SB498, whose LegiScan history lacks the final chapter row. All 34 features agree on every (bill, day) row. The gate is open: the spine and features cover 2016-2027.
 
 ## Contracts and the validation gate
 

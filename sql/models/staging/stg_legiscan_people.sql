@@ -30,6 +30,7 @@ WITH people AS (
 )
 
 -- [2] What: one row per person and session. | Why: 20211 and 20212 overlap.
+--     | Edge cases: the 20211 row wins (one session, D-35).
 SELECT *
 FROM people
 QUALIFY row_number() OVER (PARTITION BY session_code, people_id ORDER BY source_session_code

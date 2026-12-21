@@ -12,7 +12,7 @@
 --     | Edge cases: History is not hourly-versioned today, so this is normally a no-op.
 WITH newest AS (
     SELECT *
-    FROM {{ source('bronze', 'history') }}
+    FROM {{ lis_bronze('history') }}
     QUALIFY fetched_at_utc = max(fetched_at_utc) OVER (PARTITION BY session_code)
 ),
 

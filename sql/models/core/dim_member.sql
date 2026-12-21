@@ -93,6 +93,9 @@ carried AS (
                                ORDER BY prior.session_code DESC
                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) = 1
 ),
+-- [2d] What: all member-session rows together: LegiScan people, carried-forward members and
+--     LIS-only members. | Why: one list for the final select. | Edge cases: the three parts do
+--     not overlap by construction (each excludes what the earlier ones cover).
 everyone AS (
     SELECT * FROM legiscan
     UNION ALL

@@ -25,7 +25,7 @@ WITH lis AS (
         trim(member_id)                                            AS member_key,
         CASE trim(vote) WHEN 'Y' THEN 'yea' WHEN 'N' THEN 'nay' WHEN 'A' THEN 'abstain'
                         ELSE 'not_voting' END                      AS position
-    FROM {{ source('bronze', 'vote') }}
+    FROM {{ lis_bronze('vote') }}
     -- H0000 is in no roster, but House floor tallies only add up with it: it is the
     -- Speaker's vote in 2023-2024 Vote.csv. It is kept; its party comes from a sourced
     -- member_party_overrides row per session (person_key 'lis:H0000', D-43), in fact_vote.

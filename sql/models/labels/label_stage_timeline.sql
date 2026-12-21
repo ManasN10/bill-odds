@@ -21,6 +21,8 @@ WITH events AS (
     JOIN {{ ref('dim_bill') }} AS b USING (bill_key)
     WHERE b.is_in_scope AND e.milestone IN ('M1', 'M2', 'M3')
 ),
+-- [1b] What: the first M1 and M2 in the chamber of origin and the first M3 anywhere. | Why: see
+--     [1]. | Edge cases: ties on a date break on event_seq.
 m123 AS (
     SELECT bill_key, milestone, event_date AS reached_date, event_seq AS reached_event_seq
     FROM events

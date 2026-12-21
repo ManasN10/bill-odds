@@ -28,6 +28,8 @@ WITH versioned AS (
            OR session_code = (SELECT max(session_code) FROM {{ source('config', 'sessions') }})
     )
 ),
+-- [1b] What: the House, Senate, governor and conference last actions of each version as rows.
+--     | Why: each becomes one candidate event. | Edge cases: see [1].
 last_actions AS (
     SELECT session_code, trim(bill_id) AS bill_number, fetched_at_utc, 'H' AS marker,
            last_house_action_date AS event_date, last_house_action AS action_text

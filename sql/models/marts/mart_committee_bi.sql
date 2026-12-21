@@ -109,6 +109,8 @@ live_open AS (
     GROUP BY st.session_code, st.committee_family_key
 ),
 
+-- [5] What: the per-(session, committee) metrics. | Why: the dashboard table (header defines
+--     each one). | Edge cases: rates are NULL when the denominator is 0.
 agg AS (
     SELECT session_code, committee_family_key,
         count(*)                                                               AS n_bills_referred,

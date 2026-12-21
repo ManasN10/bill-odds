@@ -40,6 +40,9 @@ member_level AS (
     WHERE score > 0
     GROUP BY member_id, people_id
 ),
+-- [2b] What: the best-scoring person per member_id, with the number of people tied at that
+--     score. | Why: a tie cannot be resolved automatically. | Edge cases: tied members go to the
+--     fallback and, failing that, to the reviewed manual list.
 best_same AS (
     SELECT *,
            count(*) OVER (PARTITION BY member_id, total_score) AS n_tied
@@ -54,6 +57,8 @@ best_same AS (
 any_person AS (
     SELECT DISTINCT people_id, last_name_norm, given_tokens FROM {{ ref('stg_legiscan_people') }}
 ),
+-- [3b] What: fallback scores against every person of the matching surname. | Why: see [3].
+--     | Edge cases: only members without a unique same-session match are tried.
 fallback AS (
     SELECT l.member_id, p.people_id,
            max(len(list_intersect(string_split(trim(l.full_name_norm), ' '), p.given_tokens)))
@@ -64,13 +69,16 @@ fallback AS (
     GROUP BY l.member_id, p.people_id
     HAVING max(len(list_intersect(string_split(trim(l.full_name_norm), ' '), p.given_tokens))) >= 1
 ),
+-- [3c] What: the best fallback per member, with ties counted. | Why: as best_same.
+--     | Edge cases: a tie here is left unmatched for review.
 best_fallback AS (
     SELECT *, count(*) OVER (PARTITION BY member_id, score) AS n_tied
     FROM fallback
     QUALIFY rank() OVER (PARTITION BY member_id ORDER BY score DESC) = 1
 ),
 
--- [4] What: every LIS member with its latest name and chamber.
+-- [4] What: every LIS member with its latest name and chamber. | Why: the output lists each
+--     member once. | Edge cases: a member who changed chamber keeps one id per chamber.
 members AS (
     SELECT member_id,
            arg_max(member_name, session_code)                      AS member_name,
