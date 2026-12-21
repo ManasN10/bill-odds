@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+/* Neutral palette: slate for text and surfaces, amber and emerald for the tiers (no party colors).
+   A system font stack: nothing is downloaded at build or page load. */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  @apply bg-white text-slate-900 antialiased;
+}
+
+/* Visible keyboard focus everywhere (WCAG 2.2 AA, 2.4.7 and 2.4.11). */
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-slate-900;
+}

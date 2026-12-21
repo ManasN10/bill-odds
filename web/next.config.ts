@@ -1,0 +1,25 @@
+import type { NextConfig } from "next";
+
+// Classic static generation (D-51): the home page and the top bill pages are built from the JSON
+// in public/data/ when the pipeline runs `next build`; other bill pages render on first visit
+// (dynamicParams + revalidate in app/bill/[billNumber]/page.tsx). Cache Components is left off:
+// it makes data reads dynamic by default and does not support dynamicParams.
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  // Bill pages not prerendered at build are rendered on their first visit (D-51); the server
+  // function then reads the bill's JSON from disk, so the data must ship with it.
+  outputFileTracingIncludes: { "/bill/*": ["./public/data/**/*.json"] },
+  // Without these two settings, `next dev` writes extra instruction files into this folder.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;
