@@ -14,7 +14,7 @@
 --   * 2022: 47 bills were continued to 2022 Special Session I (20222); their outcome comes
 --     from the special-session record under the same number (D-27.4), merged the same way.
 --   * 2027: provisional events from hourly Bills.csv versions, after History's coverage.
---   * As-of replay (dbt var asof_date, tests only): rows dated after that day are dropped.
+--   * As-of replay (dbt var asof_date: replay tests, and the live build under D-50): rows dated after that day are dropped.
 --   * Reviewed corrections: actions a source is missing, copied verbatim from the LIS website
 --     bill page with its URL (seed history_corrections, D-44). They go through the same
 --     action matcher and label rules as every other row.

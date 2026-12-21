@@ -15,7 +15,7 @@
 --          realized end, else adjournment_sine_die) (D-43, D-46).
 --
 -- The session's calendar pivoted to one column per deadline, plus its political context.
--- In an as-of replay (dbt var asof_date, tests only) later sessions are dropped and the
+-- In an as-of replay (dbt var asof_date: replay tests, and the live build under D-50; never the training warehouse) later sessions are dropped and the
 -- replayed session's data_through_date is the replay day.
 
 -- [1] What: one column per named date. | Why: label code compares event dates to deadlines.

@@ -47,8 +47,8 @@
 {#
   As-of replay (dbt var asof_date, tests/test_leakage.py): the session a day belongs to. Prefiling
   for a January session opens in July of the year before, so July-December belong to the next
-  year's session (the same July 1 boundary as D-24's carryover rule). Test-only: the training
-  build never sets asof_date.
+  year's session (the same July 1 boundary as D-24's carryover rule). Used by the replay
+  tests and, under D-50, by the live build; never by the training warehouse.
 #}
 {% macro asof_session_year() -%}
     CAST(year(DATE '{{ var("asof_date") }}')
