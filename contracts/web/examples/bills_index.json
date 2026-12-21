@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2027-01-12T15:00:00Z",
+  "model_version": "example-v0",
+  "session_code": "20271",
+  "bills": [
+    {
+      "bill_number": "HB1",
+      "title_short": "Example short title.",
+      "chamber": "House",
+      "patron_name": "Example Patron",
+      "patron_party": "I",
+      "stage": 1,
+      "stage_label": "Reported from committee",
+      "p_law": 0.71,
+      "tier": "likely",
+      "status": "open",
+      "is_carryover": false,
+      "updated_at": "2027-01-12"
+    },
+    {
+      "bill_number": "SB2",
+      "title_short": "Another example.",
+      "chamber": "Senate",
+      "patron_name": null,
+      "patron_party": null,
+      "stage": 4,
+      "stage_label": "Signed into law",
+      "p_law": null,
+      "tier": null,
+      "status": "enacted",
+      "is_carryover": true,
+      "updated_at": "2027-01-12"
+    }
+  ]
+}

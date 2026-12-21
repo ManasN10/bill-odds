@@ -9,6 +9,15 @@ site:
   owner_name: Manas Niranjan                # shown on the site
   contact_email: egv7pq@virginia.edu        # shown on the site and sent in the crawler User-Agent
 
+publish:
+  # Shown on every page and in meta.json (invariant 6: attribution and a link for derived LIS data).
+  attribution: "Bill data: Virginia Legislative Information System (LIS). Forecasts are derived from it."
+  source_url: https://lis.virginia.gov/data-files
+  # status.json: the site shows a "stale" notice when the data is older than this. The pipeline
+  # runs daily until the session (D-51), so a day plus two hours of slack; Phase 5 tightens it
+  # for hourly runs.
+  stale_after_minutes: 1560
+
 crawler:
   # Phase 1 fetch client. {version}, {url} and {contact_email} are filled in from this file.
   user_agent: "BillOdds/{version} (+{url}; {contact_email})"

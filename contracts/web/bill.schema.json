@@ -1,0 +1,435 @@
+{
+  "$defs": {
+    "Committee": {
+      "additionalProperties": false,
+      "properties": {
+        "chamber": {
+          "enum": [
+            "House",
+            "Senate"
+          ],
+          "title": "Chamber",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "chamber"
+      ],
+      "title": "Committee",
+      "type": "object"
+    },
+    "Hearing": {
+      "additionalProperties": false,
+      "properties": {
+        "committee": {
+          "$ref": "#/$defs/Committee"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "date",
+        "committee"
+      ],
+      "title": "Hearing",
+      "type": "object"
+    },
+    "Outcome": {
+      "additionalProperties": false,
+      "properties": {
+        "chapter_number": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Acts of Assembly chapter, if enacted.",
+          "title": "Chapter Number"
+        },
+        "date": {
+          "description": "Resolution date: the action or the deadline that settled it.",
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "incorporated_into": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Surviving bill, if incorporated.",
+          "title": "Incorporated Into"
+        },
+        "reason": {
+          "description": "How it was settled, e.g. passed_by_indefinitely.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "enacted",
+            "failed",
+            "incorporated",
+            "continued"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "date",
+        "reason",
+        "chapter_number",
+        "incorporated_into"
+      ],
+      "title": "Outcome",
+      "type": "object"
+    },
+    "Patron": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "party": {
+          "anyOf": [
+            {
+              "enum": [
+                "D",
+                "R",
+                "I"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party"
+        },
+        "role": {
+          "enum": [
+            "chief_patron",
+            "chief_co_patron",
+            "co_patron"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "party",
+        "role"
+      ],
+      "title": "Patron",
+      "type": "object"
+    },
+    "Summaries": {
+      "additionalProperties": false,
+      "properties": {
+        "introduced": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Official LIS summary as introduced.",
+          "title": "Introduced"
+        },
+        "latest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Most recent official summary (may equal introduced).",
+          "title": "Latest"
+        }
+      },
+      "required": [
+        "introduced",
+        "latest"
+      ],
+      "title": "Summaries",
+      "type": "object"
+    },
+    "TrajectoryPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "p_law": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "P Law",
+          "type": "number"
+        }
+      },
+      "required": [
+        "date",
+        "p_law"
+      ],
+      "title": "TrajectoryPoint",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bill_number": {
+      "pattern": "^(HB|SB)[1-9][0-9]*$",
+      "title": "Bill Number",
+      "type": "string"
+    },
+    "chamber": {
+      "description": "Chamber of origin.",
+      "enum": [
+        "House",
+        "Senate"
+      ],
+      "title": "Chamber",
+      "type": "string"
+    },
+    "committee": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Committee"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Committee holding the bill now, if any."
+    },
+    "drivers": {
+      "description": "Reserved: forecast explanations.",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 0,
+      "title": "Drivers",
+      "type": "array"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "is_carryover": {
+      "description": "Continued from the 2026 session.",
+      "title": "Is Carryover",
+      "type": "boolean"
+    },
+    "lis_url": {
+      "title": "Lis Url",
+      "type": "string"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "next_hearing": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Hearing"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Outcome"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null while open."
+    },
+    "p_law": {
+      "anyOf": [
+        {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "P(becomes law); null once resolved.",
+      "title": "P Law"
+    },
+    "patron_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Chief patron's full name.",
+      "title": "Patron Name"
+    },
+    "patron_party": {
+      "anyOf": [
+        {
+          "enum": [
+            "D",
+            "R",
+            "I"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Chief patron's party (LegiScan, D-25).",
+      "title": "Patron Party"
+    },
+    "patrons": {
+      "items": {
+        "$ref": "#/$defs/Patron"
+      },
+      "title": "Patrons",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "stage": {
+      "description": "Highest milestone reached; see stage_label.",
+      "maximum": 4,
+      "minimum": 0,
+      "title": "Stage",
+      "type": "integer"
+    },
+    "stage_label": {
+      "title": "Stage Label",
+      "type": "string"
+    },
+    "stage_probabilities": {
+      "description": "Reserved: P(clear each stage); later phase.",
+      "title": "Stage Probabilities",
+      "type": "null"
+    },
+    "status": {
+      "enum": [
+        "open",
+        "enacted",
+        "failed",
+        "incorporated",
+        "continued"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "summaries": {
+      "$ref": "#/$defs/Summaries"
+    },
+    "tier": {
+      "anyOf": [
+        {
+          "enum": [
+            "likely",
+            "toss_up",
+            "long_shot"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Tier of p_law; null once resolved.",
+      "title": "Tier"
+    },
+    "title_full": {
+      "description": "Title as introduced.",
+      "title": "Title Full",
+      "type": "string"
+    },
+    "title_short": {
+      "description": "LIS catchline (current short title).",
+      "title": "Title Short",
+      "type": "string"
+    },
+    "trajectory": {
+      "description": "Daily p_law on the bill's open days.",
+      "items": {
+        "$ref": "#/$defs/TrajectoryPoint"
+      },
+      "title": "Trajectory",
+      "type": "array"
+    },
+    "updated_at": {
+      "description": "Date of the bill's latest recorded action.",
+      "format": "date",
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "bill_number",
+    "title_short",
+    "chamber",
+    "patron_name",
+    "patron_party",
+    "stage",
+    "stage_label",
+    "p_law",
+    "tier",
+    "status",
+    "is_carryover",
+    "updated_at",
+    "schema_version",
+    "model_version",
+    "generated_at_utc",
+    "title_full",
+    "lis_url",
+    "summaries",
+    "patrons",
+    "committee",
+    "next_hearing",
+    "stage_probabilities",
+    "trajectory",
+    "drivers",
+    "outcome"
+  ],
+  "title": "BillDetail",
+  "type": "object"
+}

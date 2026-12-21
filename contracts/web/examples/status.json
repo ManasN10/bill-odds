@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2027-01-12T15:00:00Z",
+  "run_started_at_utc": "2027-01-12T15:00:00Z",
+  "run_seconds": 1.5,
+  "data_through_date": "2027-01-12",
+  "stale_after_minutes": 60,
+  "lis_files": [
+    {
+      "file": "History",
+      "http_status": 200,
+      "last_modified_utc": "2027-01-12T15:00:00Z",
+      "last_checked_utc": "2027-01-12T15:00:00Z",
+      "age_minutes": 0
+    },
+    {
+      "file": "VoteStatements",
+      "http_status": 404,
+      "last_modified_utc": null,
+      "last_checked_utc": "2027-01-12T15:00:00Z",
+      "age_minutes": null
+    }
+  ]
+}

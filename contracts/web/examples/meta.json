@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2027-01-12T15:00:00Z",
+  "model_name": "example",
+  "model_version": "example-v0",
+  "training_sessions": [
+    2016,
+    2025
+  ],
+  "session_code": "20271",
+  "session_year": 2027,
+  "data_through_date": "2027-01-12",
+  "calendar": [
+    {
+      "key": "day_1",
+      "label": "Session opens",
+      "date": "2027-01-12",
+      "status": "official"
+    }
+  ],
+  "counts": {
+    "bills": 2,
+    "open": 1,
+    "enacted": 1,
+    "failed": 0,
+    "incorporated": 0,
+    "continued": 0
+  },
+  "site": {
+    "name": "Example Site",
+    "owner_name": "Example Owner",
+    "contact_email": "owner@example.org"
+  },
+  "attribution": "Example attribution.",
+  "source_url": "https://lis.virginia.gov/data-files"
+}

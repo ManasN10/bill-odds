@@ -1,0 +1,192 @@
+{
+  "$defs": {
+    "CalendarDate": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "key": {
+          "description": "e.g. crossover, adjournment_sine_die.",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "official",
+            "estimated",
+            "verify"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "date",
+        "status"
+      ],
+      "title": "CalendarDate",
+      "type": "object"
+    },
+    "Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "bills": {
+          "minimum": 0,
+          "title": "Bills",
+          "type": "integer"
+        },
+        "continued": {
+          "minimum": 0,
+          "title": "Continued",
+          "type": "integer"
+        },
+        "enacted": {
+          "minimum": 0,
+          "title": "Enacted",
+          "type": "integer"
+        },
+        "failed": {
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "incorporated": {
+          "minimum": 0,
+          "title": "Incorporated",
+          "type": "integer"
+        },
+        "open": {
+          "minimum": 0,
+          "title": "Open",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bills",
+        "open",
+        "enacted",
+        "failed",
+        "incorporated",
+        "continued"
+      ],
+      "title": "Counts",
+      "type": "object"
+    },
+    "Site": {
+      "additionalProperties": false,
+      "description": "Public identity from config/site.yaml (D-16), so the website never hardcodes it.",
+      "properties": {
+        "contact_email": {
+          "title": "Contact Email",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "owner_name": {
+          "title": "Owner Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "owner_name",
+        "contact_email"
+      ],
+      "title": "Site",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "attribution": {
+      "title": "Attribution",
+      "type": "string"
+    },
+    "calendar": {
+      "items": {
+        "$ref": "#/$defs/CalendarDate"
+      },
+      "title": "Calendar",
+      "type": "array"
+    },
+    "counts": {
+      "$ref": "#/$defs/Counts"
+    },
+    "data_through_date": {
+      "description": "Last day the event history covers (D-50).",
+      "format": "date",
+      "title": "Data Through Date",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "model_name": {
+      "title": "Model Name",
+      "type": "string"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "session_code": {
+      "title": "Session Code",
+      "type": "string"
+    },
+    "session_year": {
+      "title": "Session Year",
+      "type": "integer"
+    },
+    "site": {
+      "$ref": "#/$defs/Site"
+    },
+    "source_url": {
+      "title": "Source Url",
+      "type": "string"
+    },
+    "training_sessions": {
+      "description": "Session years the model learned from.",
+      "items": {
+        "type": "integer"
+      },
+      "title": "Training Sessions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "model_name",
+    "model_version",
+    "training_sessions",
+    "session_code",
+    "session_year",
+    "data_through_date",
+    "calendar",
+    "counts",
+    "site",
+    "attribution",
+    "source_url"
+  ],
+  "title": "Meta",
+  "type": "object"
+}

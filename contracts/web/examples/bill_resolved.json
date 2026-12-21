@@ -1,0 +1,36 @@
+{
+  "bill_number": "SB2",
+  "title_short": "Another example.",
+  "chamber": "Senate",
+  "patron_name": null,
+  "patron_party": null,
+  "stage": 4,
+  "stage_label": "Signed into law",
+  "p_law": null,
+  "tier": null,
+  "status": "enacted",
+  "is_carryover": true,
+  "updated_at": "2027-01-12",
+  "schema_version": 1,
+  "model_version": "example-v0",
+  "generated_at_utc": "2027-01-12T15:00:00Z",
+  "title_full": "Another example.",
+  "lis_url": "https://lis.virginia.gov/bill-details/20271/SB2",
+  "summaries": {
+    "introduced": null,
+    "latest": null
+  },
+  "patrons": [],
+  "committee": null,
+  "next_hearing": null,
+  "stage_probabilities": null,
+  "trajectory": [],
+  "drivers": [],
+  "outcome": {
+    "status": "enacted",
+    "date": "2027-01-12",
+    "reason": "governor_approved",
+    "chapter_number": 1,
+    "incorporated_into": null
+  }
+}

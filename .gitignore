@@ -25,3 +25,11 @@ node_modules/
 
 # OS
 .DS_Store
+
+# Generated site data (D-03: forecast JSON is never committed)
+web/public/data/
+web/public/data.staging/
+web/public/data.old/
+
+# Vercel CLI project link (IDs; written by `vercel link` / `vercel pull`)
+.vercel

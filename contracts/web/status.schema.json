@@ -1,0 +1,112 @@
+{
+  "$defs": {
+    "LisFile": {
+      "additionalProperties": false,
+      "properties": {
+        "age_minutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "generated_at_utc minus last_modified_utc.",
+          "title": "Age Minutes"
+        },
+        "file": {
+          "description": "LIS file name without .csv, e.g. History.",
+          "title": "File",
+          "type": "string"
+        },
+        "http_status": {
+          "description": "Status of the latest fetch (200, 304, or 404).",
+          "title": "Http Status",
+          "type": "integer"
+        },
+        "last_checked_utc": {
+          "description": "When the pipeline last fetched it.",
+          "format": "date-time",
+          "title": "Last Checked Utc",
+          "type": "string"
+        },
+        "last_modified_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Server's Last-Modified header.",
+          "title": "Last Modified Utc"
+        }
+      },
+      "required": [
+        "file",
+        "http_status",
+        "last_modified_utc",
+        "last_checked_utc",
+        "age_minutes"
+      ],
+      "title": "LisFile",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data_through_date": {
+      "format": "date",
+      "title": "Data Through Date",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "lis_files": {
+      "items": {
+        "$ref": "#/$defs/LisFile"
+      },
+      "title": "Lis Files",
+      "type": "array"
+    },
+    "run_seconds": {
+      "minimum": 0,
+      "title": "Run Seconds",
+      "type": "number"
+    },
+    "run_started_at_utc": {
+      "format": "date-time",
+      "title": "Run Started At Utc",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "stale_after_minutes": {
+      "description": "The site warns past this age.",
+      "exclusiveMinimum": 0,
+      "title": "Stale After Minutes",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "run_started_at_utc",
+    "run_seconds",
+    "data_through_date",
+    "stale_after_minutes",
+    "lis_files"
+  ],
+  "title": "Status",
+  "type": "object"
+}

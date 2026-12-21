@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "IndexRow": {
+      "additionalProperties": false,
+      "properties": {
+        "bill_number": {
+          "pattern": "^(HB|SB)[1-9][0-9]*$",
+          "title": "Bill Number",
+          "type": "string"
+        },
+        "chamber": {
+          "description": "Chamber of origin.",
+          "enum": [
+            "House",
+            "Senate"
+          ],
+          "title": "Chamber",
+          "type": "string"
+        },
+        "is_carryover": {
+          "description": "Continued from the 2026 session.",
+          "title": "Is Carryover",
+          "type": "boolean"
+        },
+        "p_law": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "P(becomes law); null once resolved.",
+          "title": "P Law"
+        },
+        "patron_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Chief patron's full name.",
+          "title": "Patron Name"
+        },
+        "patron_party": {
+          "anyOf": [
+            {
+              "enum": [
+                "D",
+                "R",
+                "I"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Chief patron's party (LegiScan, D-25).",
+          "title": "Patron Party"
+        },
+        "stage": {
+          "description": "Highest milestone reached; see stage_label.",
+          "maximum": 4,
+          "minimum": 0,
+          "title": "Stage",
+          "type": "integer"
+        },
+        "stage_label": {
+          "title": "Stage Label",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "enacted",
+            "failed",
+            "incorporated",
+            "continued"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tier": {
+          "anyOf": [
+            {
+              "enum": [
+                "likely",
+                "toss_up",
+                "long_shot"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tier of p_law; null once resolved.",
+          "title": "Tier"
+        },
+        "title_short": {
+          "description": "LIS catchline (current short title).",
+          "title": "Title Short",
+          "type": "string"
+        },
+        "updated_at": {
+          "description": "Date of the bill's latest recorded action.",
+          "format": "date",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bill_number",
+        "title_short",
+        "chamber",
+        "patron_name",
+        "patron_party",
+        "stage",
+        "stage_label",
+        "p_law",
+        "tier",
+        "status",
+        "is_carryover",
+        "updated_at"
+      ],
+      "title": "IndexRow",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bills": {
+      "items": {
+        "$ref": "#/$defs/IndexRow"
+      },
+      "title": "Bills",
+      "type": "array"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "session_code": {
+      "title": "Session Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "model_version",
+    "session_code",
+    "bills"
+  ],
+  "title": "BillIndex",
+  "type": "object"
+}

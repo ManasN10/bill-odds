@@ -18,3 +18,10 @@ repos:
         language: system
         pass_filenames: false
         files: ^(ingest/contracts/|ingest/(sources|to_parquet|validate)\.py|scripts/gen_data_dictionary\.py|docs/DATA_DICTIONARY\.md)
+      # D-51: contracts/web/ (schemas and examples) must match model/web_contract.py.
+      - id: web-contracts-current
+        name: web contracts are current
+        entry: uv run --frozen python scripts/gen_web_contracts.py --check
+        language: system
+        pass_filenames: false
+        files: ^(model/web_contract\.py|scripts/gen_web_contracts\.py|contracts/web/)
