@@ -236,7 +236,7 @@ features:
     definition: Highest milestone reached by d, 0-4 (M1 cleared a committee, M2 passed a chamber, M3 enrolled, M4 enacted).
     source_tables: [fact_bill_event]
     as_of_rule: running maximum over events with event_date <= d (ASOF).
-    parity: same SQL; live events include provisional ones (D-36).
+    parity: same SQL; live events include provisional ones (D-36). Under D-50 the live build will keep them only for bills History does not list yet (a Phase 3 rule).
     source_fields: *history_fields
     sessions: 2016-2027
     status: active
@@ -258,7 +258,7 @@ features:
     definition: Count of the bill's counted events (counted_event_types above) dated on or before d.
     source_tables: [fact_bill_event]
     as_of_rule: running total, ASOF on event_date <= d.
-    parity: same SQL; live provisional events (one per Bills.csv last-action change) may undercount same-day actions until History catches up (D-36).
+    parity: same SQL; live forecasts a day only once History covers it (D-50), so same-day provisional events do not enter; bills History does not list yet (before day 1) read provisional events only (D-50, open for Phase 3).
     source_fields: *history_fields
     sessions: 2016-2027
     status: active
