@@ -18,7 +18,7 @@ models:
       - {name: resolution_reason, data_type: varchar, description: "The deciding event type, or deadline_passed or veto_not_overridden for implicit ends."}
       - {name: death_stage, data_type: varchar, description: "Where a bill that did not become law stopped: origin_chamber, second_chamber, conference or governor."}
       - {name: enacted, data_type: integer, description: "Primary target: 1 if this bill number received a chapter, else 0; NULL while open."}
-      - {name: policy_enacted, data_type: integer, description: "Secondary target: enacted, or incorporated into a bill that was enacted; NULL while this bill is open (still 0 while its survivor is open, to become NULL, D-53)."}
+      - {name: policy_enacted, data_type: integer, description: "Secondary target: enacted, or incorporated into a bill that was enacted; NULL while this bill or its survivor is open (D-01, D-53)."}
       - {name: chapter_number, data_type: integer, description: "Acts of Assembly chapter number of an enacted bill."}
       - {name: incorporated_into, data_type: varchar, description: "bill_key of the surviving bill, for an incorporated bill."}
       - {name: is_vetoed, data_type: boolean, description: "The governor vetoed the bill at least once."}
@@ -114,9 +114,8 @@ unit_tests:
       D-01 and D-31.4: in the live session, a bill incorporated into a survivor that is still
       open is `incorporated` at once, with incorporated_into naming the survivor, which stays
       open. The survivor names the absorbed bill only in its own "Incorporates" row.
-      policy_enacted is deliberately not checked here: the model still gives 0 before the
-      survivor is resolved; the owner decided it must be NULL (D-01, D-53), a change due first
-      in Phase 3, which adds that expectation here.
+      The absorbed bill's policy_enacted is NULL until the survivor is resolved (owner, D-01,
+      D-53): the survivor may yet be enacted.
     model: label_bill_outcome
     given:
       - &incorporation_events
@@ -136,8 +135,8 @@ unit_tests:
           - {session_code: "20991", session_year: 2099, crossover_date: "2099-02-10", adjournment_date: "2099-02-28", governor_action_deadline: "2099-03-30", reconvened_date: "2099-04-08", final_outcomes_settled: "2099-05-08", data_through_date: "2099-02-01"}
     expect:
       rows:
-        - {bill_key: "20991:HB10", terminal_class: incorporated, resolution_date: "2099-01-25", enacted: 0, incorporated_into: "20991:HB11"}
-        - {bill_key: "20991:HB11", terminal_class: open, resolution_date: null, enacted: null, incorporated_into: null}
+        - {bill_key: "20991:HB10", terminal_class: incorporated, resolution_date: "2099-01-25", enacted: 0, policy_enacted: null, incorporated_into: "20991:HB11"}
+        - {bill_key: "20991:HB11", terminal_class: open, resolution_date: null, enacted: null, policy_enacted: null, incorporated_into: null}
 
   - name: incorporated_into_a_bill_that_then_fails
     description: >

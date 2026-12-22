@@ -28,6 +28,15 @@ UNION ALL
 SELECT 'policy_enacted below enacted', bill_key FROM {{ ref('label_bill_outcome') }}
 WHERE policy_enacted < enacted
 UNION ALL
+-- [4b] policy_enacted is NULL exactly when the bill, or the survivor it was incorporated
+--      into, is still open (owner, D-01, D-53)
+SELECT 'policy_enacted NULL rule', o.bill_key
+FROM {{ ref('label_bill_outcome') }} AS o
+LEFT JOIN {{ ref('label_bill_outcome') }} AS sv ON sv.bill_key = o.incorporated_into
+WHERE (o.policy_enacted IS NULL)
+   <> (o.terminal_class = 'open'
+       OR (o.terminal_class = 'incorporated' AND coalesce(sv.terminal_class = 'open', FALSE)))
+UNION ALL
 -- [5] continued only in even years (odd-year bills cannot be carried over)
 SELECT 'continued in an odd year', bill_key FROM {{ ref('label_bill_outcome') }}
 WHERE terminal_class = 'continued' AND CAST(left(session_code, 4) AS INTEGER) % 2 = 1

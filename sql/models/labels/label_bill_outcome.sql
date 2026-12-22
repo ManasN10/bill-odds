@@ -280,8 +280,10 @@ open_check AS (
 
 -- [9] What: final columns, policy_enacted via the surviving bill, and the veto round.
 --     | Why: policy_enacted is the secondary target (D-01). | Edge cases: a chain of
---       incorporations is followed one step; veto_round is 1 before the reconvened session
---       and 2 on or after it (D-31.5).
+--       incorporations is followed one step; an incorporated bill's policy_enacted stays NULL
+--       while its survivor is open, since the survivor may yet be enacted (owner, D-01, D-53);
+--       it counts incorporation only, not identical bills; veto_round is 1 before the
+--       reconvened session and 2 on or after it (D-31.5).
 SELECT
     r.bill_key,
     r.session_code,
@@ -314,6 +316,7 @@ SELECT
     CASE WHEN NOT r.is_open
          THEN CASE WHEN r.explicit_class = 'enacted' THEN 1 ELSE 0 END END AS enacted,
     CASE WHEN NOT r.is_open
+              AND NOT (r.explicit_class = 'incorporated' AND coalesce(sv.is_open, FALSE))
          THEN CASE WHEN r.explicit_class = 'enacted'
                      OR (r.explicit_class = 'incorporated' AND sv.explicit_class = 'enacted')
                    THEN 1 ELSE 0 END END                            AS policy_enacted,
