@@ -485,7 +485,7 @@ written. Numbers come from `scripts/recon/legiscan_profile.py`, which writes
 
 **Queries spent:** 15 in December 2026 (3 dataset-list calls, 12 dataset downloads; the 2020
 dataset was skipped on the second pass because its `dataset_hash` had not changed). The free tier
-allows 30,000 a month.
+allows 10,000 a month (corrected 2026-12-21 from 30,000, D-53).
 
 ### The dataset list
 `getDatasetList&state=VA` returns 32 Virginia sessions from 2008 onward. Each entry has
@@ -591,7 +591,8 @@ gain optional fields in later years: `alt_*` on texts, amendments and supplement
      for nearly every bill (2020: 3,907 of 3,911; 2027: 496 of 497), with its date and `doc_id`.
    * The document itself costs **one `getBillText` query per document**: about 3,000-3,900 per
      regular session for the introduced versions, about 26,000 for 2016-2024. That fits under
-     the 30,000-a-month free tier only if spread over at least two months.
+     the 10,000-a-month free tier only if spread over at least three months (corrected 2026-12-21:
+     the tier is 10,000, not 30,000, which had made it two months, D-53).
    * **`description` is the current summary, not the introduced one.** For 2023, of 770 HB/SB
      with more than one LIS summary version, 326 have a LegiScan `description` that differs from
      the first version; the matching LIS versions are mostly "Passed House of Origin" (468) and

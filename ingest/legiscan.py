@@ -8,7 +8,7 @@ per person and per roll call. Two API calls are all we need:
 * `getDataset&id=<session_id>&access_key=<...>` returns the ZIP, base64-encoded inside JSON.
 
 Query budget (D-28): one list call plus one download per session, about 12 for the whole
-backfill, against a free tier of 30,000 a month. A dataset whose `dataset_hash` equals the one in
+backfill, against a free tier of 10,000 a month. A dataset whose `dataset_hash` equals the one in
 our last manifest line is not downloaded again, so reruns cost only the list call. Every query is
 logged with a running monthly count in `data/raw/legiscan/_queries.jsonl`.
 
