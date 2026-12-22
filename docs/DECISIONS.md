@@ -98,7 +98,12 @@ Use the earliest session whose files are complete and consistent, targeting 2016
   - **Reruns:** an attempt that reached that point cannot be rerun. An earlier attempt that stopped before it can be rerun only with `--after-crash`, after the record is committed and disclosed here, and only with the first attempt's configuration.
   - **On success:** the command appends the result below, then sets `test_run_logged: true`.
   - **Rehearsal:** `--rehearse` runs the same functions with 2025 as the test year, trained on 2016-2024 and refitted from scratch. It writes only to `data/_local/test_rehearsal/`, never sets the flag or writes here, and must reproduce the committed `reports/backtest/2025/metrics.json` byte for byte.
-- **Test run log:** _(the evaluation script appends here)_
+- **Test run log:**
+  - 2026-12-22T16:04:11Z · commit `ba19d8d034b837f75d93227ae2ece35ff0514778` · trained 2016-2025, scored 2026 (`reports/test_2026/summary.md`).
+  - at_filing: beats B3. Brier 0.2167 vs 0.2342, difference [-0.0220, -0.0135]; log loss 0.6213 vs 0.6610, difference [-0.0497, -0.0304].
+  - launch: beats B3. Brier 0.2178 vs 0.2333, difference [-0.0205, -0.0106]; log loss 0.6239 vs 0.6592, difference [-0.0464, -0.0238].
+  - crossover_eve: beats B3. Brier 0.1136 vs 0.1315, difference [-0.0243, -0.0119]; log loss 0.3632 vs 0.4089, difference [-0.0632, -0.0278].
+  - adjournment_eve: beats B3. Brier 0.0415 vs 0.0467, difference [-0.0066, -0.0037]; log loss 0.1594 vs 0.1973, difference [-0.0513, -0.0259].
 
 ### D-07 Political regime handling — decided by owner 2026-12-17 (approved as proposed)
 - **Replaces** the first draft's fixed 5x weight on 2026 for the governor stage.

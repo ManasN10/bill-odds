@@ -11,7 +11,7 @@ backtest_folds: [2019, 2020, 2021, 2022, 2023, 2024, 2025]
 
 # One-time test: used once, after model selection is frozen, then logged in docs/DECISIONS.md (D-06).
 test_session: 2026
-test_run_logged: false                # flipped to true only by the evaluation script that runs the test
+test_run_logged: true                # flipped to true only by the evaluation script that runs the test
 
 # Production model: retrained on every session through 2026, frozen before 2027 day 1.
 production_train_through: 2026

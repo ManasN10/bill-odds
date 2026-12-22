@@ -1,0 +1,24 @@
+{
+ "attempts": [
+  {
+   "commit": "ba19d8d034b837f75d93227ae2ece35ff0514778",
+   "ended_utc": "2026-12-22T16:04:11Z",
+   "logged_utc": "2026-12-22T16:04:11Z",
+   "mode": "test",
+   "results_written": true,
+   "started_utc": "2026-12-22T16:03:30Z",
+   "status": "complete",
+   "target_year": 2026,
+   "test_session_read": true,
+   "versions": {
+    "duckdb": "2.0.1",
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.5",
+    "polars": "2.2.0",
+    "scikit-learn": "1.10.0",
+    "scipy": "1.18.1"
+   }
+  }
+ ],
+ "note": "test_session_read is set to true just before the first query that can return test-session rows, so an attempt that stopped after that point counts as a read. results_written true (or status scored or complete) means the session was scored."
+}
