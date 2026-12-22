@@ -77,8 +77,8 @@ def history_files() -> list[tuple[str, str, Path]]:
     return out
 
 
-def match_action(patterns: list[dict], marker: str, norm: str) -> dict | None:
-    """Return the first pattern that matches a normalized History string, or None.
+def matching_patterns(patterns: list[dict], marker: str, norm: str) -> list[dict]:
+    """Every pattern that matches a normalized History string, in priority order.
 
     `chamber_scope` semantics (the warehouse SQL must copy them exactly):
       * scope "any" or empty: the pattern applies whatever the marker;
@@ -86,17 +86,79 @@ def match_action(patterns: list[dict], marker: str, norm: str) -> dict | None:
         marker must be one of them;
       * a row with NO marker (new-era governor rows such as "Approved by Governor-Chapter 5")
         matches every scope. Without this rule new-era enactments would match nothing.
-    Patterns are tried in `priority` order; the first match wins. A row with a `not_pattern`
-    matches only when that second regex does NOT match: DuckDB's regex engine (RE2) has no
-    lookahead, so exclusions are written as their own column.
+    A row with a `not_pattern` matches only when that second regex does NOT match: DuckDB's
+    regex engine (RE2) has no lookahead, so exclusions are written as their own column.
     """
+    out = []
     for p in patterns:
         scope = p["chamber_scope"]
         if marker and scope not in ("any", "") and marker not in scope:
             continue
         if p["_re"].search(norm) and not (p["_not"] and p["_not"].search(norm)):
-            return p
-    return None
+            out.append(p)
+    return out
+
+
+def match_action(patterns: list[dict], marker: str, norm: str) -> dict | None:
+    """The pattern that classifies a string: the first match by `priority`, or None."""
+    hits = matching_patterns(patterns, marker, norm)
+    return hits[0] if hits else None
+
+
+# What a pattern decides. Two patterns that match the same string but disagree on any of these
+# make the priority order matter, so their overlap needs a reviewed winner (D-35, D-53).
+OUTCOME_FIELDS = ("event_type", "milestone", "terminal_class")
+
+
+def outcome(p: dict) -> str:
+    return "/".join(p[f] for f in OUTCOME_FIELDS)
+
+
+def overlap_combinations(
+    patterns: list[dict], strings: list[tuple[str, str]]
+) -> dict[str, dict[str, str]]:
+    """The overlaps where priority order decides the classification, keyed by priorities.
+
+    For each (marker, normalized) string, the matching patterns form a combination (their
+    priorities, in order). Only combinations whose patterns disagree on event type, milestone
+    or terminal class are kept. Each gets its winner, every member's outcome, which fields
+    differ, and one example string (the smallest, so the choice is deterministic).
+    """
+    out: dict[str, dict[str, str]] = {}
+    for marker, norm in sorted(set(strings)):
+        hits = matching_patterns(patterns, marker, norm)
+        differs = [f for f in OUTCOME_FIELDS if len({p[f] for p in hits}) > 1]
+        if not differs:
+            continue
+        key = "|".join(p["priority"] for p in hits)
+        if key in out:
+            continue  # strings are sorted, so the first example kept is the smallest
+        out[key] = {
+            "priorities": key,
+            "winner_priority": hits[0]["priority"],
+            "winner_outcome": outcome(hits[0]),
+            "members": "; ".join(f"{p['priority']}:{outcome(p)}" for p in hits),
+            "differs_in": ",".join(differs),
+            "example": f"{marker} {norm}".strip(),
+        }
+    return out
+
+
+def committed_strings() -> list[tuple[str, str]]:
+    """(marker, normalized) pairs from the committed vocabulary, docs/recon/action_strings.csv.
+
+    It holds derived strings only, so CI can check the patterns without any raw LIS file.
+    """
+    with (RECON_DIR / "action_strings.csv").open(newline="") as fh:
+        return [(r["marker"], r["normalized"]) for r in csv.DictReader(fh)]
+
+
+def warehouse_strings(con) -> list[tuple[str, str]]:
+    """(marker, normalized) pairs from the warehouse: every History string of every session.
+
+    The SQL normalizer agrees with `normalize` on every string (tests/test_labels.py).
+    """
+    return con.execute("SELECT DISTINCT marker, normalized_text FROM stg_action_match").fetchall()
 
 
 def load_patterns() -> list[dict]:
