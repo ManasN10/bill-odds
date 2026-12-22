@@ -76,6 +76,7 @@ Use the earliest session whose files are complete and consistent, targeting 2016
 - **Backtest:** rolling origin. For each fold year 2019–2025, train on all earlier sessions and predict that year. These folds choose the model, hyperparameters, recency half-life and calibrator.
 - **Test:** 2026 is scored once, after selection is frozen, by `model/evaluate.py --run-test`. The script sets `test_run_logged: true` in `config/splits.yaml` and appends the results here.
 - **Production:** the production model is retrained through 2026 and frozen as v1.0.0 before Jan 13.
+- **What has been seen of 2026 (disclosed by the owner, 2026-12-22).** Aggregate 2026 outcomes (bills passed, enacted and vetoed) were seen in the Phase 0 data checks and are quoted in D-08 and `docs/RECON.md`. A copy in comments in `config/political_context.yaml` was deleted on 2026-12-22. No model, baseline or tuning step has read 2026: `model/splits.py` refuses it outside the one-time test (D-54). From now until the test is logged, no modeling choice may cite 2026 outcomes.
 - **Test run log:** _(the evaluation script appends here)_
 
 ### D-07 Political regime handling — decided by owner 2026-12-17 (approved as proposed)
@@ -88,6 +89,7 @@ Use the earliest session whose files are complete and consistent, targeting 2016
 
 ### D-08 Governor-stage model — decided, revisit after the backtest
 Vetoes are rare under unified government: 4 in 2020, none in 2021 Special Session I, 31 in 2026 out of about 1,156 bills. So the governor stage defaults to an L2-regularized logistic regression with regime interactions. LightGBM must beat it on backtest log loss to replace it.
+- **Amended by the owner (2026-12-22).** The 2026 figure above was seen in the Phase 0 checks (D-06 discloses it); it is not a basis for the choice. The governor model is chosen on the 2019-2025 backtest folds only, and no modeling choice may cite 2026 outcomes until the test is logged.
 
 ### D-09 Snapshots and provenance — decided
 - **What a snapshot is:** each pipeline run that changes forecasts writes one compact CSV snapshot to the `audit-log` branch, gzipped and about 40 KB.
@@ -719,6 +721,48 @@ Before the model is built on it, the warehouse gets five guards. Each was shown 
   - **Limits.** Lineage sees the columns inside selected expressions, window PARTITION BY and ORDER BY included. It misses columns used only in JOIN or ASOF conditions, WHERE, HAVING, QUALIFY, GROUP BY, IN subqueries or named WINDOW clauses. One such filter-only input today is the current title, which decides `dim_bill.is_in_scope` (budget bills) and so filters the bills some features count. The as-of replays cover these paths. Column types come from the local warehouse, so the test skips where there is none.
 - **5. Corrections.** LegiScan's free tier is 10,000 queries a month, not 30,000 (legiscan.com/legiscan, checked 2026-12-21). D-20, D-28, `docs/RECON.md` (whose text-backfill estimate becomes three months, not two) and `ingest/legiscan.py` are corrected. The backfill's roughly 12 queries are far inside either figure.
 
+### D-54 The evaluation frame and the three baselines — decided 2026-12-21 (Phase 3)
+- **Splits (`model/splits.py`, D-05, D-06).** The rolling-origin folds 2019-2025 each train on every session from 2016 up to the year before.
+  - **Test session.** `fold_frame`, the one function that reads forecast rows and labels for fitting or scoring, refuses 2026 and the live 2027. `one_time_test_fold` alone opens 2026; it refuses once `test_run_logged` is true. A test fails if any module other than `model/splits.py` and the future `model/evaluate.py` names it or the flag that lets a frame include 2026.
+  - **Sources.** `config/splits.yaml` gains `lis_first_session: 2023`. `fold_frame` checks `dim_bill.source` for every session up to the latest one asked for, not only the frame's own: the prior-rate features read earlier sessions' labels (D-46). So the LegiScan copy of 2023-2024 (overlap check only, D-28) stops any frame, even one of 2025 alone; tests plant one to prove it. Each fold carries `label_source`; folds 2019-2022 are reported as LegiScan-sourced.
+  - **Not features.** A frame carries keys, checkpoint flags and labels next to the features; `KEY_COLUMNS`, `CHECKPOINT_FLAGS` and `LABEL_COLUMNS` name them, so no model fits on them.
+  - **Preprocessing.** Anything fitted is fitted on a fold's training frame only; for the baselines, their rate tables.
+- **Checkpoints (D-10, made exact).** Each counts only bills open then (forecast rows exist only while open, D-46). The flags come from the registered calendar features, so the scheduled end as known on the day is defined once (`sql/macros/calendar.sql`), never the realized end (D-43):
+  - `at_filing`: each bill's first forecast row;
+  - `launch`: `session_day = 0`, the day before day 1;
+  - `crossover_eve`: `days_to_crossover = 1`, the data behind the forecast published on crossover morning;
+  - `adjournment_eve`: `days_to_adjournment = 1`. 2021's end was revised on Feb 4 to Feb 27, so its eve is Feb 26; 2020's is Mar 6 (scheduled Mar 7, realized Mar 12). Tests check both.
+  - A checkpoint flagged on two dates in one session stops the frame. That could happen only if a revision came after the old eve; which eve counts would then need a decision.
+  - Bills scored per fold (2019-2025): at filing 983-2,826; at launch 713-1,962; crossover eve 867-1,975; adjournment eve 575-1,116.
+- **Baselines (`model/baselines.py`).** Rate tables fitted per fold on its training sessions, without recency weights (those belong to the real models, D-07). Each bill counts once in a cell, never once per day.
+  - **B1** is the share of training bills enacted among bills with forecast rows (in-scope carryovers resolved before day 1 are never forecast, D-24). One rate at every checkpoint, by definition.
+  - **B2** is P(enacted | current_stage, is_short_session). **B3** is P(enacted | current_stage, patron_is_majority, patron_matches_governor_party, unified_government).
+  - **At each checkpoint, B2 and B3 count the training bills open at that checkpoint** (found by the leakage audit). The first version pooled every bill ever in a cell, which is the wrong population late in a session. Most bills leave stage 0 quickly, but those still there on crossover eve nearly all die. The pooled stage-0 rate made 2025's B2 worse than B1 at crossover eve.
+  - **Smoothing: imaginary bills at a prior rate, (k + 2 prior) / (n + 2).**
+    - Pooled B1 and B2 use Laplace (prior 0.5).
+    - A pooled B3 cell uses its stage's pooled rate.
+    - At a checkpoint, a B2 cell's prior is the cell's pooled rate. A B3 cell's prior is its stage's rate at the same checkpoint, which in turn has the stage's pooled rate as its prior.
+    - So a regime never seen at a checkpoint gets its stage's rate there. Examples: every 2020 bill (no unified government before 2020), and in 2022 two new House cells, majority patrons of the governor's party in a divided government and minority patrons of the other party. The report counts such bills (`n_unseen_cell`).
+  - **Baseline 2 for the live skeleton** (`--fit`, D-51) is the pooled table from the same code. `model/priors/baseline2.csv` is byte-identical.
+- **Scores** (`model/metrics.py`, `reports/backtest/baselines.md` and `.csv`, written by `--backtest` and checked byte for byte by a test): Brier score, log loss and AUC per fold, checkpoint and baseline, then the mean over folds with the Brier skill score against B1. The bootstrap intervals, ECE and reliability diagrams come with `model/evaluate.py`.
+- **Results** (mean Brier over the 7 folds; lower is better):
+
+  | Checkpoint | B1 | B2 | B3 |
+  |---|---:|---:|---:|
+  | at filing | 0.2464 | 0.2464 | 0.2404 |
+  | launch | 0.2485 | 0.2479 | 0.2430 |
+  | crossover eve | 0.2674 | 0.1351 | 0.1324 |
+  | adjournment eve | 0.3419 | 0.0916 | 0.0875 |
+
+  - **Early checkpoints.** At filing and launch nearly every bill is at stage 0, so B2 is B1 in all but name. B3's regime cells help a little (Brier skill 0.02) and lose to B1 at filing in the 2020, 2022 and 2023 folds. This is where a real model has the most to add.
+  - **Late checkpoints.** On adjournment eve most open bills await the governor's action or final votes (base rate 0.78-0.97), so stage does most of the work. 2024 and 2025 are the hardest years (B3 Brier 0.18 and 0.17), when the governor vetoed 201 and 195 bills, against 0-49 a year in 2016-2023 (`label_bill_outcome.is_vetoed`). That is the governor stage D-08 models separately.
+- **Row weights for the stage models: decided by the owner (2026-12-22), option (a).**
+  - **The problem** (leakage audit). The first plan gave each (bill, stage model, current stage) a total weight of 1, each row getting 1 ÷ that bill's rows at that stage. That count depends on when the bill leaves the stage, which is future information. Weighted fitting then estimates E[wY | X] / E[w | X], not P(Y | X), whenever the length of a stay relates to the outcome given X_t, and it does: stalled bills die. Live scoring weighs every open bill-day the same.
+  - **Decision.** Every bill-day row gets equal weight, times the session recency weight (D-07). No weight may depend on a bill's future. The stage models (§3.4) add the test `test_row_weight_unchanged_when_future_rows_removed`.
+  - **Bills, not rows.** Bill-days from one bill are not independent, so every bootstrap resamples whole bills (in companion clusters, D-10), never rows, and every report gives the number of bills next to the number of rows.
+- **2026 figures in config: decided by the owner (2026-12-22).** The 2026 governor-stage comments (vetoes, amendments, approvals) are deleted from `config/political_context.yaml`, not moved. D-06 discloses what was seen of 2026, and D-08 is amended: the governor model is chosen on the 2019-2025 folds only.
+- **Noted, not changed (from the same audit).** `patron_is_majority` uses the session's majority on prefile days before control was settled (2018: a tied House seat decided by lot on 2018-01-04; 2022: recounts into December 2021). The effect is small, and 2027 has no such case. To check in the §3.4 feature review.
+
 ## Log
 _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-14 · D-05 · Filled in from Phase 0: LIS has no files before 2023; Options A and B recorded; owner to choose. · Phase 0 recon
@@ -773,3 +817,6 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-21 · D-53 · Hardening, checks only: pattern-overlap test with a reviewed list of 68 combinations (3 change labels), 5 dbt unit tests for label paths no bill has taken, enforced contracts on the outcome label, the features and the four marts, a sqlglot column-lineage test with 58 reviewed raw columns and 4 reviewed label-column uses; every warehouse hash unchanged (36 relations). LegiScan free tier corrected to 10,000 a month (D-20, D-28, RECON). Seven dates in D-50 to D-52 and the log, written as 2026-12-22 (UTC), corrected to 2026-12-21 (Eastern, the project's display zone). · owner reviewed and approved all 68 overlap combinations, 1140 over 1540 included (a reprint only follows a chapter); owner decided `policy_enacted` is NULL while a survivor is unresolved, incorporation only for now (D-01; built first in Phase 3)
 - 2026-12-21 · D-43 · Owner spot-check of the 10 sample labels against the LIS bill pages: all 10 match. 20201 SB364's last action is "Tabled in Rules" on 2020-02-27; its resolution date 2020-03-12 is the realized 2020 adjournment, as intended (implicit death at the deadline). · owner
 - 2026-12-21 · D-01, D-53 · Built: `policy_enacted` is NULL while the bill or the survivor it was incorporated into is open (incorporation only). New build assertion; the unit test expects NULL. Rebuild on frozen bronze: all 36 relations hash the same. · owner decision, built
+- 2026-12-21 · D-54 · New: the folds and the test-session guard (`model/splits.py`, `lis_first_session` in `config/splits.yaml`, a source check over every session up to the frame's), the four checkpoints made exact from the calendar features (2021's adjournment eve is Feb 26), and B1-B3 scored on the seven folds at every checkpoint, B2 and B3 fitted on the bills open at the same checkpoint (`reports/backtest/baselines.md`). Baseline 2's committed table is unchanged. The leakage audit's row-weight question went to the owner.
+- 2026-12-22 · D-54 · Owner: stage-model rows get equal weight per bill-day times the session recency weight, never a weight that depends on a bill's future; bootstraps resample whole bills, never rows, and reports give bills next to rows. · owner
+- 2026-12-22 · D-06, D-08, D-54 · Owner: the 2026 governor-stage comments are deleted from `config/political_context.yaml`; D-06 discloses that aggregate 2026 outcomes were seen in the Phase 0 checks (quoted in D-08 and `docs/RECON.md`) and that no model, baseline or tuning step has read 2026; until the test is logged no modeling choice may cite 2026 outcomes, and D-08's governor model is chosen on the 2019-2025 folds only. · owner

@@ -2,6 +2,8 @@
 # requires a decision record (docs/DECISIONS.md).
 
 first_training_session: 2016          # 2016-2022 come from LegiScan datasets, 2023+ from LIS (D-05 Option B, D-28)
+lis_first_session: 2023               # sessions before this come from LegiScan; this and later from LIS. The
+                                      # LegiScan copy of 2023-2024 served the overlap check only, never a model (D-28)
 
 # Rolling-origin backtest: for each fold year S, train on sessions < S and predict S.
 # Folds are used for model selection, hyperparameters, recency half-life and calibration fitting.
