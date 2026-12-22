@@ -1,0 +1,76 @@
+# Plain-English explanations of a forecast's main factors (model/explain.py, D-55).
+#
+# Each group gathers correlated features, so the top factors are not near-duplicates (the committee's
+# record counts as one). `up` is shown when the group raises the forecast, `down`
+# when it lowers it. Placeholders in braces are filled with the bill's values; a template whose
+# value is missing falls back to `fallback`. Wording is neutral: no adjectives about parties or
+# people, and no advice (invariant 7).
+
+note: >-
+  These effects are approximate. Each shows how much the forecast moves when one group of
+  factors is left out, so they do not add up exactly to the forecast.
+
+groups:
+  stage:
+    features: [current_stage, days_in_stage]
+    up: "Where it stands: it has {stage_name} ({days_in_stage} at this step)."
+    down: "Where it stands: it has {stage_name} ({days_in_stage} at this step)."
+    fallback: "How far it has moved so far."
+  committee:
+    features: [committee_family, committee_prior_kill_rate, committee_prior_no_vote_death_rate]
+    up: "Its committee ({committee}) stopped about {kill_rate}% of the bills referred to it in the two previous sessions."
+    down: "Its committee ({committee}) stopped about {kill_rate}% of the bills referred to it in the two previous sessions."
+    fallback: "The committee that holds it, and how that committee has handled bills before."
+  committee_workload:
+    # Kept apart from `committee` so a push from a busy committee is not explained by the
+    # committee's past kill rate (the owner's decision, D-55).
+    features: [committee_backlog_as_of_d, committee_congestion]
+    up: "{workload_text}"
+    down: "{workload_text}"
+    fallback: "How many bills the committee that holds it has open."
+  subcommittee:
+    features: [subcommittee_recommendation]
+    up: "{subcommittee_text}"
+    down: "{subcommittee_text}"
+    fallback: "Whether a subcommittee has made a recommendation on it."
+  money_committee:
+    features: [rereferred_to_money_committee, pending_in_money_committee]
+    up: "{money_text}"
+    down: "{money_text}"
+    fallback: "Whether it has been sent to a money committee."
+  votes:
+    features: [last_vote_margin, min_margin_to_date, n_close_votes, floor_vote_count]
+    up: "Its most recent recorded vote had {last_vote_pct}% in favor."
+    down: "Its most recent recorded vote had {last_vote_pct}% in favor."
+    fallback: "It has no recorded vote yet."
+  activity:
+    features: [total_events_to_date, events_last_7d, amendment_count, reported_with_substitute]
+    up: "Recorded action on it in the past week: {events_last_7d_text}."
+    down: "Recorded action on it in the past week: {events_last_7d_text}."
+    fallback: "How much recorded action it has had."
+  calendar:
+    features: [session_day, frac_of_session, phase, days_to_crossover, days_to_committee_deadline,
+               days_to_adjournment, is_short_session, session_allows_continuation]
+    up: "Where the session's calendar stands ({days_to_crossover_text})."
+    down: "Where the session's calendar stands ({days_to_crossover_text})."
+    fallback: "Where the session's calendar stands."
+  introduction:
+    features: [is_prefiled, days_since_introduction]
+    up: "It was {prefiled_text}, {days_since_introduction} ago."
+    down: "It was {prefiled_text}, {days_since_introduction} ago."
+    fallback: "When it was introduced."
+  chamber:
+    features: [is_senate_bill]
+    up: "It started in the {chamber}."
+    down: "It started in the {chamber}."
+    fallback: "The chamber it started in."
+  patron_record:
+    features: [patron_prior_pass_rate, patron_bills_this_session]
+    up: "Its chief patron's bills became law at a rate of about {patron_rate}% in the two previous sessions."
+    down: "Its chief patron's bills became law at a rate of about {patron_rate}% in the two previous sessions."
+    fallback: "Its chief patron's record with earlier bills."
+  political_position:
+    features: [patron_party, patron_is_majority, patron_matches_governor_party, unified_government]
+    up: "Its chief patron {majority_text} and {governor_text}."
+    down: "Its chief patron {majority_text} and {governor_text}."
+    fallback: "Its chief patron's party position in the chamber and relative to the governor."
