@@ -43,7 +43,7 @@ STAGE_LABELS = {
     1: "Reported from committee",
     2: "Passed one chamber",
     3: "Passed both chambers",
-    4: "Signed into law",
+    4: "Became law",
 }
 
 

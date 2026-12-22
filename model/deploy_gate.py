@@ -42,18 +42,18 @@ from ingest.archive_sync import (
     archived_files,
     manifest_lines,
 )
-from model.publish import EASTERN
+from model.publish import eastern_date
 
 DEPLOY_PREFIX = "_deploys/"
 log = logging.getLogger("model.deploy_gate")
 
 
-def fingerprint(commit: str, archive: dict[str, str], eastern_date: dt.date) -> str:
+def fingerprint(commit: str, archive: dict[str, str], day: dt.date) -> str:
     """SHA-256 over the commit, the archived versions (path and hash) and the Eastern date."""
     payload = {
         "commit": commit,
         "archive": sorted(f"{path} {sha}" for path, sha in archive.items()),
-        "eastern_date": eastern_date.isoformat(),
+        "eastern_date": day.isoformat(),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
@@ -73,7 +73,7 @@ def current_fingerprint(now: dt.datetime | None = None) -> str:
     now = now or dt.datetime.now(dt.UTC)
     path = settings.manifest_path()
     lines = manifest_lines(path.read_text(encoding="utf-8")) if path.exists() else set()
-    return fingerprint(current_commit(), archived_files(lines), now.astimezone(EASTERN).date())
+    return fingerprint(current_commit(), archived_files(lines), eastern_date(now))
 
 
 def marker_key(fp: str) -> str:

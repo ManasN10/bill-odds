@@ -171,9 +171,9 @@ def test_gate_deploys_once_then_exits_early_until_new_data_arrives(raw, monkeypa
     archive(raw, "Bills", "20261218T004425Z", b"v1\n")
     store = MemoryStore()
 
-    def decision() -> dict[str, str]:
+    def decision(*flags: str) -> dict[str, str]:
         out.write_text("")
-        assert gate.main(["check"], store=store) == 0
+        assert gate.main(["check", *flags], store=store) == 0
         return dict(line.split("=", 1) for line in out.read_text().split())
 
     first = decision()
@@ -187,7 +187,14 @@ def test_gate_deploys_once_then_exits_early_until_new_data_arrives(raw, monkeypa
     assert decision()["deploy"] == "false"
     archive(raw, "Bills", "20261218T130700Z", b"v2\n")
     assert decision()["deploy"] == "true"
-    assert gate.main(["check", "--force"], store=store) == 0
+
+    # --force deploys inputs that were already deployed, and says so.
+    third = decision()
+    assert gate.main(["mark", "--url", "https://x.vercel.app", "--fingerprint",
+                      third["fingerprint"]], store=store) == 0  # fmt: skip
+    assert decision()["deploy"] == "false"
+    forced = decision("--force")
+    assert (forced["deploy"], forced["reason"]) == ("true", "forced")
 
 
 def test_ci_pull_refuses_to_start_from_an_empty_bucket(raw):
@@ -196,3 +203,13 @@ def test_ci_pull_refuses_to_start_from_an_empty_bucket(raw):
     archive(raw, "Bills", "20261218T004425Z", b"v1\n")
     assert sync.main(["push"], store=store) == 0
     assert sync.main(["pull", "--expect-archive"], store=store) == 0
+
+
+def test_eastern_date_follows_daylight_time():
+    """00:30 EDT on July 1 is 04:30 UTC; a fixed UTC-5 offset would still say June 30."""
+    from model.publish import eastern_date
+
+    summer = dt.datetime(2027, 7, 1, 4, 30, tzinfo=dt.UTC)
+    winter = dt.datetime(2027, 1, 13, 4, 30, tzinfo=dt.UTC)  # 23:30 EST on Jan 12
+    assert eastern_date(summer) == dt.date(2027, 7, 1)
+    assert eastern_date(winter) == dt.date(2027, 1, 12)

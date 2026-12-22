@@ -50,6 +50,27 @@ class BillScore:
     trajectory: list[tuple[str, float]] = field(default_factory=list)  # (ISO date, p)
 
 
+class NoRateError(ValueError):
+    """An open bill sits in a (session length, stage) cell the model has no rate for."""
+
+
+def rate_for(rates: dict[tuple[bool, int], float], is_short: bool, stage: int, bill: str) -> float:
+    """Baseline 2's rate for one bill, or an error that names the bill.
+
+    The rates cover stages 0-3. An open bill at stage 4 (a chapter, yet not resolved) means the
+    outcome label and the event log disagree, which a person must look at (invariant 9). A bare
+    KeyError would stop the run without saying which bill or why.
+    """
+    try:
+        return rates[(bool(is_short), int(stage))]
+    except KeyError:
+        raise NoRateError(
+            f"{bill}: no Baseline 2 rate for stage {stage} "
+            f"(is_short_session={bool(is_short)}); rates cover stages 0-3, so an open bill here "
+            "means its outcome label and its events disagree"
+        ) from None
+
+
 def live_session_code(splits_path: Path = SPLITS_YAML) -> str:
     """The live regular session, e.g. 2027 -> '20271'."""
     return f"{int(yaml.safe_load(splits_path.read_text())['live_session'])}1"
@@ -100,13 +121,13 @@ def score_session(
            WHERE session_code = ? AND snapshot_date <= ? ORDER BY bill_key, snapshot_date""",
         [session_code, as_of],
     ).fetchall():
-        history.setdefault(key, []).append((d.isoformat(), rates[(bool(is_short), int(stage))]))
+        history.setdefault(key, []).append((d.isoformat(), rate_for(rates, is_short, stage, key)))
 
     scores = []
     for key, number, terminal in bills:
         stage = stages.get(key, 0)
         is_open = terminal == "open"
-        p = rates[(bool(short), stage)] if is_open else None
+        p = rate_for(rates, short, stage, number) if is_open else None
         trajectory = history.get(key, [])
         if is_open and (not trajectory or trajectory[-1][0] != as_of.isoformat()):
             trajectory = [*trajectory, (as_of.isoformat(), p)]

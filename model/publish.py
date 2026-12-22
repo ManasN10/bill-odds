@@ -34,6 +34,7 @@ import logging
 import shutil
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import duckdb
 import jsonschema
@@ -51,7 +52,9 @@ MANIFEST_JSONL = REPO_ROOT / "data" / "raw" / "_manifest.jsonl"
 CONTRACTS_DIR = REPO_ROOT / "contracts" / "web"
 CALENDAR_YAML = REPO_ROOT / "config" / "session_calendar.yaml"
 SITE_YAML = REPO_ROOT / "config" / "site.yaml"
-EASTERN = dt.timezone(dt.timedelta(hours=-5))  # only used to pick "today" for upcoming hearings
+# LIS dates are Eastern calendar dates. The real zone, not a fixed UTC-5: from March to November
+# (daylight time) a fixed offset would put the date change an hour late every night.
+EASTERN = ZoneInfo("America/New_York")
 
 CHAMBERS = {"H": "House", "S": "Senate"}
 # Reader-facing names for the calendar keys in config/session_calendar.yaml.
@@ -74,6 +77,11 @@ SUMMARY_ORDER = {"introduced": 0, "passed_house": 1, "passed_senate": 1, "passed
 PATRON_ROLES = ("chief_patron", "chief_co_patron", "co_patron")
 
 log = logging.getLogger("model.publish")
+
+
+def eastern_date(now: dt.datetime) -> dt.date:
+    """Today's Eastern calendar date for a UTC time: the day upcoming hearings are counted from."""
+    return now.astimezone(EASTERN).date()
 
 
 # ---------------------------------------------------------------- reading
@@ -240,7 +248,7 @@ def build_payloads(
     pats = patrons(con, session_code)
     sums = summaries(con, session_code)
     comms = current_committees(con, session_code, as_of)
-    hearings = next_hearings(con, session_code, now.astimezone(EASTERN).date())
+    hearings = next_hearings(con, session_code, eastern_date(now))
 
     payloads: dict[str, wc.Contract] = {}
     rows = []

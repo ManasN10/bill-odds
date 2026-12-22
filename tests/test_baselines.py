@@ -66,3 +66,32 @@ def test_every_live_bill_is_scored_and_resolved_bills_have_no_probability(wareho
             assert s.trajectory[-1] == (as_of.isoformat(), s.p_law)
         else:
             assert s.p_law is None
+
+
+def test_an_open_bill_past_the_rated_stages_fails_with_its_name():
+    """A stage-4 open bill means the label and the events disagree: stop, and say which bill."""
+    import duckdb
+
+    from model.score_live import NoRateError
+
+    con = duckdb.connect()
+    con.execute("""CREATE TABLE dim_session AS SELECT '20271' AS session_code,
+                   DATE '2027-01-20' AS data_through_date, 46 AS scheduled_length_days""")
+    con.execute("""CREATE TABLE fact_bill_event AS SELECT '20271:HB7' AS bill_key,
+                   '20271' AS session_code, DATE '2027-01-19' AS event_date, 'M4' AS milestone""")
+    con.execute("""CREATE TABLE dim_bill AS SELECT '20271:HB7' AS bill_key, 'HB7' AS bill_number,
+                   '20271' AS session_code, TRUE AS is_in_scope""")
+    con.execute("""CREATE TABLE label_bill_outcome AS SELECT '20271:HB7' AS bill_key,
+                   'open' AS terminal_class""")
+    con.execute("""CREATE TABLE feat_bill_day (bill_key VARCHAR, session_code VARCHAR,
+                   snapshot_date DATE, current_stage INT, is_short_session BOOLEAN)""")
+    rates = {(s, st): 0.5 for s in (True, False) for st in range(4)}
+    with pytest.raises(NoRateError, match="HB7: no Baseline 2 rate for stage 4"):
+        score_session(con, "20271", rates)
+
+
+def test_enacted_stage_label_fits_every_route_to_law():
+    """Stage 4 covers a signature, no action by the governor, and a veto override alike."""
+    from model.web_contract import STAGE_LABELS
+
+    assert STAGE_LABELS[4] == "Became law"
