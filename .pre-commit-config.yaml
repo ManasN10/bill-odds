@@ -17,7 +17,7 @@ repos:
         entry: uv run --frozen python scripts/gen_data_dictionary.py --check
         language: system
         pass_filenames: false
-        files: ^(ingest/contracts/|ingest/(sources|to_parquet|validate)\.py|scripts/gen_data_dictionary\.py|docs/DATA_DICTIONARY\.md)
+        files: ^(ingest/contracts/|ingest/(sources|to_parquet|validate)\.py|model/feature_registry\.yaml|scripts/gen_data_dictionary\.py|docs/DATA_DICTIONARY\.md)
       # D-51: contracts/web/ (schemas and examples) must match model/web_contract.py.
       - id: web-contracts-current
         name: web contracts are current

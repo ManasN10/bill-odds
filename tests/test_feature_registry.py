@@ -8,6 +8,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +35,10 @@ def active_features() -> list[str]:
     return [f["name"] for f in REGISTRY["features"] if f["status"] == "active"]
 
 
+def derived_features() -> list[str]:
+    return [f["name"] for f in REGISTRY["features"] if f["status"] == "derived"]
+
+
 def excluded_features() -> list[str]:
     return [f["name"] for f in REGISTRY["features"] if f["status"] == "excluded"]
 
@@ -51,7 +56,7 @@ def test_every_entry_has_the_required_fields():
     for f in REGISTRY["features"]:
         missing = REQUIRED_FIELDS - f.keys()
         assert not missing, f"{f.get('name')}: missing {sorted(missing)}"
-        assert f["status"] in ("active", "excluded"), f["name"]
+        assert f["status"] in ("active", "derived", "excluded"), f["name"]
         assert f["type"] in ("int", "float", "bool", "category"), f["name"]
         assert set(f["source_fields"]) == SOURCES, f"{f['name']}: source_fields per source"
 
@@ -79,6 +84,40 @@ def test_active_features_have_a_source_in_every_era():
 
 def test_no_active_feature_is_forbidden():
     assert forbidden_hits(active_features()) == []
+
+
+def test_derived_features_are_functions_of_active_features_by_a_named_function():
+    # A derived feature is as point-in-time as its inputs only if every input is active (a
+    # feat_bill_day column checked by the leakage tests) and one function computes it.
+    from model import matrix as mx
+
+    active = set(active_features())
+    for f in REGISTRY["features"]:
+        if f["status"] != "derived":
+            continue
+        assert f.get("derived_from"), f"{f['name']}: no inputs listed"
+        assert set(f["derived_from"]) <= active, f"{f['name']}: an input is not active"
+        module, func = f["computed_by"].split()
+        assert module == "model/matrix.py" and hasattr(mx, func), f["name"]
+        assert forbidden_hits([f["name"]]) == []
+    # The expression reads exactly the inputs the registry lists, and nothing else.
+    entry = next(f for f in REGISTRY["features"] if f["name"] == mx.CONGESTION)
+    assert sorted(set(mx.congestion_expr().meta.root_names())) == sorted(entry["derived_from"])
+    # The model's optional inputs are exactly the derived features.
+    extra = {x.name for x in mx.active_features(congestion=True)} - active
+    assert extra == set(derived_features()) == {mx.CONGESTION}
+
+
+def test_an_unregistered_derived_feature_cannot_reach_a_model(tmp_path):
+    from model import matrix as mx
+
+    registry = {k: v for k, v in REGISTRY.items()}
+    registry["features"] = [f for f in REGISTRY["features"] if f["status"] != "derived"]
+    path = tmp_path / "registry.yaml"
+    path.write_text(yaml.safe_dump(registry))
+    mx.active_features(path)  # without the ratio: fine
+    with pytest.raises(ValueError, match="not registered"):
+        mx.active_features(path, congestion=True)
 
 
 def test_the_canary_name_is_forbidden():
@@ -134,6 +173,7 @@ def test_feature_table_columns_equal_the_active_registry(warehouse):
     keys = REGISTRY["keys"]
     assert cols[: len(keys)] == keys
     assert sorted(cols[len(keys) :]) == sorted(active_features())
+    assert set(cols) & set(derived_features()) == set()  # derived values are never stored
 
 
 def test_no_feature_table_column_is_forbidden_or_excluded(warehouse):

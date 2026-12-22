@@ -54,6 +54,7 @@ Every table in the **bronze** layer, the first layer of the warehouse: one table
 - [`legiscan_roll_calls`](#legiscan_roll_calls)
 - [`legiscan_votes`](#legiscan_votes)
 - [`legiscan_people`](#legiscan_people)
+- [Model features](#model-features)
 
 ## LIS tables
 
@@ -663,3 +664,45 @@ Every person in the session's dataset, with party, chamber and district. The par
 | `state_id` | int64 |  | legiscan | LegiScan state id. |
 | `suffix` | string |  | legiscan | Name suffix. |
 | `votesmart_id` | int64 |  | legiscan | Vote Smart id (0 if none). |
+
+## Model features
+
+The stage models' inputs, from `model/feature_registry.yaml`. Each row of the feature table `feat_bill_day` is one bill on one day d, keyed by `bill_key`, `session_code`, `snapshot_date`, and every value is as of the end of d (invariant 1). An **active** feature is a column of that table; a **derived** feature is computed in Python from active features of the same row, by the one function named, for history and live alike. 23 candidate features are excluded; the registry gives each one's reason.
+
+| feature | status | type | meaning | as of d |
+|---|---|---|---|---|
+| `session_day` | active | int | Days since day 1, counting day 1 as 1; 0 is the day before day 1, negative during prefiling, and it keeps counting after adjournment. | snapshot date and the scheduled day 1, known in advance. |
+| `frac_of_session` | active | float | session_day / the scheduled length as of d (30, 46 or 60 days; 2021 from Feb 4, day 1 to the revised end, 48). | scheduled length known on d (macro scheduled_length_as_of, D-49). |
+| `phase` | active | category | prefile (before day 1), session (to the scheduled adjournment), governor (after it, before the reconvened session), reconvened (from the reconvened session). | scheduled adjournment as known on d (D-43, D-49), never the realized one. The reconvened date read here is the realized one, but it is the sixth Wednesday after adjournment and differs from a scheduled derivation only on days after the realized adjournment, when it was already fixed (2020, 2021; audit 2026-12-20, D-49). |
+| `days_to_crossover` | active | int | Scheduled crossover date minus d; negative once passed. | scheduled date from the DLS calendar. |
+| `days_to_committee_deadline` | active | int | Scheduled committee action deadline minus d; the scheduled adjournment as of d for a session with no such deadline (2021). | scheduled dates as known on d (D-49). |
+| `days_to_adjournment` | active | int | Scheduled adjournment as of d (dim_session.scheduled_adjournment_date, or revised_adjournment_date from schedule_revised_on) minus d. | the end printed on day 1, or a revision once public, never the realized one (D-43, D-49). |
+| `is_short_session` | active | bool | Scheduled length under 60 days (odd years). | constitutional, known in advance. |
+| `session_allows_continuation` | active | bool | Bills may be continued to the next session (even years). | constitutional, known in advance. |
+| `is_prefiled` | active | bool | The bill existed before day 1. | static at introduction. |
+| `days_since_introduction` | active | int | d minus the day the bill first appeared (introduction date or first event, whichever is earlier). | static at introduction. |
+| `is_senate_bill` | active | bool | Chamber of origin is the Senate (SB). | static. |
+| `current_stage` | active | int | Highest milestone reached by d, 0-4 (M1 cleared a committee, M2 passed a chamber, M3 enrolled, M4 enacted). | running maximum over events with event_date <= d (ASOF). |
+| `days_in_stage` | active | int | d minus the first date the current stage was reached (the first appearance for stage 0). | dates of events on or before d. |
+| `total_events_to_date` | active | int | Count of the bill's counted events (counted_event_types above) dated on or before d. | running total, ASOF on event_date <= d. |
+| `events_last_7d` | active | int | Counted events dated in (d - 7, d]. | running total at d minus running total at d - 7. |
+| `subcommittee_recommendation` | active | category | The latest subcommittee recommendation in the committee holding the bill on d - report, table, pbi, continue, other (strike, incorporate, failed to recommend) - or none. | latest subcommittee event dated <= d after the current stay's entry; the stay is open at d. |
+| `reported_with_substitute` | active | bool | A committee or subcommittee reported the bill with a substitute on or before d. | running count, ASOF on event_date <= d. |
+| `amendment_count` | active | int | Amendment events on or before d - reported with amendments or substitute (committee or subcommittee), conference amendments, governor's recommendations received. | running count, ASOF on event_date <= d. |
+| `rereferred_to_money_committee` | active | bool | The bill was rereferred to House Appropriations, House Finance or Senate Finance and Appropriations on or before d. Only a stay that is not the bill's first in that chamber counts, so a first referral there (in either chamber) does not. | first such entry date <= d. |
+| `pending_in_money_committee` | active | bool | The committee holding the bill on d is a money committee. | stay entered <= d, no exit dated <= d, d on or before its scheduled deadline. |
+| `patron_party` | active | category | Party of the filing chief patron in the session (D or R), from LegiScan (D-25), with sourced overrides. | party per session; static for the session. |
+| `patron_is_majority` | active | bool | The patron's party holds the majority in the bill's chamber of origin (the chamber the patron filed in, known at filing). | majority from config/political_context.yaml, fixed at the start of the session. |
+| `patron_matches_governor_party` | active | bool | The patron's party is the party of the governor who acts on the session's bills. | the governor elected the previous November (D-07). |
+| `unified_government` | active | bool | One party holds the governorship and both chambers. | fixed at the start of the session. |
+| `patron_prior_pass_rate` | active | float | Share of the patron's bills enacted in the K = 2 allowed sessions just before this one, shrunk toward the enactment rate in those sessions of patrons with the same chamber and majority status, with prior strength 10 bills; NULL unless both window sessions exist. | sessions strictly before the row's session, allowed by the gate; earlier sessions are fully resolved before the next one opens. A fixed window keeps the counts from growing with the length of the data (D-46). |
+| `patron_bills_this_session` | active | int | The patron's in-scope bills in this session that exist on d. | bills whose first appearance is <= d. |
+| `committee_family` | active | category | Family key of the committee holding the bill on d (stable across renames, D-40); NULL when it is not in a committee. | stay entered <= d, no exit dated <= d, d on or before its scheduled deadline. |
+| `committee_prior_kill_rate` | active | float | Share of bills referred to this committee family in the K = 2 allowed sessions just before this one that it killed (label_committee_fate.is_killed), shrunk toward the chamber's kill rate in those sessions with prior strength 20 referrals; NULL when not in committee or unless both window sessions exist. | sessions strictly before the row's session, allowed by the gate, fixed window (D-46). |
+| `committee_prior_no_vote_death_rate` | active | float | As committee_prior_kill_rate, for kills with no recorded vote. | as committee_prior_kill_rate. |
+| `committee_backlog_as_of_d` | active | int | In-scope bills open in the committee holding the bill on d, itself included; NULL when not in committee. | stays open on d by the same rule as committee_family. |
+| `committee_congestion` | derived | float | The committee's open bills per day left before the deadline that applies to the bill (crossover while current_stage is below 2, the committee deadline after that), with days left floored at 1; NULL when not in committee. | a function of active features of the same row, each as of d. Inputs: `committee_backlog_as_of_d`, `days_to_crossover`, `days_to_committee_deadline`, `current_stage`; computed by `model/matrix.py add_congestion`. |
+| `last_vote_margin` | active | float | Yeas / (yeas + nays) of the bill's latest vote with a tally on or before d (committee, subcommittee or floor); a vote with no yeas and no nays is skipped; NULL before any such vote. | ASOF on vote event_date <= d; the day's last vote by file order. |
+| `min_margin_to_date` | active | float | The smallest margin among the bill's votes on or before d. | running minimum, ASOF. |
+| `n_close_votes` | active | int | Votes on or before d with margin under 0.6. | running count, ASOF. |
+| `floor_vote_count` | active | int | Floor votes on the bill on or before d. | running count, ASOF. |

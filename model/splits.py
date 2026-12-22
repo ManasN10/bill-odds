@@ -152,7 +152,7 @@ def one_time_test_fold(splits: Splits | None = None) -> Fold:
 # columns must never include them (the labels are the outcome itself).
 KEY_COLUMNS = ("bill_key", "session_year", "snapshot_date")
 CHECKPOINT_FLAGS = tuple(f"is_{c}" for c in CHECKPOINTS)
-LABEL_COLUMNS = ("enacted", "policy_enacted", "terminal_class")
+LABEL_COLUMNS = ("enacted", "policy_enacted", "terminal_class", "final_stage")
 
 # The rows of a frame: every open bill-day of the requested sessions, its checkpoint flags and its
 # labels. Column names are checked against feat_bill_day before they reach the SQL. The flags
@@ -164,10 +164,16 @@ SELECT f.bill_key, s.session_year, f.snapshot_date, {columns},
        f.session_day = 0                                                   AS is_launch,
        f.days_to_crossover = 1                                             AS is_crossover_eve,
        f.days_to_adjournment = 1                                           AS is_adjournment_eve,
-       o.enacted, o.policy_enacted, o.terminal_class
+       o.enacted, o.policy_enacted, o.terminal_class,
+       coalesce(m.final_stage, 0)                                          AS final_stage
 FROM feat_bill_day AS f
 JOIN dim_session AS s USING (session_code)
 JOIN label_bill_outcome AS o USING (bill_key)
+LEFT JOIN (
+    -- the highest milestone the bill ever reached (a label: the stage models' targets)
+    SELECT bill_key, max(CAST(substr(milestone, 2) AS INTEGER)) AS final_stage
+    FROM label_stage_timeline GROUP BY bill_key
+) AS m USING (bill_key)
 WHERE list_contains(?, s.session_year)
 ORDER BY s.session_year, f.bill_key, f.snapshot_date
 """
@@ -203,6 +209,10 @@ def fold_frame(
     frame = con.sql(_FRAME_SQL.format(columns=select), params=[years]).pl()
     if frame["enacted"].null_count():
         raise ValueError("a closed session has a forecast row with no enacted label")
+    # The stage feature and the stage label are built separately; a row past its bill's final
+    # stage would be dropped or mislabelled by the stage models without this check.
+    if "current_stage" in frame.columns and (frame["current_stage"] > frame["final_stage"]).any():
+        raise ValueError("a row's current stage is past the bill's final stage")
     _check_one_date_per_checkpoint(frame)
     return frame
 

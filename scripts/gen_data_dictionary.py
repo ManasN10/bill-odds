@@ -3,10 +3,12 @@
     uv run python scripts/gen_data_dictionary.py           # write docs/DATA_DICTIONARY.md
     uv run python scripts/gen_data_dictionary.py --check   # exit 1 if the committed file is stale
 
-Two inputs, one output:
+Three inputs, one output:
 * the frozen contracts in `ingest/contracts/` say what is mechanical: which bronze columns each
   table has, their types, which may be blank, the primary key, row bounds, the eras and sessions;
-* `ingest/contracts/descriptions.yaml`, written by hand, says what it all means.
+* `ingest/contracts/descriptions.yaml`, written by hand, says what it all means;
+* `model/feature_registry.yaml` lists the model's inputs: active features (columns of
+  feat_bill_day) and derived features (computed in Python from active ones).
 
 The script fails if a bronze column has no description, or a description names a column that
 does not exist, so the dictionary cannot silently drift from the data. The output has no
@@ -47,6 +49,7 @@ from ingest.validate import (  # noqa: E402
 )
 
 OUT = REPO / "docs" / "DATA_DICTIONARY.md"
+REGISTRY = REPO / "model" / "feature_registry.yaml"
 DESCRIPTIONS = CONTRACTS_DIR / "descriptions.yaml"
 
 
@@ -173,6 +176,38 @@ def _md(text: str) -> str:
     return " ".join(str(text).split()).replace("|", "\\|")
 
 
+def _feature_rows() -> list[str]:
+    """The model features section: every active and derived feature of the registry, in its
+    order. Excluded candidates are only counted; their reasons stay in the registry."""
+    registry = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+    used = [f for f in registry["features"] if f["status"] in ("active", "derived")]
+    n_excluded = sum(f["status"] == "excluded" for f in registry["features"])
+    out = [
+        "## Model features",
+        "",
+        "The stage models' inputs, from `model/feature_registry.yaml`. Each row of the feature "
+        "table `feat_bill_day` is one bill on one day d, keyed by "
+        + ", ".join(f"`{k}`" for k in registry["keys"])
+        + ", and every value is as of the end of d (invariant 1). An **active** feature is a "
+        "column of that table; a **derived** feature is computed in Python from active features "
+        "of the same row, by the one function named, for history and live alike. "
+        f"{n_excluded} candidate features are excluded; the registry gives each one's reason.",
+        "",
+        "| feature | status | type | meaning | as of d |",
+        "|---|---|---|---|---|",
+    ]
+    for f in used:
+        as_of = f["as_of_rule"]
+        if f["status"] == "derived":
+            inputs = ", ".join(f"`{x}`" for x in f["derived_from"])
+            as_of = f"{as_of} Inputs: {inputs}; computed by `{f['computed_by']}`."
+        out.append(
+            f"| `{f['name']}` | {f['status']} | {f['type']} | {_md(f['definition'])} | "
+            f"{_md(as_of)} |"
+        )
+    return out
+
+
 class MissingDescription(ValueError):
     pass
 
@@ -285,6 +320,7 @@ def render() -> str:
     ]
     order = sorted(lis) + list(LEGISCAN_TABLES)
     out += [f"- [`{t}`](#{t})" for t in order]  # GitHub keeps underscores in anchors
+    out.append("- [Model features](#model-features)")
     out.append("")
 
     out.append("## LIS tables")
@@ -339,6 +375,7 @@ def render() -> str:
             out.append("- **Quirks:**")
             out += [f"  - {_md(q)}" for q in d["quirks"]]
         out += ["", *_table_header(), *_describe(t, leg[t], d, common), ""]
+    out += [*_feature_rows(), ""]
     return "\n".join(out).rstrip() + "\n"
 
 

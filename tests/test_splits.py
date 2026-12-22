@@ -96,6 +96,7 @@ def _toy_warehouse(bills: list[tuple[str, int, str, list[str]]]) -> duckdb.DuckD
     con.execute("CREATE TABLE dim_bill (bill_key VARCHAR, session_code VARCHAR, source VARCHAR)")
     con.execute("CREATE TABLE label_bill_outcome (bill_key VARCHAR, enacted INT, "
                 "policy_enacted INT, terminal_class VARCHAR)")  # fmt: skip
+    con.execute("CREATE TABLE label_stage_timeline (bill_key VARCHAR, milestone VARCHAR)")
     con.execute("CREATE TABLE feat_bill_day (bill_key VARCHAR, session_code VARCHAR, "
                 "snapshot_date DATE, current_stage INT, session_day INT, days_to_crossover INT, "
                 "days_to_adjournment INT)")  # fmt: skip

@@ -1,11 +1,13 @@
 # Feature registry (invariant 1, D-29, D-46).
 #
-# Every candidate feature is listed here, `active` or `excluded`. An active feature is a column of
-# feat_bill_day (sql/models/features/feat_bill_day.sql), computed as of the END of snapshot date d,
-# the same way for history and live, from a valid source in every training session (2016-2022
-# LegiScan, 2023-2024 LIS legacy, 2025-2026 LIS blob) and live 2027. tests/test_feature_registry.py
-# checks that the active list equals the table's columns and that no column is forbidden
-# (model/forbidden_columns.yaml).
+# Every candidate feature is listed here, `active`, `derived` or `excluded`. An active feature is a
+# column of feat_bill_day (sql/models/features/feat_bill_day.sql), computed as of the END of
+# snapshot date d, the same way for history and live, from a valid source in every training
+# session (2016-2022 LegiScan, 2023-2024 LIS legacy, 2025-2026 LIS blob) and live 2027. A derived
+# feature is not a column: one Python function computes it from active features of the same row,
+# so it is as point-in-time as its inputs. tests/test_feature_registry.py checks that the active
+# list equals the table's columns, that every derived feature's inputs are active and its function
+# exists, and that no feature is forbidden (model/forbidden_columns.yaml).
 #
 # Fields:
 #   definition      what the value means
@@ -15,7 +17,9 @@
 #   parity          how history and live compute it (must be the same code path)
 #   source_fields   the raw fields behind it, per source (bronze table.column)
 #   sessions        sessions with a valid source
-#   status          active | excluded
+#   status          active | derived | excluded
+#   derived_from    for derived features: the active features it is a function of (same row)
+#   computed_by     for derived features: the one Python function that computes it
 #   reason          for excluded features: which rule it fails, and what would fix it
 #   leakage_notes   known risks
 #
@@ -579,6 +583,19 @@ features:
     sessions: 2016-2027
     status: active
     leakage_notes: none.
+
+  - name: committee_congestion
+    type: float
+    definition: The committee's open bills per day left before the deadline that applies to the bill (crossover while current_stage is below 2, the committee deadline after that), with days left floored at 1; NULL when not in committee.
+    source_tables: [feat_bill_day]
+    as_of_rule: a function of active features of the same row, each as of d.
+    parity: computed in Python by model/matrix.py add_congestion, the one function used for history and live.
+    source_fields: {legiscan: derived, lis_legacy: derived, lis_blob: derived}
+    sessions: 2016-2027
+    status: derived
+    derived_from: [committee_backlog_as_of_d, days_to_crossover, days_to_committee_deadline, current_stage]
+    computed_by: model/matrix.py add_congestion
+    leakage_notes: none beyond its inputs'. It is not a column of feat_bill_day, so the stage models that use it say so in model/selected_config.json.
 
   - name: committee_chair_party_matches_patron
     type: bool
