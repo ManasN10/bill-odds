@@ -1,6 +1,6 @@
 # Model card: Bill Odds forecasts
 
-**Status:** in development. v1.0 is frozen before the 2027 session opens (Jan 13, 2027). The numbers below are backtest results on 2019-2025; the one-time test on 2026 (D-06) has not been run, and nothing here was chosen with 2026 outcomes.
+**Status:** in development. v1.0 is frozen before the 2027 session opens (Jan 13, 2027). The configuration was chosen on the 2019-2025 backtests (§5), with no 2026 outcome. The one-time test on 2026 (D-06) ran once, on 2026-12-22, after that choice was committed. Its result is in §6. Nothing was retuned after it.
 
 ## 0. Intended use
 - **What it is for.** An estimated probability that each House and Senate bill of the 2027 Virginia regular session becomes law, updated as the bill moves, with the main factors explained. Readers: advocates, reporters, legislative staff, students and residents who want to know which bills are likely to move.
@@ -56,7 +56,7 @@ A row at stage `k < j-1` belongs in model `j` because the live forecast for such
 
 **Why not train model `j` only on rows already at stage `j-1`?** Those rows hold information that does not exist yet for a bill further back. For example, a committee vote margin exists for a bill already reported, but not for a bill still in committee. A model trained only on later rows would meet such inputs missing for the first time when forecasting live: training/serving skew. Training on every earlier stage, with `current_stage` as a feature, lets each model learn what it can and cannot know at each point in a bill's life.
 
-Measured on the training sessions 2016-2025 (the 2026 test session is never read), the four stage models have these training sets:
+Measured on the training sessions 2016-2025 (2026, the test session, is not included), the four stage models have these training sets:
 
 | Model | Question | Rows | Bills | Bills that reached `M_j` |
 |---|---|---:|---:|---:|
@@ -80,8 +80,8 @@ Every bill-day row gets equal weight, multiplied by its session's recency weight
 ### 2.1 Rolling-origin backtest (D-06, `config/splits.yaml`, `model/splits.py`)
 For each fold year `S` from 2019 to 2025, every model is fit on the sessions before `S` and scored on `S`. The folds choose the model, its hyperparameters, the recency half-life and the calibrator. Preprocessing (scalers, encoders) is fit inside each fold's training sessions only.
 - **Data sources by session (D-05, D-28).** 2016-2022 come from LegiScan (CC BY 4.0); 2023 onward from the Virginia Legislative Information System (LIS). Only the LIS copy of 2023-2024 is used for training and scoring; the LegiScan copy of those years served only the overlap check (`reports/overlap_2023_2024.md`). **Folds 2019-2022 are scored on LegiScan-sourced labels**, and every fold result says so.
-- **The one-time test.** The 2026 session is scored once, after the model is frozen (D-06). No fold, tuning step or baseline reads it; `model/splits.py` refuses it outside that one run.
-  - **What has been seen of 2026.** Aggregate 2026 outcomes (bills passed, enacted and vetoed) were seen in the early data checks and are quoted in D-08 and `docs/RECON.md`. No model, baseline or tuning step has read 2026. Until the test is logged, no modeling choice may cite 2026 outcomes, and the governor-stage model (D-08) is chosen on the 2019-2025 folds only.
+- **The one-time test.** The 2026 session was scored once, on 2026-12-22, with the configuration committed before the run, and the result is logged in D-06 (§6). No fold, tuning step or baseline read it before then. `model/splits.py` now refuses it for good, because `test_run_logged` is true.
+  - **What was seen of 2026 before the test.** Aggregate 2026 outcomes (bills passed, enacted and vetoed) were seen in the early data checks and are quoted in D-08 and `docs/RECON.md`. No model, baseline or tuning step read 2026 before the test, no modeling choice cited 2026 outcomes, and the governor-stage model (D-08) was chosen on the 2019-2025 folds only.
 - **Checkpoints (D-10, D-54).** Each fold is scored at four checkpoints, each counting only bills still open then:
   - `at_filing`: each bill's first forecast;
   - `launch`: day 0, the day before the session opens;
@@ -126,19 +126,19 @@ Chosen on the 2019-2025 backtest folds only, by mean out-of-fold stage log loss 
 - **Logistic regression:** L2, standardized features, one-hot categories, three regime interactions. C in {0.0001, ..., 1}; the grid was widened while its smallest value kept winning.
 - **LightGBM:** deterministic, 8 threads. Per stage: 30 configurations drawn with a fixed seed, the best one under each half-life, one with congestion, and up to 4 one step past the grid's edges (at most 40 in all; P1 used all 40). Trees are chosen by early stopping on the last training session, never on the fold's own session. Contributions are LightGBM's built-in TreeSHAP (`pred_contrib`). No monotone constraints. No direction was certain for P1-P3 across regimes. The tree search ran while P4 was still logistic, so a constraint on the LightGBM half of the P4 blend (for example, increasing in sharing the governor's party) was not tried; it is open for a later version. The chosen trees still sit on an edge of the widened grid (P1: feature fraction 0.4; P4: 7 leaves); the 40-configuration limit stays, so the grid was not widened again.
 - **Blend:** the average of the two models' log-odds. Every stage uses the same rule: the blend is chosen when it beats both models on mean 2019-2025 stage log loss, and it does at every stage.
-- **Governor stage (D-08 as amended).** D-08 first kept P4 logistic unless LightGBM alone won, and it does not (0.1831 vs 0.1814). The owner amended D-08 after seeing the backtest and before the 2026 test, so P4 follows the rule of P1-P3. The blend is 0.0047 better than logistic on average and better than logistic in 4 of 7 folds, including both unified-government folds; it beats both models in 3 (2021, 2023, 2025). In 2020 LightGBM alone was best (logistic 0.114, LightGBM 0.075, blend 0.085); in 2021 the blend was (0.0093, 0.0087, 0.0069). Because the rule was changed after the backtest results were seen, this choice adds to the selection optimism (§7).
+- **Governor stage (D-08 as amended).** D-08 first kept P4 logistic unless LightGBM alone won, and it does not (0.1831 vs 0.1814). The owner amended D-08 after seeing the backtest and before the 2026 test, so P4 follows the rule of P1-P3. The blend is 0.0047 better than logistic on average and better than logistic in 4 of 7 folds, including both unified-government folds; it beats both models in 3 (2021, 2023, 2025). In 2020 LightGBM alone was best (logistic 0.114, LightGBM 0.075, blend 0.085); in 2021 the blend was (0.0093, 0.0087, 0.0069). Because the rule was changed after the backtest results were seen, this choice adds to the selection optimism (§8).
 - **Recency half-life:** chosen per stage from {1, 2, 4, 8, none}. Early stages prefer recent sessions; late stages weigh all sessions equally.
 - **Committee congestion** (backlog ÷ max(1, days to the applicable deadline)) is a `derived` feature in `model/feature_registry.yaml`: a function of active features of the same row, computed by `model/matrix.py` for history and live alike. It is optional, and an optional feature is kept only when it lowers mean stage log loss by at least 0.0005:
   - kept for the logistic P1 (0.5369 → 0.5325) and P2 (0.2920 → 0.2901);
   - dropped for the logistic P4 (0.18139 → 0.18138, under the minimum) and P3 (0.4067 → 0.4077);
   - dropped for every LightGBM model (P1 0.5286 → 0.5358, P2 0.2935 → 0.2940, P3 0.3930 → 0.3962, P4 0.1831 → 0.1936; each configuration with congestion was built from a best configuration found earlier in the search).
-- **Calibration:** isotonic and Platt maps were compared with no map, per stage and on the headline, each fold's map fitted on earlier folds only. No map won anywhere, so none is applied (`reports/backtest/summary.md`, "Calibration choices"). No other calibrator will be tried for v1.0; the bins that remain off are a known limitation (§5, §7). Published probabilities are clipped to [0.5%, 99.5%].
+- **Calibration:** isotonic and Platt maps were compared with no map, per stage and on the headline, each fold's map fitted on earlier folds only. No map won anywhere, so none is applied (`reports/backtest/summary.md`, "Calibration choices"). No other calibrator will be tried for v1.0; the bins that remain off are a known limitation (§5, §6, §8). Published probabilities are clipped to [0.5%, 99.5%].
 - **Odds ratios** of the logistic models, with 95% intervals from 200 bootstrap resamples of companion clusters: `reports/odds_ratios.md`.
 
 ## 5. Results on the backtest
 Mean over the seven folds (2019-2025), counting bills still open at each checkpoint, on the primary target `enacted`. 95% intervals come from 1,000 bootstrap resamples of companion clusters of whole bills (D-42). Full tables, per fold and per stage: `reports/backtest/summary.md` and `reports/backtest/{fold}/metrics.json`.
 
-**These scores are somewhat optimistic.** The configuration was chosen on the same folds, and the baselines were not tuned. The one-time 2026 test is the unbiased estimate.
+**These scores are somewhat optimistic.** The configuration was chosen on the same folds, and the baselines were not tuned. The one-time 2026 test (§6) is the unbiased estimate.
 
 | checkpoint | bills (clusters) | Brier: staged | B1 | B2 | B3 | Brier skill vs B3 | log loss: staged / B3 | AUC: staged / B3 |
 |---|---:|---|---:|---:|---:|---|---|---|
@@ -173,7 +173,45 @@ Calibration-in-the-large is the mean forecast minus the observed rate. It is com
   - 2027 is also a unified-government session, so this is the main known risk.
 - **Carryovers:** only two carried-over bills were open at a checkpoint (2019 SB208 and SB944). Every other carryover in 2017-2025 died at the fall deadline before day 1 (D-24), so there is no meaningful carryover result.
 
-## 6. Explanations
+## 6. The one-time 2026 test
+The 2026 session was scored once, on 2026-12-22 (D-06), with the configuration committed before the run (commit `ba19d8d`). The models were trained on 2016-2025 and scored on every bill open in 2026 at each checkpoint, on the primary target `enacted`. The rule for judging the result was written in D-06 before the command was built. Under it, the model **beats B3** at a checkpoint when the paired 95% intervals (1,000 companion-cluster resamples) of both differences, in Brier score and in log loss, are below 0. **Nothing was retuned after the test:** v1.0 uses the same configuration. Full tables: `reports/test_2026/summary.md`; reliability diagrams: `reports/test_2026/reliability_*.svg`.
+
+2026, like 2020, was a session under unified government (one party held the governorship and both chambers).
+
+| checkpoint | bills (clusters) | Brier: staged / B3 | staged − B3 Brier | log loss: staged / B3 | staged − B3 log loss | AUC: staged / B3 | ECE: staged | result |
+|---|---:|---|---|---|---|---|---|---|
+| at filing | 2,362 (1,951) | 0.2167 / 0.2342 | -0.0175 [-0.0220, -0.0135] | 0.6213 / 0.6610 | -0.0397 [-0.0497, -0.0304] | 0.701 / 0.621 | 0.033 [0.024, 0.057] | beats B3 |
+| launch | 1,533 (1,311) | 0.2178 / 0.2333 | -0.0156 [-0.0205, -0.0106] | 0.6239 / 0.6592 | -0.0353 [-0.0464, -0.0238] | 0.692 / 0.616 | 0.037 [0.024, 0.064] | beats B3 |
+| crossover eve | 1,807 (1,504) | 0.1136 / 0.1315 | -0.0179 [-0.0243, -0.0119] | 0.3632 / 0.4089 | -0.0457 [-0.0632, -0.0278] | 0.868 / 0.834 | 0.047 [0.034, 0.064] | beats B3 |
+| adjournment eve | 1,170 (893) | 0.0415 / 0.0467 | -0.0052 [-0.0066, -0.0037] | 0.1594 / 0.1973 | -0.0379 [-0.0513, -0.0259] | 0.845 / 0.697 | 0.017 [0.009, 0.032] | beats B3 |
+
+- **What this says.** The staged model beats B3 at all four checkpoints, on both scores.
+- **Compared with the backtest.**
+  - At filing, at launch and on adjournment eve, its Brier score is better than its backtest mean: 0.2167 vs 0.2259, 0.2178 vs 0.2263, and 0.0415 vs 0.0522.
+  - **Crossover eve is worse than the backtest:** Brier 0.1136 against a backtest mean of 0.0948, and AUC 0.868 against 0.928. B3 scored about the same as in the backtest (0.1315 vs 0.1324), so the model's margin over B3 at crossover eve was much smaller in 2026. Its Brier skill vs B3 is 0.136 [0.091, 0.183], against 0.265 in the backtest.
+- **Calibration: where it is off.** Late in the session the model is **overconfident in the 80-90% bin**:
+  - at crossover eve, 584 bills were forecast 0.862 on average, and 0.777 were enacted;
+  - on adjournment eve, 84 bills were forecast 0.878, and 0.702 were enacted.
+
+  Bins whose mean forecast is outside the 95% Wilson interval:
+  - at crossover eve, also 90-100% (559 bills: 0.926 forecast, 0.894 observed) and 50-60% (18 bills: 0.567, 0.833);
+  - on adjournment eve, also 70-80% (4 bills: 0.773, 0.250);
+  - at filing, 30-40% (244 bills: 0.357, 0.275) and 40-50% (348 bills: 0.448, 0.394);
+  - at launch, 50-60% (464 bills: 0.559, 0.623).
+
+  No calibrator is applied, and none was added after the test.
+- **By party (calibration-in-the-large: mean forecast minus observed rate).** Patron party and majority status split the bills the same way in 2026: Democratic patrons were the majority. No gap of the staged model exceeds 5 points; B3's do at three places.
+
+| checkpoint | Democratic (majority) patrons: bills, observed, gap staged / B3 | Republican (minority) patrons: bills, observed, gap staged / B3 |
+|---|---|---|
+| at filing | 1,645, 0.562, +0.002 / -0.009 | 717, 0.278, +0.015 / +0.080 |
+| launch | 1,145, 0.594, -0.035 / -0.031 | 388, 0.286, -0.003 / +0.055 |
+| crossover eve | 1,331, 0.687, +0.041 / +0.048 | 476, 0.418, +0.037 / +0.001 |
+| adjournment eve | 967, 0.946, +0.021 / -0.002 | 203, 0.980, -0.003 / -0.055 |
+
+- **Secondary targets.** `policy_enacted` and "excluding incorporated bills" give the same picture: the staged model's Brier score is below B3's at every checkpoint (`reports/test_2026/summary.md`).
+
+## 7. Explanations
 - **Per bill** (`model/explain.py`, `model/explanations.yaml`).
   - **Pushes.** Each feature's push on a stage forecast is its exact Shapley value, in log-odds: TreeSHAP for LightGBM, coefficient × (x - mean) for logistic regression.
   - **Effect on the headline.** A factor group's effect is the forecast minus the forecast with that group's push removed from every remaining stage. It is measured before the published clip, so a bill at 99.5% still shows its factors.
@@ -186,7 +224,7 @@ Calibration-in-the-large is the mean forecast minus the observed rate. It is com
   - P3: recorded activity and votes.
   - P4: the patron's position relative to the governor, and the vote record.
   - The committee's workload matters most for P2 (0.48, next to the committee's record at 0.53).
-- **Review.** 20 random bills of the 2025 backtest, one checkpoint day each, were read for neutrality and accuracy. 2027 explanations will be reviewed only after the 2026 test is logged, because some 2027 inputs (prior-session rates) are built from 2026 outcomes. The review found and fixed these wording faults:
+- **Review.** 20 random bills of the 2025 backtest, one checkpoint day each, were read for neutrality and accuracy. 2027 explanations were held back until the 2026 test was logged, because some 2027 inputs (prior-session rates) are built from 2026 outcomes. The test is now logged; that review has not been done yet. The 2025 review found and fixed these wording faults:
   - grammar and plurals;
   - a vague fallback for "no subcommittee action";
   - a committee sentence that contradicted its direction;
@@ -196,19 +234,19 @@ Calibration-in-the-large is the mean forecast minus the observed rate. It is com
   - **Patron sentence.** Through the regime interactions, the same patron sentence ("belongs to the majority party ... does not share the governor's party") can raise one bill's forecast and lower another's. It is factual, and it is kept.
   - **Missing votes.** "It has no recorded vote yet" can appear as a factor raising the forecast, because the models compare a bill with no vote against the average bill.
 
-## 7. Limitations
+## 8. Limitations
 - **What the model cannot know.** Private negotiations, a governor's last-minute decision, floor amendments, and a member's change of mind are not in the data until they happen.
 - **Reflexivity.** Published odds can change behavior: an advocate may push harder for a bill shown at 30%, or give up on one shown at 5%. The backtest cannot measure this, because the forecasts were not public in those years.
 - **Few sessions.** Ten training sessions, and only two (2020-2021) under unified government like 2027. Regime effects rest on little data, so their intervals are wide.
 - **Two data sources.** 2016-2022 come from LegiScan. The overlap check passed, but small differences in how each source records actions remain possible; fold results say which source graded them.
 - **Regime change.** In 2020, the first session under unified government, majority-party bills were under-forecast by 16-18 points (§5.1), and the staged model lost to B3 at filing, at launch and on adjournment eve (§5). 2021 did not repeat this. Only two training sessions (2020-2021) resemble 2027, so the political features rest on little data. This is disclosed, not modeled: no change was made for it.
-- **Calibration bins.** Some reliability bins are off by more than chance explains (§5). At filing, 20-40% forecasts run 3-4 points low and 50-60% about 4 points high; at launch, 10-40% forecasts run 3-6 points low; at crossover eve, 10-30% forecasts run 8-10 points high. No calibrator is applied.
+- **Calibration bins.** Some reliability bins are off by more than chance explains. In the backtest (§5): at filing, 20-40% forecasts run 3-4 points low and 50-60% about 4 points high; at launch, 10-40% forecasts run 3-6 points low; at crossover eve, 10-30% forecasts run 8-10 points high. In the 2026 test (§6) the model was overconfident in the 80-90% bin late in the session: 0.862 forecast vs 0.777 observed at crossover eve (584 bills), and 0.878 vs 0.702 on adjournment eve (84 bills). No calibrator is applied.
 - **Companion bills.** Identical House and Senate bills usually share a fate. They are matched on title (D-42), and every interval resamples them together, but a match on title can miss companions whose titles differ.
-- **Selection optimism.** The configuration was chosen on the same folds that report its scores, and two rules were set after those scores were seen: the governor-stage rule (D-08) and the 0.0005 minimum gain for optional features (it changed only P4's logistic model, by 0.00001). The 2026 test is the unbiased estimate.
+- **Selection optimism.** The configuration was chosen on the same folds that report its scores, and two rules were set after those scores were seen: the governor-stage rule (D-08) and the 0.0005 minimum gain for optional features (it changed only P4's logistic model, by 0.00001). The 2026 test (§6) is the unbiased estimate. It was better than the backtest mean at three checkpoints and worse at crossover eve.
 - **No nested selection.** A nested backtest, choosing each fold's configuration on earlier folds only, would measure that optimism. It was not run.
 - **Early stopping is unweighted.** LightGBM's number of trees is chosen on the last training session's unweighted log loss, while the fits use the D-54 row weights. Fixing it means rerunning the tree search.
 
-## 8. Versioning
+## 9. Versioning
 - **v1.0** is fitted on 2016-2026 with the configuration chosen on the 2019-2025 backtests, then frozen before day 1 of 2027 (D-06). Its forecasts are published with `model_version` and kept in the immutable audit log (invariant 5).
 - **Any later change** (a new feature, a new calibrator) ships as a new version, scored separately from v1.0 (invariant 4).
 
