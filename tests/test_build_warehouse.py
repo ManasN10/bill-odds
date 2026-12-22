@@ -62,18 +62,26 @@ def test_config_parquet_is_written_atomically_and_completely(tmp_path):
 
 
 def _table_digests() -> dict[str, str]:
+    """A SHA-256 of every table and view the build makes (models and seeds): its column names
+    and types, then all its rows in a total order. Equal digests mean identical tables."""
     con = duckdb.connect(str(bw.DB_PATH), read_only=True)
     try:
+        names = [
+            r[0]
+            for r in con.execute(
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_schema = 'main' ORDER BY table_name"
+            ).fetchall()
+        ]
         out = {}
-        for name in (
-            "fact_bill_event",
-            "dim_bill",
-            "dim_session",
-            "label_bill_outcome",
-            "label_stage_timeline",
-        ):
-            rows = con.execute(f"SELECT * FROM {name} ORDER BY ALL").fetchall()
-            out[name] = hashlib.sha256(repr(rows).encode()).hexdigest()
+        for name in names:
+            columns = con.execute(
+                "SELECT column_name, data_type FROM information_schema.columns "
+                "WHERE table_schema = 'main' AND table_name = ? ORDER BY ordinal_position",
+                [name],
+            ).fetchall()
+            rows = con.execute(f'SELECT * FROM "{name}" ORDER BY ALL').fetchall()
+            out[name] = hashlib.sha256(repr((columns, rows)).encode()).hexdigest()
         return out
     finally:
         con.close()
@@ -86,8 +94,19 @@ def test_warehouse_builds_identically_twice():
         pytest.skip("no bronze archive on this machine")
     assert bw.main([]) == 0
     first = _table_digests()
+    # every model, features and marts included, not a sample (D-53)
+    assert {
+        "feat_bill_day",
+        "label_bill_outcome",
+        "mart_committee_bi",
+        "mart_topic_velocity",
+    } <= set(first)
     assert bw.main([]) == 0
-    assert _table_digests() == first
+    second = _table_digests()
+    changed = sorted(
+        name for name in first.keys() | second.keys() if first.get(name) != second.get(name)
+    )
+    assert not changed, changed
 
 
 def test_variant_build_refuses_the_training_warehouse(monkeypatch):
