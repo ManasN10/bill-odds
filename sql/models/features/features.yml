@@ -1,0 +1,51 @@
+version: 2
+
+# An enforced contract (D-53): dbt checks every column's name and type before it builds the table,
+# so a feature that changes type, appears or disappears fails the build and names the column.
+# The canary build (var inject_canary) adds leaky columns on purpose and switches the contract off
+# in the model's own config (sql/models/features/feat_bill_day.sql).
+
+models:
+  - name: feat_bill_day
+    description: >
+      The point-in-time features: one row per open bill per day, each value known by the end of snapshot_date (D-46). model/feature_registry.yaml holds each feature's as-of rule.
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: bill_key, data_type: varchar, description: "Session code and bill number."}
+      - {name: session_code, data_type: varchar, description: "Year plus session type."}
+      - {name: snapshot_date, data_type: date, description: "The day d the row describes; every value uses information dated on or before d."}
+      - {name: session_day, data_type: integer, description: "Days since day 1, counting day 1 as 1; 0 or less during prefiling."}
+      - {name: frac_of_session, data_type: double, description: "session_day over the scheduled session length known on d."}
+      - {name: phase, data_type: varchar, description: "Calendar phase on d: prefile, session, governor or reconvened."}
+      - {name: days_to_crossover, data_type: integer, description: "Days from d to the crossover deadline."}
+      - {name: days_to_committee_deadline, data_type: integer, description: "Days from d to the committee action deadline (the scheduled adjournment when there is none)."}
+      - {name: days_to_adjournment, data_type: integer, description: "Days from d to the scheduled adjournment known on d."}
+      - {name: is_short_session, data_type: boolean, description: "Scheduled length under 60 days (odd years)."}
+      - {name: session_allows_continuation, data_type: boolean, description: "Bills may be continued to the next year (even-year sessions)."}
+      - {name: is_prefiled, data_type: boolean, description: "The bill was prefiled before day 1."}
+      - {name: days_since_introduction, data_type: integer, description: "Days from the bill's first appearance to d."}
+      - {name: is_senate_bill, data_type: boolean, description: "The bill is an SB."}
+      - {name: current_stage, data_type: integer, description: "Highest milestone reached by d, 0-4 (M1 cleared a committee, M2 passed a chamber, M3 enrolled, M4 enacted)."}
+      - {name: days_in_stage, data_type: integer, description: "Days since the bill entered current_stage."}
+      - {name: total_events_to_date, data_type: integer, description: "Count of comparable events (counted_event_types) on or before d."}
+      - {name: events_last_7d, data_type: integer, description: "Count of comparable events in the 7 days ending on d."}
+      - {name: subcommittee_recommendation, data_type: varchar, description: "Latest subcommittee recommendation in the committee holding the bill on d, or none."}
+      - {name: reported_with_substitute, data_type: boolean, description: "A committee reported the bill with a substitute by d."}
+      - {name: amendment_count, data_type: integer, description: "Amendment events by d: reports with amendments or substitute, conference amendments, governor recommendations."}
+      - {name: rereferred_to_money_committee, data_type: boolean, description: "The bill was rereferred to a money committee by d."}
+      - {name: pending_in_money_committee, data_type: boolean, description: "On d the bill sits in a money committee."}
+      - {name: patron_party, data_type: varchar, description: "Party of the chief patron in this session, as text."}
+      - {name: patron_is_majority, data_type: boolean, description: "The chief patron's party holds the majority in the chamber of origin."}
+      - {name: patron_matches_governor_party, data_type: boolean, description: "The chief patron shares the governor's party."}
+      - {name: unified_government, data_type: boolean, description: "One party holds the governorship and both chambers."}
+      - {name: patron_prior_pass_rate, data_type: double, description: "The chief patron's shrunken enactment rate in earlier sessions only."}
+      - {name: patron_bills_this_session, data_type: integer, description: "The chief patron's in-scope bills in this session that exist on d."}
+      - {name: committee_family, data_type: varchar, description: "Family key of the committee holding the bill on d (D-40); NULL when not in committee."}
+      - {name: committee_prior_kill_rate, data_type: double, description: "That committee family's shrunken kill rate in earlier sessions only."}
+      - {name: committee_prior_no_vote_death_rate, data_type: double, description: "That committee family's shrunken no-vote death rate in earlier sessions only."}
+      - {name: committee_backlog_as_of_d, data_type: integer, description: "In-scope bills open in the committee holding the bill on d, itself included."}
+      - {name: last_vote_margin, data_type: double, description: "Yeas / (yeas + nays) of the bill's latest tallied vote by d; NULL before any."}
+      - {name: min_margin_to_date, data_type: double, description: "The smallest such margin among the bill's votes by d."}
+      - {name: n_close_votes, data_type: integer, description: "Votes by d with a margin under 0.6."}
+      - {name: floor_vote_count, data_type: integer, description: "Floor votes recorded by d."}

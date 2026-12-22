@@ -1,0 +1,163 @@
+version: 2
+
+# An enforced contract on the outcome label (D-53): dbt checks every column's name and type
+# before it builds the table, so a retyped or renamed label column fails the build by name.
+models:
+  - name: label_bill_outcome
+    description: >
+      How each in-scope bill ended (D-01, D-27, D-31, D-37). Hindsight by design: a label, never a feature.
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: bill_key, data_type: varchar, description: "Session code and bill number, e.g. 20261:HB1234."}
+      - {name: session_code, data_type: varchar, description: "Year plus session type; 20271 is the 2027 regular session."}
+      - {name: bill_number, data_type: varchar, description: "HB or SB and the number."}
+      - {name: is_carryover, data_type: boolean, description: "The bill was continued from the previous (even) year."}
+      - {name: terminal_class, data_type: varchar, description: "enacted, failed, incorporated, continued, or open (live and not yet settled)."}
+      - {name: resolution_date, data_type: date, description: "The day the outcome was decided; for an implicit death, the deadline or a fallback date (D-37); NULL while open."}
+      - {name: resolution_reason, data_type: varchar, description: "The deciding event type, or deadline_passed or veto_not_overridden for implicit ends."}
+      - {name: death_stage, data_type: varchar, description: "Where a bill that did not become law stopped: origin_chamber, second_chamber, conference or governor."}
+      - {name: enacted, data_type: integer, description: "Primary target: 1 if this bill number received a chapter, else 0; NULL while open."}
+      - {name: policy_enacted, data_type: integer, description: "Secondary target: enacted, or incorporated into a bill that was enacted; NULL while this bill is open (still 0 while its survivor is open, to become NULL, D-53)."}
+      - {name: chapter_number, data_type: integer, description: "Acts of Assembly chapter number of an enacted bill."}
+      - {name: incorporated_into, data_type: varchar, description: "bill_key of the surviving bill, for an incorporated bill."}
+      - {name: is_vetoed, data_type: boolean, description: "The governor vetoed the bill at least once."}
+      - {name: veto_round, data_type: integer, description: "1 if the last veto came before the reconvened session, 2 on or after it."}
+      - {name: veto_overridden, data_type: boolean, description: "Vetoed and then enacted, i.e. the veto was overridden."}
+      - {name: governor_amended, data_type: boolean, description: "The governor returned the bill with recommended amendments."}
+      - {name: terminal_event_seq, data_type: integer, description: "event_seq of the event that decided the outcome."}
+      - {name: n_terminal_classes, data_type: bigint, description: "Distinct terminal classes among terminal events after the last reopening (above 1 flags review)."}
+      - {name: n_reversed_terminals, data_type: integer, description: "Terminal-looking events later undone by a reconsideration or later progress."}
+      - {name: last_event_date, data_type: date, description: "Date of the bill's last recorded event."}
+
+# Unit tests for label paths that no real bill in 2016-2026 has taken, so neither the golden set
+# nor the assertions can see them (D-53). Each one feeds label_bill_outcome a few hand-written
+# events and checks the label. They run in every `dbt build` of the warehouse, before the model.
+#
+# The fixtures use a made-up session, 20991, with this calendar:
+#   crossover 2099-02-10, adjournment 2099-02-28, governor's deadline 2099-03-30,
+#   reconvened session 2099-04-08, outcomes settled 2099-05-08.
+# A second session, 21001, follows it, so 20991 is closed unless a test leaves it out.
+
+unit_tests:
+  - name: veto_overridden_by_both_chambers_with_a_chapter_is_enacted
+    description: >
+      D-37.6 and D-01: a veto overridden by both chambers at the reconvened session, followed by
+      a chapter, is enacted. No override succeeded in 2016-2026 (the Senate sustained 2016 HB298
+      and HB587), so only this test covers the path.
+    model: label_bill_outcome
+    given:
+      - input: ref('fact_bill_event')
+        rows:
+          - {bill_key: "20991:HB1", session_code: "20991", bill_number: HB1, event_seq: 1, event_date: "2099-01-05", chamber: H, event_type: prefiled}
+          - {bill_key: "20991:HB1", session_code: "20991", bill_number: HB1, event_seq: 2, event_date: "2099-02-01", chamber: H, event_type: passed_chamber, milestone: M2}
+          - {bill_key: "20991:HB1", session_code: "20991", bill_number: HB1, event_seq: 3, event_date: "2099-02-20", chamber: S, event_type: passed_chamber, milestone: M2}
+          - {bill_key: "20991:HB1", session_code: "20991", bill_number: HB1, event_seq: 4, event_date: "2099-02-25", chamber: H, event_type: enrolled, milestone: M3}
+          - {bill_key: "20991:HB1", session_code: "20991", bill_number: HB1, event_seq: 5, event_date: "2099-03-20", event_type: vetoed}
+          - {bill_key: "20991:HB1", session_code: "20991", bill_number: HB1, event_seq: 6, event_date: "2099-04-08", chamber: H, event_type: veto_overridden}
+          - {bill_key: "20991:HB1", session_code: "20991", bill_number: HB1, event_seq: 7, event_date: "2099-04-08", chamber: S, event_type: veto_overridden}
+          - {bill_key: "20991:HB1", session_code: "20991", bill_number: HB1, event_seq: 8, event_date: "2099-04-20", event_type: chapter_text, milestone: M4, terminal_class: enacted, chapter_number: 700}
+      - input: ref('dim_bill')
+        rows:
+          - {bill_key: "20991:HB1", session_code: "20991", bill_number: HB1, chamber_of_origin: H, is_in_scope: true, is_carryover: false}
+      - &closed_calendar
+        input: ref('dim_session')
+        rows:
+          - {session_code: "20991", session_year: 2099, crossover_date: "2099-02-10", adjournment_date: "2099-02-28", governor_action_deadline: "2099-03-30", reconvened_date: "2099-04-08", final_outcomes_settled: "2099-05-08", last_chamber_action_date: "2099-04-08", data_through_date: "2099-06-01"}
+          - {session_code: "21001", session_year: 2100, crossover_date: "2100-02-10", adjournment_date: "2100-02-28", governor_action_deadline: "2100-03-30", reconvened_date: "2100-04-08", final_outcomes_settled: "2100-05-08", last_chamber_action_date: "2100-04-08", data_through_date: "2100-06-01"}
+    expect:
+      rows:
+        - {bill_key: "20991:HB1", terminal_class: enacted, resolution_date: "2099-04-20", resolution_reason: chapter_text, death_stage: null, enacted: 1, policy_enacted: 1, chapter_number: 700, is_vetoed: true, veto_round: 1, veto_overridden: true}
+
+  - name: law_without_the_governors_signature_is_enacted
+    description: >
+      D-01 and D-49: a bill the governor neither signs nor vetoes becomes law with a chapter, and
+      is enacted. No History row in 2016-2026 records this, so only this test covers the path.
+    model: label_bill_outcome
+    given:
+      - input: ref('fact_bill_event')
+        rows:
+          - {bill_key: "20991:SB2", session_code: "20991", bill_number: SB2, event_seq: 1, event_date: "2099-01-14", chamber: S, event_type: introduced}
+          - {bill_key: "20991:SB2", session_code: "20991", bill_number: SB2, event_seq: 2, event_date: "2099-02-03", chamber: S, event_type: passed_chamber, milestone: M2}
+          - {bill_key: "20991:SB2", session_code: "20991", bill_number: SB2, event_seq: 3, event_date: "2099-02-22", chamber: H, event_type: passed_chamber, milestone: M2}
+          - {bill_key: "20991:SB2", session_code: "20991", bill_number: SB2, event_seq: 4, event_date: "2099-02-26", chamber: S, event_type: enrolled, milestone: M3}
+          - {bill_key: "20991:SB2", session_code: "20991", bill_number: SB2, event_seq: 5, event_date: "2099-02-27", chamber: S, event_type: sent_to_governor}
+          - {bill_key: "20991:SB2", session_code: "20991", bill_number: SB2, event_seq: 6, event_date: "2099-03-30", event_type: law_without_signature, milestone: M4, terminal_class: enacted, chapter_number: 650}
+      - input: ref('dim_bill')
+        rows:
+          - {bill_key: "20991:SB2", session_code: "20991", bill_number: SB2, chamber_of_origin: S, is_in_scope: true, is_carryover: false}
+      - *closed_calendar
+    expect:
+      rows:
+        - {bill_key: "20991:SB2", terminal_class: enacted, resolution_date: "2099-03-30", resolution_reason: law_without_signature, death_stage: null, enacted: 1, policy_enacted: 1, chapter_number: 650, is_vetoed: false, veto_overridden: false}
+
+  - name: stricken_before_any_referral_fails_that_day
+    description: >
+      D-01 and D-27: a bill stricken at the patron's request before it was referred to a
+      committee fails in its chamber of origin, dated the day it was stricken, not at a deadline.
+    model: label_bill_outcome
+    given:
+      - input: ref('fact_bill_event')
+        rows:
+          - {bill_key: "20991:HB3", session_code: "20991", bill_number: HB3, event_seq: 1, event_date: "2099-01-05", chamber: H, event_type: prefiled}
+          - {bill_key: "20991:HB3", session_code: "20991", bill_number: HB3, event_seq: 2, event_date: "2099-01-20", chamber: H, event_type: stricken, terminal_class: failed}
+      - input: ref('dim_bill')
+        rows:
+          - {bill_key: "20991:HB3", session_code: "20991", bill_number: HB3, chamber_of_origin: H, is_in_scope: true, is_carryover: false}
+      - *closed_calendar
+    expect:
+      rows:
+        - {bill_key: "20991:HB3", terminal_class: failed, resolution_date: "2099-01-20", resolution_reason: stricken, death_stage: origin_chamber, enacted: 0, policy_enacted: 0, chapter_number: null}
+
+  - name: incorporated_into_a_bill_that_is_still_open
+    description: >
+      D-01 and D-31.4: in the live session, a bill incorporated into a survivor that is still
+      open is `incorporated` at once, with incorporated_into naming the survivor, which stays
+      open. The survivor names the absorbed bill only in its own "Incorporates" row.
+      policy_enacted is deliberately not checked here: the model still gives 0 before the
+      survivor is resolved; the owner decided it must be NULL (D-01, D-53), a change due first
+      in Phase 3, which adds that expectation here.
+    model: label_bill_outcome
+    given:
+      - &incorporation_events
+        input: ref('fact_bill_event')
+        rows:
+          - {bill_key: "20991:HB10", session_code: "20991", bill_number: HB10, event_seq: 1, event_date: "2099-01-05", chamber: H, event_type: prefiled}
+          - {bill_key: "20991:HB10", session_code: "20991", bill_number: HB10, event_seq: 2, event_date: "2099-01-25", chamber: H, event_type: incorporated, terminal_class: incorporated, raw_text: "Incorporated by Courts of Justice"}
+          - {bill_key: "20991:HB11", session_code: "20991", bill_number: HB11, event_seq: 1, event_date: "2099-01-05", chamber: H, event_type: prefiled}
+          - {bill_key: "20991:HB11", session_code: "20991", bill_number: HB11, event_seq: 2, event_date: "2099-01-25", chamber: H, event_type: incorporates_other, raw_text: "Incorporates HB10 (Patron)"}
+      - &incorporation_bills
+        input: ref('dim_bill')
+        rows:
+          - {bill_key: "20991:HB10", session_code: "20991", bill_number: HB10, chamber_of_origin: H, is_in_scope: true, is_carryover: false}
+          - {bill_key: "20991:HB11", session_code: "20991", bill_number: HB11, chamber_of_origin: H, is_in_scope: true, is_carryover: false}
+      - input: ref('dim_session')
+        rows:
+          - {session_code: "20991", session_year: 2099, crossover_date: "2099-02-10", adjournment_date: "2099-02-28", governor_action_deadline: "2099-03-30", reconvened_date: "2099-04-08", final_outcomes_settled: "2099-05-08", data_through_date: "2099-02-01"}
+    expect:
+      rows:
+        - {bill_key: "20991:HB10", terminal_class: incorporated, resolution_date: "2099-01-25", enacted: 0, incorporated_into: "20991:HB11"}
+        - {bill_key: "20991:HB11", terminal_class: open, resolution_date: null, enacted: null, incorporated_into: null}
+
+  - name: incorporated_into_a_bill_that_then_fails
+    description: >
+      D-01 and D-31.4: the same pair later in the live session, after the survivor is passed by
+      indefinitely. The absorbed bill stays `incorporated` (it is not reopened or re-dated), and
+      its policy_enacted is 0 because the survivor was not enacted.
+    model: label_bill_outcome
+    given:
+      - input: ref('fact_bill_event')
+        rows:
+          - {bill_key: "20991:HB10", session_code: "20991", bill_number: HB10, event_seq: 1, event_date: "2099-01-05", chamber: H, event_type: prefiled}
+          - {bill_key: "20991:HB10", session_code: "20991", bill_number: HB10, event_seq: 2, event_date: "2099-01-25", chamber: H, event_type: incorporated, terminal_class: incorporated, raw_text: "Incorporated by Courts of Justice"}
+          - {bill_key: "20991:HB11", session_code: "20991", bill_number: HB11, event_seq: 1, event_date: "2099-01-05", chamber: H, event_type: prefiled}
+          - {bill_key: "20991:HB11", session_code: "20991", bill_number: HB11, event_seq: 2, event_date: "2099-01-25", chamber: H, event_type: incorporates_other, raw_text: "Incorporates HB10 (Patron)"}
+          - {bill_key: "20991:HB11", session_code: "20991", bill_number: HB11, event_seq: 3, event_date: "2099-02-03", chamber: H, event_type: committee_pbi, terminal_class: failed}
+      - *incorporation_bills
+      - input: ref('dim_session')
+        rows:
+          - {session_code: "20991", session_year: 2099, crossover_date: "2099-02-10", adjournment_date: "2099-02-28", governor_action_deadline: "2099-03-30", reconvened_date: "2099-04-08", final_outcomes_settled: "2099-05-08", data_through_date: "2099-02-05"}
+    expect:
+      rows:
+        - {bill_key: "20991:HB10", terminal_class: incorporated, resolution_date: "2099-01-25", resolution_reason: incorporated, death_stage: origin_chamber, enacted: 0, policy_enacted: 0, incorporated_into: "20991:HB11"}
+        - {bill_key: "20991:HB11", terminal_class: failed, resolution_date: "2099-02-03", resolution_reason: committee_pbi, death_stage: origin_chamber, enacted: 0, policy_enacted: 0, incorporated_into: null}

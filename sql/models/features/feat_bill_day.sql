@@ -20,6 +20,10 @@
 -- Only features whose source is valid, the same way, in every training session (D-29) are
 -- computed here; the registry lists the excluded candidates and why.
 
+-- The contract in features.yml is enforced in every build except the canary build, whose extra
+-- leaky columns are not in the contract by design (D-53).
+{{ config(contract={'enforced': not var('inject_canary')}) }}
+
 -- [1] What: the spine with the bill's static facts and its session's scheduled calendar.
 --     | Why: calendar and patron features need them on every row. | Edge cases: a session with
 --       no committee action deadline (2021) uses the scheduled adjournment for that feature.

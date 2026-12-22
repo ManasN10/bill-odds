@@ -1,0 +1,111 @@
+version: 2
+
+# Enforced contracts (D-53): dbt checks every column's name and type before it builds each mart,
+# so the scorecard and dashboards that read them never meet a renamed or retyped column.
+# mart_topic_velocity is a view: dbt checks its columns and types the same way.
+
+models:
+  - name: mart_committee_bi
+    description: >
+      Committee diagnostics per session and committee family (D-45). Diagnostic only: no feature reads it.
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: session_code, data_type: varchar, description: "Year plus session type."}
+      - {name: session_year, data_type: integer, description: "Calendar year of the session."}
+      - {name: committee_family_key, data_type: varchar, description: "Stable key of the committee family (D-40)."}
+      - {name: chamber, data_type: varchar, description: "H or S."}
+      - {name: committee_family, data_type: varchar, description: "Name of the committee family."}
+      - {name: is_money_committee, data_type: boolean, description: "House Appropriations, House Finance, or Senate Finance and Appropriations."}
+      - {name: is_live_session, data_type: boolean, description: "The session is the live one, so its counts are partial."}
+      - {name: n_bills_referred, data_type: bigint, description: "Bills with at least one stay in the committee."}
+      - {name: n_killed, data_type: bigint, description: "Bills that died in this committee at their last stay."}
+      - {name: kill_rate, data_type: double, description: "n_killed / n_bills_referred."}
+      - {name: n_no_vote_deaths, data_type: bigint, description: "Kills with no recorded vote in the last stay."}
+      - {name: no_vote_death_rate, data_type: double, description: "n_no_vote_deaths / n_bills_referred."}
+      - {name: no_vote_share_of_kills, data_type: double, description: "n_no_vote_deaths / n_killed."}
+      - {name: n_killed_in_subcommittee, data_type: bigint, description: "Kills whose last stay had a subcommittee kill recommendation."}
+      - {name: subcommittee_kill_share, data_type: double, description: "n_killed_in_subcommittee / n_killed."}
+      - {name: n_continued, data_type: bigint, description: "Bills continued to the next year from this committee."}
+      - {name: n_incorporated, data_type: bigint, description: "Bills incorporated into another bill in this committee."}
+      - {name: n_withdrawn, data_type: bigint, description: "Bills stricken or withdrawn in this committee."}
+      - {name: n_reported, data_type: bigint, description: "Bills the committee reported."}
+      - {name: n_reported_amended, data_type: bigint, description: "Reports with amendments or a substitute."}
+      - {name: n_reported_substitute, data_type: bigint, description: "Reports with a substitute."}
+      - {name: friction_rate, data_type: double, description: "n_reported_amended / n_reported."}
+      - {name: substitute_rate, data_type: double, description: "n_reported_substitute / n_reported."}
+      - {name: median_days_to_first_action, data_type: double, description: "Median days from referral to the first (sub)committee action, over stays acted on."}
+      - {name: n_stays_no_action, data_type: bigint, description: "Stays never acted on."}
+      - {name: n_votes_party_known, data_type: bigint, description: "Committee and subcommittee votes whose party split is known."}
+      - {name: party_line_vote_share, data_type: double, description: "Party-line votes / n_votes_party_known."}
+      - {name: n_open_now, data_type: bigint, description: "Live session only: stays still open on data_through_date."}
+      - {name: next_deadline, data_type: date, description: "Live session only: the next scheduled committee deadline."}
+      - {name: days_to_next_deadline, data_type: bigint, description: "Live session only: days from data_through_date to next_deadline."}
+
+  - name: mart_legislator_bi
+    description: >
+      Legislator diagnostics per session and member (D-45). Diagnostic only: no feature reads it.
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: session_code, data_type: varchar, description: "Year plus session type."}
+      - {name: person_key, data_type: varchar, description: "Stable member key across sessions (dim_member)."}
+      - {name: person_name, data_type: varchar, description: "Member's name."}
+      - {name: chamber, data_type: varchar, description: "H or S."}
+      - {name: party, data_type: varchar, description: "Party in this session, as text."}
+      - {name: is_majority, data_type: boolean, description: "The member belongs to the majority party of their chamber."}
+      - {name: n_bills, data_type: bigint, description: "Bills the member filed as chief patron."}
+      - {name: n_m1, data_type: bigint, description: "Of those, bills that cleared the first committee (M1)."}
+      - {name: n_m2, data_type: bigint, description: "Bills that passed the origin chamber (M2)."}
+      - {name: n_m3, data_type: bigint, description: "Bills that passed both chambers (M3)."}
+      - {name: n_m4, data_type: bigint, description: "Bills enacted (M4)."}
+      - {name: rate_m1, data_type: double, description: "n_m1 / n_bills; NULL when n_bills is 0."}
+      - {name: rate_m2, data_type: double, description: "n_m2 / n_bills."}
+      - {name: rate_m3, data_type: double, description: "n_m3 / n_bills."}
+      - {name: rate_m4, data_type: double, description: "n_m4 / n_bills."}
+      - {name: chamber_median_rate_m1, data_type: double, description: "Median rate_m1 over members of the chamber with a bill."}
+      - {name: chamber_median_rate_m2, data_type: double, description: "Median rate_m2 over members of the chamber with a bill."}
+      - {name: chamber_median_rate_m3, data_type: double, description: "Median rate_m3 over members of the chamber with a bill."}
+      - {name: chamber_median_rate_m4, data_type: double, description: "Median rate_m4 over members of the chamber with a bill."}
+      - {name: rate_m1_vs_chamber, data_type: double, description: "rate_m1 minus the chamber median."}
+      - {name: rate_m2_vs_chamber, data_type: double, description: "rate_m2 minus the chamber median."}
+      - {name: rate_m3_vs_chamber, data_type: double, description: "rate_m3 minus the chamber median."}
+      - {name: rate_m4_vs_chamber, data_type: double, description: "rate_m4 minus the chamber median."}
+      - {name: n_bills_bipartisan, data_type: bigint, description: "Bills with a co-patron of another party."}
+      - {name: bipartisan_copatron_index, data_type: double, description: "n_bills_bipartisan / n_bills."}
+      - {name: les_score, data_type: double, description: "Simplified legislative effectiveness score after Volden and Wiseman; chamber mean 1."}
+
+  - name: mart_session_funnel
+    description: >
+      Bills reaching each milestone per session, chamber of origin and patron party (D-45). Diagnostic only.
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: session_code, data_type: varchar, description: "Year plus session type."}
+      - {name: session_year, data_type: integer, description: "Calendar year of the session."}
+      - {name: chamber_of_origin, data_type: varchar, description: "H or S."}
+      - {name: patron_party, data_type: varchar, description: "The filing chief patron's party in that session, as text."}
+      - {name: is_live_session, data_type: boolean, description: "The session is the live one, so its counts are partial."}
+      - {name: n_bills, data_type: bigint, description: "Bills filed."}
+      - {name: n_m1, data_type: bigint, description: "Bills that cleared the first committee (M1)."}
+      - {name: n_m2, data_type: bigint, description: "Bills that passed the origin chamber (M2)."}
+      - {name: n_m3, data_type: bigint, description: "Bills that passed both chambers (M3)."}
+      - {name: n_m4, data_type: bigint, description: "Bills enacted (M4)."}
+      - {name: n_open, data_type: bigint, description: "Live bills not yet resolved."}
+      - {name: rate_m1, data_type: double, description: "n_m1 / n_bills."}
+      - {name: rate_m2, data_type: double, description: "n_m2 / n_bills."}
+      - {name: rate_m3, data_type: double, description: "n_m3 / n_bills."}
+      - {name: rate_m4, data_type: double, description: "n_m4 / n_bills."}
+
+  - name: mart_topic_velocity
+    description: >
+      Topic momentum per session and day (D-45). An empty view until topics and forecasts exist.
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: session_code, data_type: varchar, description: "Year plus session type."}
+      - {name: topic, data_type: varchar, description: "Topic tag from the introduced text (later phase)."}
+      - {name: as_of_date, data_type: date, description: "The day the row describes."}
+      - {name: n_active_bills, data_type: bigint, description: "Bills tagged with the topic and open on as_of_date."}
+      - {name: mean_forecast, data_type: double, description: "Mean primary-target forecast over those bills."}
+      - {name: momentum_7d, data_type: double, description: "mean_forecast minus its value 7 days earlier, over bills open on both days."}
