@@ -5,6 +5,7 @@ description = "Calibrated probabilities that Virginia House and Senate bills bec
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "boto3>=1.40",
     "dbt-core==1.12.8",
     "dbt-duckdb==1.12.0",
     "duckdb>=1.1",
