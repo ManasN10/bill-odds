@@ -613,6 +613,48 @@ The thinnest end-to-end slice, from warehouse to web page, so later phases land 
   - **On-demand rendering on Hobby:** it uses function invocations and ISR writes, which have Hobby quotas. The deploy-only-when-data-changed rule (the deploy workflow, next in Phase 2B) keeps rewrites down. Phase 5 checks the quotas against hourly deploys.
   - **Preview deployments:** they cannot build until `web/public/data/` exists, because data.ts fails loudly when it is missing and the data is not in git (D-03). The deploy workflow decides how previews get data, or whether previews stay off until then.
 
+### D-52 The deploy pipeline, the archive in R2, and freshness — decided 2026-12-21 (Phase 2B steps 6-7; R2 now chosen by the owner)
+- **Why CI needs the archive.** A GitHub Actions run starts from an empty checkout. A warehouse built from a fresh 2027 fetch alone fails: 6 of 59 models read LegiScan history tables that are not there (checked in a scratch copy). Two more things depend on the archive: Phase 3 features read earlier sessions, and D-36 builds 2027 events from every hourly `Bills.csv` version, of which a fresh fetch sees only the newest. **The owner chose to set up the D-04 bucket now** (2026-12-21), over re-downloading all history in every run or keeping an encrypted copy in the Actions cache (which fork pull requests can read).
+- **The archive in the bucket** (`ingest/archive_sync.py`, `pull`, `push`, `status`):
+  - **What is synced:** `data/raw/_manifest.jsonl` and every file its lines name: 92 files, 202.5 MB on 2026-12-21. `validated/` is rebuilt from the archive, and the Phase 0 recon folders are not pipeline input.
+  - **Keys:** the same as `data/raw/` (D-04). Every upload is a conditional PUT (`If-None-Match: *`, evaluated atomically by R2), so nothing is ever overwritten.
+  - **Manifest segments.** Two machines append to the manifest: the Mac's hourly job (D-34.1) and CI. A single `_manifest.jsonl` object would be overwritten on every push, and two pushes at once would lose one side's lines. Each push therefore uploads the lines the bucket lacks as a new write-once segment, `_manifest/<UTC stamp>__<sha12>.jsonl`. The manifest is the union of all segments. Lines are canonical JSON, so the union is a set union, and the merged file is sorted by `fetched_at_utc`, the order `fetch.last_entry` relies on.
+  - **Integrity:** a pulled file must match its manifest SHA-256, and a manifest line whose file is in neither place stops the pull (invariant 9). In CI, `pull --expect-archive` fails on an empty bucket rather than let `--backfill` download all of history again.
+  - **Who fetches:** both machines pull before fetching and push after, so a conditional GET starts from the other side's newest version. The Mac's hourly job (`scripts/hourly_archive.sh`) syncs when R2 credentials are in `~/.config/bill-odds/r2.env`, outside the repo; without them it archives locally as before.
+  - **Race:** the Mac runs at minute 7 and CI at minute 23. If both archived the same new LIS version before either pushed, bronze would hold two parts with the same content. Provisional events de-duplicate on (bill, chamber, date, text), so the forecasts would not change. Phase 5 moves the hourly job to CI, leaving a single writer.
+  - **Evidence:**
+    - A scratch copy holding only the manifest and its 92 files went through `ingest.run --backfill` (30 s), then 2027 bronze, `build_warehouse` (PASS=59, 73 s) and `score_live`. Its scores file is **byte-identical** to the Mac's (as of 2026-12-21: 502 bills, 73 open).
+    - The real archive pushed to an in-memory bucket and pulled into an empty folder gave back the same manifest byte for byte, with all 92 files. A second push uploads nothing.
+  - **Library:** `boto3` (S3 API, region `auto`, checksums only where required).
+- **The deploy gate** (`model/deploy_gate.py`). The site's content is decided by three things: the commit, the set of archived versions, and the Eastern calendar date (`publish` lists hearings from today on). `data_through_date` comes from events, not the clock (D-37.4). The gate hashes those three.
+  - **Gate:** a run whose fingerprint has a marker `_deploys/<fingerprint>.json` in the bucket stops before building. The marker is written only after a successful deploy, so a failed deploy is retried next run. A second run with unchanged LIS data therefore exits early, and a new day or a new commit always deploys. `--force` (a dispatch input) overrides it.
+  - **Freshness on the daily schedule:** every scheduled run is a new day, so the site is redeployed daily and "Updated" never ages past a day because of the gate. Phase 5 revisits this for hourly runs.
+- **The workflow** (`.github/workflows/pipeline.yml`).
+  - **Triggers:** `workflow_dispatch` (input `force_deploy`) and the cron `23 11 * * *`.
+  - **Limits:** concurrency group `pipeline` with no cancelling, `permissions: contents: read`, a 30-minute timeout, and every action pinned to a full commit SHA: checkout v7.0.1, setup-uv v10.4.2 (uv 0.13.15), setup-node v7.2.0. Vercel CLI 69.7.0.
+  - **Steps:**
+    1. check the secrets, naming any that are missing;
+    2. `uv sync --frozen`;
+    3. `archive_sync pull --expect-archive`;
+    4. `ingest.run --backfill` (offline: every closed file is archived already);
+    5. `ingest.run --live --legiscan-sessions 20271`;
+    6. `archive_sync push`, which runs even if a later step fails;
+    7. the gate;
+    8. build the warehouse, then `score_live --dry-run`, then `publish`;
+    9. `npm ci && npm test`;
+    10. `vercel pull`, `vercel build --prod`, `vercel deploy --prebuilt --prod`, all from the repo root;
+    11. record the deploy marker.
+  - **Secret scoping:** each secret goes only to the steps that use it, never to `npm ci` or `vercel build`, which run third-party install scripts.
+  - **Snapshots:** `score_live --dry-run` and the local snapshot directory are kept, because the CI audit log (invariant 5) is Phase 5's job.
+- **`vercel.json` is `web/vercel.json`**, with `{"git": {"deploymentEnabled": {"main": false}}}`. Vercel reads project configuration from the project's Root Directory, which is `web`. Its docs do not spell out this case, but every monorepo example puts `vercel.json` in the app folder. Commits to `main` then never start a Git build, while other branches keep the default. The dashboard's "Ignored Build Step: Don't build anything" stays on until previews can get data (D-51 open item).
+- **Freshness (step 7).** The site is static, so the data's age is worked out in the reader's browser from `status.json` (`generated_at_utc`, `stale_after_minutes` = 1,560).
+  - **Home page:** "Updated N minutes ago" (`web/src/lib/freshness.ts`; minutes, then hours, then days from 48 hours).
+  - **Every page:** an amber notice that starts with the word "Notice:" once the data passes the threshold. The server HTML shows the absolute time, and a once-every-30-seconds clock (`useSyncExternalStore`) replaces it after hydration.
+  - **Tests:** Vitest for the wording and the threshold, and Playwright with a fixed browser clock for fresh and stale.
+- **Test fixes found on the way.**
+  - `npm test` had been failing one suite since Phase 2B: Vitest also loaded the Playwright file. `web/vitest.config.ts` now leaves `e2e/` to Playwright.
+  - The chamber-filter e2e check read the table once without waiting, and failed intermittently while the deferred search caught up. It now polls, with the same checks.
+
 ## Log
 _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-14 · D-05 · Filled in from Phase 0: LIS has no files before 2023; Options A and B recorded; owner to choose. · Phase 0 recon
@@ -662,3 +704,4 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-20 · D-49 · Final leakage audit minors: 2021 revised end 03-01 → 02-27 (day 46; Mar 1 was the realized end, hindsight), 38 bills dead by rule two days earlier, spine 1,159,895; `dim_session` assertions for the revision; SQL lint counts each allowed use and forbids the revision columns outside the calendar macro, with a negative test; a second canary (`patron_bills_later_sessions`, the patron's bills in every later session) proves the earlier-session comparison can fail (a first version read only the next session, which every replay holds, and its test failed); `asof_date` comments say replay and live (D-50). · Phase 2 audit
 - 2026-12-20 · D-50 · Launch-day coverage: option (b), "History covers d" means History was regenerated on or after d, so new bills get day-0 forecasts from provisional events until History lists them; a History-only rebuild of 2027-01-12 will be compared and published in Phase 3. · owner
 - 2026-12-20 · D-51 · New: Baseline 2 (2016-2025, bills per cell, alpha 1), the pydantic-first web contract with generated schemas and a zod shape test, the staging-swap writer with a local hash-chained snapshot, the Next.js 16.5.3 site, and the build measurements: bill pages render on demand because full static output at launch size (146 MB, 17,551 files) would break Vercel Hobby's CLI upload caps. · Phase 2B
+- 2026-12-21 · D-52 · New: CI gets the archive from the D-04 R2 bucket (write-once objects, manifest as write-once segments, SHA-256 checks; the Mac's hourly job syncs too), a deploy gate on (commit, archived versions, Eastern date), `.github/workflows/pipeline.yml`, `web/vercel.json`, and the freshness line and stale notice. R2 now rather than per-run downloads or an encrypted Actions cache. · owner (R2), Phase 2B
