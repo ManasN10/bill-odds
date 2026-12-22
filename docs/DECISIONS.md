@@ -77,6 +77,27 @@ Use the earliest session whose files are complete and consistent, targeting 2016
 - **Test:** 2026 is scored once, after selection is frozen, by `model/evaluate.py --run-test`. The script sets `test_run_logged: true` in `config/splits.yaml` and appends the results here.
 - **Production:** the production model is retrained through 2026 and frozen as v1.0.0 before Jan 13.
 - **What has been seen of 2026 (disclosed by the owner, 2026-12-22).** Aggregate 2026 outcomes (bills passed, enacted and vetoed) were seen in the Phase 0 data checks and are quoted in D-08 and `docs/RECON.md`. A copy in comments in `config/political_context.yaml` was deleted on 2026-12-22. No model, baseline or tuning step has read 2026: `model/splits.py` refuses it outside the one-time test (D-54). From now until the test is logged, no modeling choice may cite 2026 outcomes.
+- **How the test will be judged (written 2026-12-22, before the test command was built or run; no 2026 outcome read).**
+  - **Model under test:** the configuration in `model/selected_config.json` as committed (D-55: the blend at every stage, no calibrator, clipped to [0.005, 0.995]). It is trained on 2016-2025 and scores every open 2026 bill. The run records the commit it used.
+  - **Primary comparison:** at each of the four checkpoints (at filing, launch, crossover eve, adjournment eve), the staged model against B3 on Brier score and log loss. Each difference (staged - B3) gets a paired 95% interval from 1,000 bootstrap resamples of companion clusters (D-42), the same method as the backtest. At a checkpoint, the model **beats B3** if both intervals are below 0, **loses to B3** if both are above 0, and otherwise shows **no clear difference**. All four checkpoints are reported, whatever they show.
+  - **Also reported:**
+    - B1 and B2, and Brier skill against each baseline;
+    - AUC;
+    - calibration: expected calibration error with its interval, and reliability bins with Wilson intervals;
+    - results by party: calibration-in-the-large (mean forecast minus observed rate) by patron party and by majority status at every checkpoint, next to B3's, with gaps over 5 points flagged;
+    - the secondary targets.
+    2026 is a unified-government session like 2020, where the backtest lost to B3 at three checkpoints, so the party results are read with that in mind.
+  - **Nothing will be retuned, whatever the result.** No choice of model, feature, hyperparameter, half-life, calibrator or blend will be changed because of 2026. Production v1.0 is retrained through 2026 with the same configuration (D-06 above). If the result disappoints, what was learned is written here. Any change afterwards is a new, labeled configuration, evaluated on the 2019-2025 backtests only and scored separately (invariant 4).
+- **How the command guards the test** (`model/evaluate.py`, built 2026-12-22, not yet run on 2026):
+  - `--run-test` refuses, before reading anything from 2026, unless all of these hold:
+    - `--confirm-one-time-test` is passed and `test_run_logged` is false;
+    - the D-06 log below is still unfilled;
+    - the git tree is clean and `model/selected_config.json` is committed as it stands, with no calibrator other than `none`;
+    - a rehearsal on a clean tree at the same commit reproduced the 2025 fold byte for byte, with the same package versions and the same 2016-2025 data as the committed backtest (data fingerprint).
+  - **Attempt record:** `reports/test_2026/attempt.json`, with a copy in `~/.local/state/bill-odds/`, is written before the first query. From then on it says `test_session_read: true`, so a run that stops partway counts as having read 2026. It sets `results_written: true` before any result is written.
+  - **Reruns:** an attempt that reached that point cannot be rerun. An earlier attempt that stopped before it can be rerun only with `--after-crash`, after the record is committed and disclosed here, and only with the first attempt's configuration.
+  - **On success:** the command appends the result below, then sets `test_run_logged: true`.
+  - **Rehearsal:** `--rehearse` runs the same functions with 2025 as the test year, trained on 2016-2024 and refitted from scratch. It writes only to `data/_local/test_rehearsal/`, never sets the flag or writes here, and must reproduce the committed `reports/backtest/2025/metrics.json` byte for byte.
 - **Test run log:** _(the evaluation script appends here)_
 
 ### D-07 Political regime handling — decided by owner 2026-12-17 (approved as proposed)

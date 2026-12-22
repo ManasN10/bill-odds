@@ -1,5 +1,6 @@
 """Backtest evaluation (D-55): the headline product, rolling calibration, paired scores."""
 
+import json
 from datetime import date
 
 import numpy as np
@@ -114,3 +115,268 @@ def test_reports_refuse_a_result_that_holds_the_test_session(tmp_path, monkeypat
 def test_the_unified_government_folds_come_from_the_political_config():
     # 2020 and 2021: one party held the governorship and both chambers, as in 2027.
     assert ev.unified_government_folds() == ["2020", "2021"]
+
+
+# ---------------------------------------------------------------- the one-time test (D-06)
+
+from dataclasses import replace  # noqa: E402
+
+from model import splits as sp  # noqa: E402
+
+CONFIG = '{"calibration": {"stages": {"1": "none"}, "headline": "none"}}'
+
+
+def _test_mode(tmp_path, **kw):
+    fold = sp.Fold(2026, tuple(range(2016, 2026)), "LIS")
+    base = ev.TestMode("test", fold, tmp_path / "out", tmp_path / "work",
+                       reads_test_session=True, logs_result=True,
+                       state_file=tmp_path / "state" / "attempts.json")  # fmt: skip
+    return replace(base, **kw)
+
+
+def _clean_git(*args):
+    replies = {"status": "", "ls-files": "model/selected_config.json\n", "diff": "",
+               "rev-parse": "abc123\n", "show": CONFIG}  # fmt: skip
+    return replies[args[0]]
+
+
+def _preflight(mode, *, confirmed=True, after_crash=False, git=_clean_git):
+    return ev.preflight(mode, confirmed=confirmed, after_crash=after_crash, git=git,
+                        environment=lambda commit: None)  # fmt: skip
+
+
+@pytest.fixture
+def log_targets(tmp_path, monkeypatch):
+    """Temporary D-06 and splits.yaml, so no test can touch the real ones."""
+    decisions, splits_yaml = tmp_path / "DECISIONS.md", tmp_path / "splits.yaml"
+    decisions.write_text(f"### D-06\n{ev.TEST_LOG_PLACEHOLDER}\n")
+    splits_yaml.write_text("test_session: 2026\ntest_run_logged: false   # comment kept\n")
+    monkeypatch.setattr(ev, "DECISIONS", decisions)
+    monkeypatch.setattr(ev, "SPLITS_YAML", splits_yaml)
+    monkeypatch.setattr(ev, "load_selected", lambda: {
+        "calibration": {"stages": {"1": "none"}, "headline": "none"}})  # fmt: skip
+    return decisions, splits_yaml
+
+
+def test_the_rehearsal_is_fold_2025_trained_on_2016_2024_and_writes_only_to_data_local():
+    mode = ev.test_mode(rehearsal=True)
+    assert mode.fold.target_year == 2025 and mode.fold.train_years == tuple(range(2016, 2025))
+    local = ev.REPO_ROOT / "data" / "_local"
+    assert mode.out_dir.is_relative_to(local) and mode.work_dir.is_relative_to(local)
+    assert not mode.reads_test_session and not mode.logs_result and mode.state_file is None
+
+
+def test_the_real_run_passes_every_precondition_only_when_all_hold(tmp_path, log_targets):
+    clearance = _preflight(_test_mode(tmp_path))
+    assert clearance.commit == "abc123" and not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("problem, message", [
+    ("unconfirmed", "--confirm-one-time-test"),
+    ("dirty", "not clean"),
+    ("untracked_config", "not committed"),
+    ("edited_config", "not committed"),
+    ("logged", "already true"),
+    ("calibrated", "only the 'none' calibrator"),
+    ("d06_logged", "already logged"),
+    ("flag_line", "exactly one"),
+])  # fmt: skip
+def test_the_real_run_refuses_when_a_precondition_fails(
+    tmp_path, monkeypatch, log_targets, problem, message
+):
+    decisions, splits_yaml = log_targets
+
+    def git(*args):
+        if problem == "dirty" and args[0] == "status":
+            return " M model/train.py\n"
+        if problem == "untracked_config" and args[0] == "ls-files":
+            return ""
+        if problem == "edited_config" and args[0] == "diff":
+            return "model/selected_config.json\n"
+        return _clean_git(*args)
+
+    if problem == "logged":
+        logged = replace(sp.load_splits(), test_run_logged=True)
+        monkeypatch.setattr(ev, "load_splits", lambda: logged)
+    if problem == "calibrated":
+        monkeypatch.setattr(ev, "load_selected", lambda: {
+            "calibration": {"stages": {"1": "platt"}, "headline": "none"}})  # fmt: skip
+    if problem == "d06_logged":  # a stop between the D-06 entry and the flag
+        decisions.write_text("### D-06\n- **Test run log:**\n  - entry\n")
+    if problem == "flag_line":
+        splits_yaml.write_text("test_session: 2026\n")
+    mode = _test_mode(tmp_path)
+    with pytest.raises(ev.TestRefused, match=message):
+        _preflight(mode, confirmed=problem != "unconfirmed", git=git)
+    assert not (mode.out_dir / "attempt.json").exists()
+
+
+def test_the_test_fold_is_refused_once_the_run_is_logged(monkeypatch):
+    logged = replace(sp.load_splits(), test_run_logged=True)
+    monkeypatch.setattr(ev, "load_splits", lambda: logged)
+    with pytest.raises(sp.TestSessionError):
+        ev.test_mode(rehearsal=False)
+
+
+def test_an_earlier_attempt_blocks_a_rerun_unless_after_crash(tmp_path, log_targets):
+    mode = _test_mode(tmp_path)
+    with pytest.raises(ev.TestRefused, match="no earlier attempt"):
+        _preflight(mode, after_crash=True)
+    ev._record_attempt(mode, [{"status": "failed", "test_session_read": True,
+                               "results_written": False, "commit": "abc000"}])  # fmt: skip
+    with pytest.raises(ev.TestRefused, match="earlier attempt exists"):
+        _preflight(mode)
+    assert _preflight(mode, after_crash=True).commit == "abc123"
+
+
+@pytest.mark.parametrize("attempt", [
+    {"status": "scored"},
+    {"status": "complete"},
+    {"status": "failed", "results_written": True},  # crashed while writing the reports
+])  # fmt: skip
+def test_an_attempt_that_scored_the_test_session_is_final(tmp_path, log_targets, attempt):
+    mode = _test_mode(tmp_path)
+    ev._record_attempt(mode, [{"test_session_read": True, "commit": "abc000", **attempt}])
+    with pytest.raises(ev.TestRefused, match="cannot be scored again"):
+        _preflight(mode, after_crash=True)
+
+
+def test_a_rerun_after_a_crash_must_keep_the_first_attempts_configuration(tmp_path, log_targets):
+    mode = _test_mode(tmp_path)
+    ev._record_attempt(mode, [{"status": "failed", "test_session_read": True,
+                               "results_written": False, "commit": "abc000"}])  # fmt: skip
+
+    def git(*args):
+        if args[0] == "show" and args[1].startswith("abc000:"):
+            return '{"calibration": "an earlier configuration"}'
+        return _clean_git(*args)
+
+    with pytest.raises(ev.TestRefused, match="changed since the first attempt"):
+        _preflight(mode, after_crash=True, git=git)
+
+
+def test_deleting_the_reports_copy_of_the_attempt_record_does_not_hide_a_read(
+    tmp_path, log_targets
+):
+    mode = _test_mode(tmp_path)
+    ev._record_attempt(mode, [{"status": "failed", "test_session_read": True,
+                               "results_written": False, "commit": "abc000"}])  # fmt: skip
+    (mode.out_dir / "attempt.json").unlink()
+    with pytest.raises(ev.TestRefused, match="earlier attempt exists"):
+        _preflight(mode)
+
+
+def test_the_test_session_is_read_only_with_a_clearance_from_preflight(tmp_path):
+    mode = _test_mode(tmp_path)
+    forged = ev.Clearance("abc123", object())
+    for clearance in (None, forged):
+        with pytest.raises(ev.TestRefused, match="clearance"):
+            ev.run_test(None, mode, "abc123", clearance)
+    assert not (mode.out_dir / "attempt.json").exists()
+
+
+def test_a_crash_after_the_start_is_recorded_as_a_read_of_the_test_session(tmp_path):
+    """The attempt record says test_session_read: true before the first query, so a run that
+    dies partway is never mistaken for one that read nothing."""
+
+    class NoDatabase:
+        def __getattr__(self, name):
+            raise ConnectionError("database gone")
+
+    mode = _test_mode(tmp_path)
+    clearance = ev.Clearance("abc123", ev._CLEARANCE_KEY)
+    with pytest.raises(ConnectionError):
+        ev.run_test(NoDatabase(), mode, "abc123", clearance)
+    (attempt,) = ev._read_attempts(mode)
+    assert attempt["test_session_read"] is True and attempt["results_written"] is False
+    assert attempt["status"] == "failed" and "database gone" in attempt["error"]
+    assert mode.state_file.exists() and not (mode.out_dir / "metrics.json").exists()
+
+
+@pytest.mark.parametrize("problem, message", [
+    ("no_rehearsal", "no passing rehearsal"),
+    ("dirty_tree", "no passing rehearsal"),
+    ("other_commit", "no passing rehearsal"),
+    ("not_identical", "no passing rehearsal"),
+    ("versions", "package versions"),
+])  # fmt: skip
+def test_the_real_run_needs_a_passing_rehearsal_at_the_same_commit(
+    tmp_path, monkeypatch, problem, message
+):
+    monkeypatch.setattr(ev.tr, "_import_lightgbm", lambda: None)
+    monkeypatch.setattr(ev, "REHEARSAL_DIR", tmp_path)
+    record = {"status": "scored", "identical": problem != "not_identical",
+              "commit": "other" if problem == "other_commit" else "abc123",
+              "versions": {} if problem == "versions" else ev.package_versions(),
+              "tree_dirty": " M model/evaluate.py" if problem == "dirty_tree" else ""}  # fmt: skip
+    if problem != "no_rehearsal":
+        (tmp_path / "attempt.json").write_text(json.dumps({"attempts": [record]}))
+    with pytest.raises(ev.TestRefused, match=message):
+        ev.check_environment("abc123")
+
+
+def test_bill_attributes_of_the_test_session_need_the_test_flag():
+    with pytest.raises(sp.TestSessionError):
+        ev.bill_attributes(None, 2026)
+
+
+def test_the_d06_rule_decides_each_checkpoint():
+    def score(brier_ci, ll_ci):
+        return {"models": {"staged": {"brier_minus_B3_ci": brier_ci,
+                                      "log_loss_minus_B3_ci": ll_ci}}}  # fmt: skip
+
+    assert ev.test_verdict(score([-0.02, -0.01], [-0.05, -0.01])) == "beats B3"
+    assert ev.test_verdict(score([0.01, 0.02], [0.01, 0.05])) == "loses to B3"
+    assert ev.test_verdict(score([-0.02, 0.01], [-0.05, -0.01])) == "no clear difference"
+
+
+def test_logging_the_result_appends_to_d06_once_and_sets_the_flag(log_targets):
+    decisions, splits_yaml = log_targets
+    ev.append_test_log(decisions, "- **Test run log:**\n  - entry")
+    ev.set_test_run_logged(splits_yaml)
+    assert "  - entry" in decisions.read_text()
+    assert splits_yaml.read_text() == "test_session: 2026\ntest_run_logged: true   # comment kept\n"
+    with pytest.raises(RuntimeError, match="already logged"):
+        ev.append_test_log(decisions, "again")
+    with pytest.raises(RuntimeError):
+        ev.set_test_run_logged(splits_yaml)
+
+
+def test_a_rehearsal_never_logs_a_result(tmp_path):
+    with pytest.raises(RuntimeError, match="never logs"):
+        ev.log_test_result(_test_mode(tmp_path, name="rehearsal", logs_result=False), {})
+
+
+def test_the_rehearsal_comparison_fails_when_the_saved_backtest_result_is_missing(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(ev, "RESULT", tmp_path / "missing.json")
+    metrics = {"checkpoints": {c: {"models": {m: {"brier": 0.1, "log_loss": 0.3, "auc": 0.7,
+               "brier_ci": [0, 1]} for m in ev.MODELS}} for c in ev.CHECKPOINTS}}  # fmt: skip
+    committed = json.dumps(metrics, indent=1, sort_keys=True)
+    same, report = ev.rehearsal_comparison(
+        {"fold": 2025, "metrics": metrics, "party": []}, git=lambda *a: committed
+    )
+    assert not same and "NOT CHECKED" in report
+
+
+def test_attempt_records_that_disagree_stop_the_run(tmp_path, log_targets):
+    mode = _test_mode(tmp_path)
+    ev._record_attempt(mode, [{"status": "scored", "test_session_read": True, "commit": "a"}])
+    (mode.out_dir / "attempt.json").write_text(json.dumps({"attempts": [
+        {"status": "failed", "test_session_read": True, "commit": "a"}]}))  # fmt: skip
+    with pytest.raises(ev.TestRefused, match="differ"):
+        _preflight(mode, after_crash=True)
+
+
+def test_a_refused_run_test_opens_no_database(monkeypatch, capsys):
+    def refuse(*a, **k):
+        raise ev.TestRefused("not today")
+
+    def no_connect(*a, **k):
+        raise AssertionError("the database was opened")
+
+    monkeypatch.setattr(ev, "preflight", refuse)
+    monkeypatch.setattr(ev.duckdb, "connect", no_connect)
+    assert ev.main(["--run-test", "--confirm-one-time-test"]) == 2
+    assert "refused, nothing read: not today" in capsys.readouterr().err

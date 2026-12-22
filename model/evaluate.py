@@ -1,10 +1,12 @@
 """Backtest evaluation (D-55): how good would the forecasts have been, fold by fold?
 
     python -m model.evaluate --backtest
+    python -m model.evaluate --rehearse                          # the test's path on 2025
+    python -m model.evaluate --run-test --confirm-one-time-test  # once, 2026 (D-06)
 
 For each fold 2019-2025 and each checkpoint (D-10, D-54), only bills still open at that
-checkpoint are scored, each once, on whether it was enacted. The 2026 one-time test (D-06) is
-not run here.
+checkpoint are scored, each once, on whether it was enacted. The one-time 2026 test reuses the
+same per-fold functions (see "The one-time test" below).
 
 **The forecast.** For a bill at stage k on day d, P(enacted) = Π_{j>k} cal_j(p_j), each p_j the
 stage model chosen in `model/selected_config.json`, fitted on the sessions before the fold. The
@@ -34,8 +36,14 @@ these scores are somewhat optimistic; the baselines were not tuned. The one-time
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import logging
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -48,7 +56,16 @@ from model import baselines, metrics
 from model import calibrate as cal
 from model import matrix as mx
 from model import train as tr
-from model.splits import CHECKPOINTS, backtest_folds, load_splits
+from model.splits import (
+    CHECKPOINTS,
+    SPLITS_YAML,
+    Fold,
+    TestSessionError,
+    backtest_folds,
+    fold_frame,
+    load_splits,
+    one_time_test_fold,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPORT_DIR = REPO_ROOT / "reports" / "backtest"
@@ -75,6 +92,22 @@ def load_selected() -> dict:
 def stage_predictions(frame: pl.DataFrame, selected: dict) -> pl.DataFrame:
     """Long table (fold, bill_key, snapshot_date, stage, p_linear, p_tree, p): the out-of-fold
     predictions of the best linear and tree models and of the chosen one per stage."""
+    return _stage_table(frame, selected, lambda j, cfg: tr.oof_predictions(frame, j, cfg))
+
+
+def fold_stage_predictions(frame: pl.DataFrame, fold: Fold, selected: dict) -> pl.DataFrame:
+    """The same table for one fold, every stage model fitted afresh on the fold's training
+    sessions by `tr.score_fold`, the function that made the cached out-of-fold predictions.
+    The one-time test and its rehearsal use this; nothing is read from a cache."""
+
+    def fit_predict(j: int, cfg: tr.Config) -> pl.DataFrame:
+        _, preds = tr.score_fold(frame, fold, j, cfg)
+        return preds.with_columns(pl.lit(fold.target_year).alias("fold"), pl.lit(j).alias("stage"))
+
+    return _stage_table(frame, selected, fit_predict)
+
+
+def _stage_table(frame: pl.DataFrame, selected: dict, predict) -> pl.DataFrame:
     parts = []
     for j in mx.STAGE_MODELS:
         spec = selected["stages"][str(j)]
@@ -82,7 +115,7 @@ def stage_predictions(frame: pl.DataFrame, selected: dict) -> pl.DataFrame:
         for kind in ("linear", "tree"):
             if spec[kind] is not None:
                 cfg = tr.config_from_dict(spec[kind])
-                cols[kind] = tr.oof_predictions(frame, j, cfg).rename({"p": f"p_{kind}"})
+                cols[kind] = predict(j, cfg).rename({"p": f"p_{kind}"})
         df = cols["linear"]
         if "tree" in cols:
             df = df.join(cols["tree"].select("bill_key", "snapshot_date", "p_tree"),
@@ -178,11 +211,11 @@ def calibrate_headline(rows: pl.DataFrame) -> tuple[np.ndarray, dict]:
 # Comparison models
 
 
-def direct_lr(frame: pl.DataFrame, cfg: tr.LinearConfig) -> pl.DataFrame:
+def direct_lr(frame: pl.DataFrame, cfg: tr.LinearConfig, folds: list[Fold]) -> pl.DataFrame:
     """One logistic regression on P(enacted) over all rows, per fold (sanity benchmark)."""
     feats = tr.features_for(cfg)
     parts = []
-    for fold in backtest_folds():
+    for fold in folds:
         train = frame.filter(pl.col("session_year").is_in(fold.train_years))
         target = frame.filter(pl.col("session_year") == fold.target_year)
         enc = mx.LinearEncoder(feats).fit(train)
@@ -195,10 +228,10 @@ def direct_lr(frame: pl.DataFrame, cfg: tr.LinearConfig) -> pl.DataFrame:
     return pl.concat(parts)
 
 
-def baseline_predictions(frame: pl.DataFrame) -> pl.DataFrame:
+def baseline_predictions(frame: pl.DataFrame, folds: list[Fold]) -> pl.DataFrame:
     """B1-B3 at each checkpoint row of each fold, fitted on the fold's training sessions."""
     parts = []
-    for fold in backtest_folds():
+    for fold in folds:
         train = frame.filter(pl.col("session_year").is_in(fold.train_years))
         target = frame.filter(pl.col("session_year") == fold.target_year)
         for checkpoint in CHECKPOINTS:
@@ -209,6 +242,58 @@ def baseline_predictions(frame: pl.DataFrame) -> pl.DataFrame:
                 out = out.with_columns(p.alias(f"p_{b.name}"))
             parts.append(out.with_columns(pl.lit(checkpoint).alias("checkpoint")))
     return pl.concat(parts)
+
+
+def add_comparisons(
+    rows: pl.DataFrame,
+    stage: pl.DataFrame,
+    target: pl.DataFrame,
+    frame: pl.DataFrame,
+    selected: dict,
+    folds: list[Fold],
+) -> pl.DataFrame:
+    """Add the comparison forecasts to the headline rows: each model type's uncalibrated
+    product alone, and the direct logistic regression (fitted per fold)."""  # fmt: skip
+    for kind in ("linear", "tree"):
+        if stage[f"p_{kind}"].null_count() == 0:
+            alone = headline(stage, target, f"p_{kind}").select(
+                "bill_key", "snapshot_date", pl.col("p_headline").alias(f"p_staged_{kind}")
+            )
+            rows = rows.join(alone, on=["bill_key", "snapshot_date"], how="left")
+        else:
+            rows = rows.with_columns(pl.lit(None, pl.Float64).alias(f"p_staged_{kind}"))
+    best_lr = tr.config_from_dict(selected["stages"]["1"]["linear"])
+    cfg = tr.LinearConfig(C=best_lr.C, half_life=best_lr.half_life)
+    rows = rows.join(direct_lr(frame, cfg, folds), on=["bill_key", "snapshot_date"], how="left")
+    return rows.rename({"p_direct": "p_direct_lr"})
+
+
+def checkpoint_seed(target_year: int, k: int) -> int:
+    """The bootstrap seed of one fold's checkpoint k: fixed by the fold's year, so a fold is
+    resampled the same way whether it is scored with the others or alone."""
+    return BOOT_SEED + 100 * (target_year - FIRST_FOLD) + k
+
+
+def score_fold_checkpoints(
+    rows: pl.DataFrame, base: pl.DataFrame, fold: Fold
+) -> tuple[dict, dict, list[pl.DataFrame]]:
+    """One fold's scores at every checkpoint: the fold's metrics (the content of
+    `reports/backtest/{fold}/metrics.json`), the bootstrap replicates for pooling, and the
+    scored checkpoint rows."""  # fmt: skip
+    data = {"fold": fold.target_year, "label_source": fold.label_source, "checkpoints": {}}
+    reps_by_checkpoint, scored_parts = {}, []
+    for k, checkpoint in enumerate(CHECKPOINTS):
+        t = rows.filter((pl.col("fold") == fold.target_year) & pl.col(f"is_{checkpoint}"))
+        t = t.join(base.filter(pl.col("checkpoint") == checkpoint),
+                   on=["bill_key", "snapshot_date"])  # fmt: skip
+        missing = [m for m in MODELS if t[f"p_{m}"].null_count()]
+        if missing:
+            raise ValueError(f"{fold.target_year} {checkpoint}: no forecasts from {missing}")
+        score, reps = score_checkpoint(t, checkpoint_seed(fold.target_year, k))
+        data["checkpoints"][checkpoint] = score
+        reps_by_checkpoint[checkpoint] = reps
+        scored_parts.append(t.with_columns(pl.lit(checkpoint).alias("checkpoint")))
+    return data, reps_by_checkpoint, scored_parts
 
 
 # ---------------------------------------------------------------------------------------------
@@ -365,11 +450,14 @@ def breakdowns(scored: pl.DataFrame) -> list[dict]:
 FOLD_GROUPS = ("patron_party", "patron_is_majority")
 
 
-def breakdowns_by_fold(scored: pl.DataFrame) -> list[dict]:
+def breakdowns_by_fold(
+    scored: pl.DataFrame, checkpoints: tuple[str, ...] = ("at_filing", "launch", "crossover_eve")
+) -> list[dict]:
     """Calibration-in-the-large per fold for the political groups, staged model and B3: a
-    pooled gap can hide one bad year (a regime change) or opposite errors that cancel."""
+    pooled gap can hide one bad year (a regime change) or opposite errors that cancel. The
+    backtest reports three checkpoints; the one-time test reports all four (D-06)."""
     out = []
-    for checkpoint in ("at_filing", "launch", "crossover_eve"):
+    for checkpoint in checkpoints:
         part = scored.filter(pl.col("checkpoint") == checkpoint)
         for g in FOLD_GROUPS:
             agg = part.group_by("fold", g).agg(
@@ -416,8 +504,6 @@ def lis_only(frame: pl.DataFrame, selected: dict, stage: pl.DataFrame) -> list[d
 
     A LightGBM stage cannot stop early on an inner split with one training session (fold 2024
     trains on 2023 alone), so it reuses the number of trees of the full-history fit."""
-    from model.splits import Fold
-
     out = []
     for target, years in ((2024, (2023,)), (2025, (2023, 2024))):
         fold = Fold(target, years, "LIS")
@@ -791,17 +877,24 @@ def render_summary(r: dict) -> str:
 # The whole backtest
 
 
-def bill_attributes(con: duckdb.DuckDBPyConnection) -> pl.DataFrame:
-    """Per bill, sessions before the test session only: `is_carryover` (for breakdowns) and
-    `cluster`, its companion group or itself (for the bootstrap)."""
-    test = load_splits().test_session
+def bill_attributes(
+    con: duckdb.DuckDBPyConnection, through: int | None = None, *, _allow_test: bool = False
+) -> pl.DataFrame:
+    """Per bill of the sessions up to `through` (default: the last before the test session):
+    `is_carryover` (for breakdowns) and `cluster`, its companion group or itself (for the
+    bootstrap). The test session needs the one-time test's flag, as in `fold_frame`."""
+    splits = load_splits()
+    through = splits.test_session - 1 if through is None else through
+    if through >= splits.test_session and not _allow_test:
+        raise TestSessionError(f"bill attributes of {splits.test_session} are for the one-time "
+                               "test only (D-06)")  # fmt: skip
     return con.sql(
         """
         SELECT b.bill_key, o.is_carryover, coalesce(b.companion_group_id, b.bill_key) AS cluster
         FROM dim_bill b JOIN label_bill_outcome o USING (bill_key)
-        WHERE CAST(substr(b.session_code, 1, 4) AS INTEGER) < ?
+        WHERE CAST(substr(b.session_code, 1, 4) AS INTEGER) <= ?
         """,
-        params=[test],
+        params=[through],
     ).pl()
 
 
@@ -818,36 +911,18 @@ def backtest(con: duckdb.DuckDBPyConnection) -> dict:
     rows = rows.sort("fold", "bill_key", "snapshot_date").with_columns(
         pl.Series("p_staged", p_head)
     )
-    for kind in ("linear", "tree"):
-        if stage[f"p_{kind}"].null_count() == 0:
-            alone = headline(stage, target, f"p_{kind}").select(
-                "bill_key", "snapshot_date", pl.col("p_headline").alias(f"p_staged_{kind}")
-            )
-            rows = rows.join(alone, on=["bill_key", "snapshot_date"], how="left")
-        else:
-            rows = rows.with_columns(pl.lit(None, pl.Float64).alias(f"p_staged_{kind}"))
-    best_lr = tr.config_from_dict(selected["stages"]["1"]["linear"])
-    rows = rows.join(direct_lr(frame, tr.LinearConfig(C=best_lr.C, half_life=best_lr.half_life)),
-                     on=["bill_key", "snapshot_date"], how="left")  # fmt: skip
-    rows = rows.rename({"p_direct": "p_direct_lr"})
-    base = baseline_predictions(frame)
+    folds = backtest_folds()
+    rows = add_comparisons(rows, stage, target, frame, selected, folds)
+    base = baseline_predictions(frame, folds)
 
     folds_out, fold_reps, pooled_bins, scored_parts = {}, {c: [] for c in CHECKPOINTS}, {}, []
     fold_scores = {c: [] for c in CHECKPOINTS}
-    for i, fold in enumerate(backtest_folds()):
-        data = {"fold": fold.target_year, "label_source": fold.label_source, "checkpoints": {}}
-        for k, checkpoint in enumerate(CHECKPOINTS):
-            t = rows.filter((pl.col("fold") == fold.target_year) & pl.col(f"is_{checkpoint}"))
-            t = t.join(base.filter(pl.col("checkpoint") == checkpoint),
-                       on=["bill_key", "snapshot_date"])  # fmt: skip
-            missing = [m for m in MODELS if t[f"p_{m}"].null_count()]
-            if missing:
-                raise ValueError(f"{fold.target_year} {checkpoint}: no forecasts from {missing}")
-            score, reps = score_checkpoint(t, BOOT_SEED + 100 * i + k)
-            data["checkpoints"][checkpoint] = score
-            fold_reps[checkpoint].append(reps)
-            fold_scores[checkpoint].append(score)
-            scored_parts.append(t.with_columns(pl.lit(checkpoint).alias("checkpoint")))
+    for fold in folds:
+        data, reps, parts = score_fold_checkpoints(rows, base, fold)
+        for checkpoint in CHECKPOINTS:
+            fold_reps[checkpoint].append(reps[checkpoint])
+            fold_scores[checkpoint].append(data["checkpoints"][checkpoint])
+        scored_parts += parts
         folds_out[str(fold.target_year)] = data
         log.info("event=fold_scored fold=%d", fold.target_year)
     scored = pl.concat(scored_parts, how="diagonal_relaxed")
@@ -879,16 +954,487 @@ def backtest(con: duckdb.DuckDBPyConnection) -> dict:
     return result
 
 
+# ---------------------------------------------------------------------------------------------
+# The one-time test (D-06) and its rehearsal
+#
+# One code path, two modes. `--run-test` trains on every session before 2026 with the committed
+# configuration and scores 2026, once. `--rehearse` runs the same functions with 2025 as the
+# test year, trained on 2016-2024, refitting every model from scratch; it must reproduce the
+# committed 2025 fold (reports/backtest/2025/metrics.json) byte for byte, which shows that the
+# test path computes exactly what the backtest computed. The rehearsal reads no 2026 row (it
+# goes through the guarded readers without the test flag), writes only to data/_local, and
+# never touches config/splits.yaml or docs/DECISIONS.md.
+
+DECISIONS = REPO_ROOT / "docs" / "DECISIONS.md"
+TEST_LOG_PLACEHOLDER = "- **Test run log:** _(the evaluation script appends here)_"
+CONFIRM_FLAG = "--confirm-one-time-test"
+
+
+# A second copy of the real run's attempt record, outside the repository, so deleting the
+# uncommitted reports directory cannot erase the trace of a read.
+STATE_DIR = Path.home() / ".local" / "state" / "bill-odds"
+REHEARSAL_DIR = REPO_ROOT / "data" / "_local" / "test_rehearsal"
+PACKAGES = ("duckdb", "lightgbm", "numpy", "polars", "scikit-learn", "scipy")
+
+
+class TestRefused(RuntimeError):
+    """The one-time test will not start: a precondition is not met. Nothing was read."""
+
+
+@dataclass(frozen=True)
+class TestMode:
+    name: str  # "test" or "rehearsal"
+    fold: Fold
+    out_dir: Path  # reports and the attempt record
+    work_dir: Path  # predictions (gitignored)
+    reads_test_session: bool
+    logs_result: bool  # sets test_run_logged and appends to D-06
+    state_file: Path | None = None  # the second attempt record (real run only)
+
+
+_CLEARANCE_KEY = object()
+
+
+@dataclass(frozen=True)
+class Clearance:
+    """Issued by `preflight` only. `run_test` reads the test session only with one."""
+
+    commit: str
+    key: object = field(repr=False, compare=False)
+
+
+def test_mode(rehearsal: bool) -> TestMode:
+    splits = load_splits()
+    local = REPO_ROOT / "data" / "_local"
+    if rehearsal:
+        fold = backtest_folds(splits)[-1]  # 2025, trained on 2016-2024
+        return TestMode("rehearsal", fold, REHEARSAL_DIR, REHEARSAL_DIR,
+                        reads_test_session=False, logs_result=False)  # fmt: skip
+    fold = one_time_test_fold(splits)  # refuses once test_run_logged is true
+    year = fold.target_year
+    return TestMode("test", fold, REPO_ROOT / "reports" / f"test_{year}", local / f"test_{year}",
+                    reads_test_session=True, logs_result=True,
+                    state_file=STATE_DIR / f"test_{year}_attempts.json")  # fmt: skip
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(REPO_ROOT), *args], capture_output=True, text=True,
+                          check=True).stdout  # fmt: skip
+
+
+def preflight(
+    mode: TestMode, *, confirmed: bool, after_crash: bool, git=_git, environment=None
+) -> Clearance:
+    """Every precondition of the real run, checked before any test-session read. Returns the
+    clearance `run_test` needs. Raises TestRefused with the reason.
+
+    The 2026 session is scored at most once: an attempt that wrote results (or got further) is
+    final. `--after-crash` reruns only an attempt that stopped before writing results, with the
+    configuration of the first attempt. `environment` checks that the data, the code and the
+    packages are the ones a passing rehearsal verified at this commit."""
+    splits = load_splits()
+    if splits.test_run_logged:
+        raise TestRefused("test_run_logged is already true: the one-time test has run (D-06)")
+    if not confirmed:
+        raise TestRefused(f"the one-time test reads {mode.fold.target_year} once and cannot be "
+                          f"undone; pass {CONFIRM_FLAG} to run it")  # fmt: skip
+    check_log_targets()
+    dirty = git("status", "--porcelain").strip()
+    if dirty:
+        raise TestRefused(f"the git tree is not clean; commit or remove these first:\n{dirty}")
+    selected = tr.SELECTED.relative_to(REPO_ROOT).as_posix()
+    if not git("ls-files", selected).strip() or git("diff", "--name-only", "HEAD", "--",
+                                                    selected).strip():  # fmt: skip
+        raise TestRefused(f"{selected} is not committed as it stands")
+    kinds = load_selected().get("calibration")
+    if kinds is None:
+        raise TestRefused(f"{selected} has no calibration choice; run the backtest first")
+    if {*kinds["stages"].values(), kinds["headline"]} != {"none"}:
+        raise TestRefused("only the 'none' calibrator is rehearsed (fold_forecasts)")
+    attempts = _read_attempts(mode)
+    final = [a for a in attempts
+             if a["status"] in ("scored", "complete") or a.get("results_written")]  # fmt: skip
+    if final:
+        raise TestRefused(f"an earlier attempt scored {mode.fold.target_year} (status "
+                          f"{final[-1]['status']}); it cannot be scored again")  # fmt: skip
+    if attempts and not after_crash:
+        last = attempts[-1]
+        raise TestRefused(
+            f"an earlier attempt exists ({mode.out_dir / 'attempt.json'}: status "
+            f"{last['status']}, test session read: {last['test_session_read']}). Record it in "
+            "D-06, commit the record, then rerun with --after-crash"
+        )
+    if after_crash and not attempts:
+        raise TestRefused("--after-crash was given, but there is no earlier attempt record")
+    commit = git("rev-parse", "HEAD").strip()
+    if after_crash:
+        first = attempts[0]["commit"]
+        if git("show", f"{first}:{selected}") != git("show", f"HEAD:{selected}"):
+            raise TestRefused(f"{selected} changed since the first attempt ({first}); a rerun "
+                              "must use the same configuration")  # fmt: skip
+    (environment or check_environment)(commit)
+    return Clearance(commit, _CLEARANCE_KEY)
+
+
+def check_log_targets() -> None:
+    """The two edits the real run makes at the end must be possible: D-06 holds its log
+    placeholder once and config/splits.yaml one `test_run_logged: false` line. A D-06 entry
+    without the flag (a stop between the two edits) is refused here, before any read."""
+    if DECISIONS.read_text().count(TEST_LOG_PLACEHOLDER) != 1:
+        raise TestRefused("D-06 has no unfilled test log: the test result is already logged")
+    if len(re.findall(r"^test_run_logged: false\b", SPLITS_YAML.read_text(), re.M)) != 1:
+        raise TestRefused("config/splits.yaml must have exactly one 'test_run_logged: false'")
+
+
+def package_versions() -> dict[str, str]:
+    return {p: importlib.metadata.version(p) for p in PACKAGES}
+
+
+def check_environment(commit: str) -> None:
+    """The real run must use what the rehearsal verified: a rehearsal at this commit that
+    reproduced the committed 2025 fold byte for byte, the same package versions, and the same
+    2016-2025 data (fingerprint), which must also be the data of the committed backtest."""
+    tr._import_lightgbm()  # fails here, not after the test session is read
+    records = (_read_json(REHEARSAL_DIR / "attempt.json") or {}).get("attempts", [])
+    ok = [a for a in records if a.get("identical") is True and a["status"] == "scored"
+          and a.get("tree_dirty") == ""]  # fmt: skip
+    if not ok or ok[-1]["commit"] != commit:
+        raise TestRefused(f"no passing rehearsal on a clean tree at commit {commit}: commit, "
+                          "then run --rehearse")  # fmt: skip
+    rehearsal = ok[-1]
+    if rehearsal.get("versions") != package_versions():
+        raise TestRefused("package versions differ from the rehearsal's")
+    with duckdb.connect(str(DB_PATH), read_only=True) as con:
+        current = tr.data_fingerprint(tr.load_frame(con))  # 2016-2025; refuses 2026
+    if current != rehearsal.get("data_fingerprint") or current != _read_json(tr.FINGERPRINT):
+        raise TestRefused("the 2016-2025 data differ from the rehearsal's or the backtest's")
+
+
+def _read_json(path: Path) -> dict | None:
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def _read_attempts(mode: TestMode) -> list[dict]:
+    """Every recorded attempt. The two copies are written together and must agree; if they do
+    not (an edit, or a stop between the two writes), the run stops for a person to look."""
+    copies = [mode.out_dir / "attempt.json", mode.state_file]
+    lists = [_read_json(p)["attempts"] for p in copies if p is not None and p.exists()]
+    if len(lists) == 2 and lists[0] != lists[1]:
+        raise TestRefused(f"the attempt records {copies[0]} and {copies[1]} differ; reconcile "
+                          "them by hand and record why in D-06")  # fmt: skip
+    return lists[0] if lists else []
+
+
+def _record_attempt(mode: TestMode, attempts: list[dict]) -> None:
+    note = (
+        "test_session_read is set to true just before the first query that can return "
+        "test-session rows, so an attempt that stopped after that point counts as a read. "
+        "results_written true (or status scored or complete) means the session was scored."
+    )
+    text = json.dumps({"note": note, "attempts": attempts}, indent=1, sort_keys=True) + "\n"
+    _write(mode.out_dir / "attempt.json", text)
+    if mode.state_file is not None:
+        _write(mode.state_file, text)
+
+
+def _utc_now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_frame(con: duckdb.DuckDBPyConnection, mode: TestMode) -> pl.DataFrame:
+    """Every forecast row of the training sessions and the test year, with the features, the
+    congestion ratio and the bill attributes: what `tr.load_frame` builds for the backtest,
+    through the same guarded readers. Only the real test passes the test-session flag."""
+    splits = load_splits()
+    years = [*mode.fold.train_years, mode.fold.target_year]
+    feats = [f.name for f in mx.active_features()]
+    frame = fold_frame(con, years, feats, splits, _allow_test=mode.reads_test_session)
+    frame = mx.add_congestion(frame)
+    attrs = bill_attributes(con, mode.fold.target_year, _allow_test=mode.reads_test_session)
+    return frame.join(attrs, on="bill_key", how="left")
+
+
+def fold_forecasts(
+    frame: pl.DataFrame, mode: TestMode, selected: dict
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """The test year's forecasts by the committed configuration: the backtest's steps for one
+    fold. Calibrators are the committed choices; only `none` is supported, because a fitted map
+    would need the earlier folds' predictions and that path has not been rehearsed."""  # fmt: skip
+    kinds = selected["calibration"]
+    used = {*kinds["stages"].values(), kinds["headline"]}
+    if used != {"none"}:
+        raise NotImplementedError(f"calibrators {sorted(used)}: only 'none' is rehearsed")
+    stage = fold_stage_predictions(frame, mode.fold, selected)
+    stage = stage.with_columns(pl.Series("p_cal", cal.Calibrator("none").apply(
+        stage["p"].to_numpy())))  # fmt: skip
+    target = frame.filter(pl.col("session_year") == mode.fold.target_year)
+    rows = headline(stage, target, "p_cal").sort("fold", "bill_key", "snapshot_date")
+    rows = rows.with_columns(pl.Series("p_staged", cal.Calibrator("none").apply(
+        rows["p_headline"].to_numpy())))  # fmt: skip
+    rows = add_comparisons(rows, stage, target, frame, selected, [mode.fold])
+    return rows, baseline_predictions(frame, [mode.fold])
+
+
+def test_verdict(score: dict) -> str:
+    """The D-06 rule at one checkpoint: beats B3 if both paired differences' intervals are
+    below 0, loses if both are above 0, otherwise no clear difference."""
+    s = score["models"]["staged"]
+    cis = (s["brier_minus_B3_ci"], s["log_loss_minus_B3_ci"])
+    if all(hi < 0 for _, hi in cis):
+        return "beats B3"
+    if all(lo > 0 for lo, _ in cis):
+        return "loses to B3"
+    return "no clear difference"
+
+
+def run_test(
+    con: duckdb.DuckDBPyConnection, mode: TestMode, commit: str, clearance: Clearance | None = None
+) -> dict:
+    """Train, forecast and score the test year; write the reports. The attempt record is
+    written before the first read, and updated if the run stops with an error. Reading the
+    test session needs the clearance `preflight` returns."""
+    if mode.reads_test_session and (clearance is None or clearance.key is not _CLEARANCE_KEY
+                                    or clearance.commit != commit):  # fmt: skip
+        raise TestRefused("run_test reads the test session only with a clearance from preflight")
+    attempts = _read_attempts(mode) if mode.reads_test_session else []
+    attempt = {"mode": mode.name, "target_year": mode.fold.target_year, "commit": commit,
+               "started_utc": _utc_now(), "status": "started",
+               "test_session_read": mode.reads_test_session, "results_written": False,
+               "versions": package_versions()}  # fmt: skip
+    if not mode.reads_test_session:  # a rehearsal passes for its commit only on a clean tree
+        attempt["tree_dirty"] = _git("status", "--porcelain").strip()
+    attempts.append(attempt)
+    _record_attempt(mode, attempts)
+    try:
+        selected = load_selected()
+        frame = test_frame(con, mode)
+        rows, base = fold_forecasts(frame, mode, selected)
+        data, _, parts = score_fold_checkpoints(rows, base, mode.fold)
+        scored = pl.concat(parts, how="diagonal_relaxed")
+        result = {
+            "mode": mode.name, "fold": mode.fold.target_year,
+            "train_years": list(mode.fold.train_years), "commit": commit,
+            "selected": selected, "metrics": data,
+            "verdicts": {c: test_verdict(data["checkpoints"][c]) for c in CHECKPOINTS},
+            "party": breakdowns_by_fold(scored, CHECKPOINTS),
+            "breakdowns": breakdowns(scored), "secondary": secondary(scored),
+            "stage_level": stage_level(rows),
+        }  # fmt: skip
+        if not mode.reads_test_session:  # the rehearsal frame is the backtest's 2016-2025
+            attempt["data_fingerprint"] = tr.data_fingerprint(frame)
+        attempt["results_written"] = True  # from here on the session counts as scored
+        _record_attempt(mode, attempts)
+        mode.work_dir.mkdir(parents=True, exist_ok=True)
+        scored.write_parquet(mode.work_dir / "predictions.parquet")
+        write_test_reports(mode, result)
+    except BaseException as e:
+        attempt.update(status="failed", error=f"{type(e).__name__}: {e}", ended_utc=_utc_now())
+        _record_attempt(mode, attempts)
+        raise
+    attempt.update(status="scored", ended_utc=_utc_now())
+    _record_attempt(mode, attempts)
+    return result
+
+
+def write_test_reports(mode: TestMode, result: dict) -> None:
+    """metrics.json in the backtest folds' exact format, the summary, the full result and the
+    reliability diagrams, all in the mode's own directory."""
+    out = mode.out_dir
+    _write(out / "metrics.json", json.dumps(result["metrics"], indent=1, sort_keys=True))
+    _write(out / "result.json", json.dumps(result, indent=1, sort_keys=True, default=str))
+    for checkpoint in CHECKPOINTS:
+        bins = result["metrics"]["checkpoints"][checkpoint]["models"]["staged"]["reliability"]
+        _write(
+            out / f"reliability_{checkpoint}.svg",
+            reliability_svg(bins, f"Staged model, {checkpoint}, {mode.fold.target_year}"),
+        )
+    _write(out / "summary.md", render_test_summary(result))
+
+
+def render_test_summary(r: dict) -> str:
+    year = r["fold"]
+    title = "One-time test" if r["mode"] == "test" else "Rehearsal of the one-time test"
+    L = [f"# {title}: {year}", "",
+         "Written by `python -m model.evaluate "
+         + ("--run-test`" if r["mode"] == "test" else "--rehearse`") + "; do not edit by hand.",
+         "",
+         f"Trained on {r['train_years'][0]}-{r['train_years'][-1]} with the committed "
+         f"configuration (commit `{r['commit'] or 'not recorded'}`), scored on every bill open "
+         f"in {year} at each checkpoint. Judged by the rule written in D-06 before the test: "
+         "beats B3 if both paired differences' 95% intervals (1,000 companion-cluster "
+         "resamples) are below 0, loses if both are above 0, otherwise no clear difference. "
+         "Nothing is retuned on this result.", "",
+         "| checkpoint | bills | Brier staged / B3 | staged - B3 Brier | log loss staged / B3 "
+         "| staged - B3 log loss | AUC staged / B3 | ECE staged | result |",
+         "|---|---:|---|---|---|---|---|---|---|"]  # fmt: skip
+    for c in CHECKPOINTS:
+        sc = r["metrics"]["checkpoints"][c]
+        s, b3 = sc["models"]["staged"], sc["models"]["B3"]
+        L.append(f"| {c} | {sc['n_bills']} | {_f(s['brier'])} / {_f(b3['brier'])} | "
+                 f"{_f(s['brier'] - b3['brier'])} {_ci_s(s['brier_minus_B3_ci'])} | "
+                 f"{_f(s['log_loss'])} / {_f(b3['log_loss'])} | "
+                 f"{_f(s['log_loss'] - b3['log_loss'])} {_ci_s(s['log_loss_minus_B3_ci'])} | "
+                 f"{_f(s['auc'], 3)} / {_f(b3['auc'], 3)} | {_f(s['ece'], 3)} "
+                 f"{_ci_s(s['ece_ci'], 3)} | {r['verdicts'][c]} |")  # fmt: skip
+    L += [
+        "",
+        "## Every model (Brier / log loss)",
+        "",
+        "| checkpoint | " + " | ".join(MODELS) + " |",
+        "|---|" + "---|" * len(MODELS),
+    ]
+    for c in CHECKPOINTS:
+        m = r["metrics"]["checkpoints"][c]["models"]
+        L.append(f"| {c} | " + " | ".join(f"{_f(m[k]['brier'])} / {_f(m[k]['log_loss'])}"
+                                          for k in MODELS) + " |")  # fmt: skip
+    L += ["", "## Calibration (staged model)", ""]
+    for c in CHECKPOINTS:
+        bins = r["metrics"]["checkpoints"][c]["models"]["staged"]["reliability"]
+        off = miscalibrated_bins(bins)
+        L += [f"### {c}", "", "| bin | bills | mean forecast | observed | Wilson 95% |",
+              "|---|---:|---:|---:|---|"]  # fmt: skip
+        L += [f"| {b['bin_lo']:.1f}-{b['bin_hi']:.1f} | {b['n']} | {_f(b['mean_p'], 3)} | "
+              f"{_f(b['observed'], 3)} | {_ci_s([b['wilson_lo'], b['wilson_hi']], 3)} |"
+              for b in bins]  # fmt: skip
+        L += ["", f"Bins whose forecast is outside the Wilson interval: {len(off)}.", ""]
+    L += ["## By party (calibration-in-the-large: mean forecast - observed)", "",
+          "| checkpoint | group | value | bills | observed | gap staged | gap B3 |",
+          "|---|---|---|---:|---:|---|---|"]  # fmt: skip
+    for b in r["party"]:
+        flag = " **flagged**" if abs(b["citl_staged"]) > CITL_FLAG else ""
+        L.append(f"| {b['checkpoint']} | {b['group']} | {b['value']} | {b['n_bills']} | "
+                 f"{_f(b['observed'], 3)} | {_f(b['citl_staged'], 3)}{flag} | "
+                 f"{_f(b['citl_B3'], 3)} |")  # fmt: skip
+    L += [
+        "",
+        "## Secondary targets",
+        "",
+        "| view | checkpoint | model | Brier | log loss | bills |",
+        "|---|---|---|---|---|---:|",
+    ]
+    L += [f"| {s['view']} | {s['checkpoint']} | {s['model']} | {_f(s['brier'])} | "
+          f"{_f(s['log_loss'])} | {s['n_bills']} |" for s in r["secondary"]]  # fmt: skip
+    return "\n".join(L) + "\n"
+
+
+def rehearsal_comparison(result: dict, git=_git) -> tuple[bool, str]:
+    """Compare the rehearsal's fold metrics with the committed backtest file, byte for byte,
+    and the per-party rows with the saved backtest result. Returns (identical, report)."""
+    year = result["fold"]
+    committed = git("show", f"HEAD:reports/backtest/{year}/metrics.json")
+    mine = json.dumps(result["metrics"], indent=1, sort_keys=True)
+    same_metrics = mine == committed
+    old = json.loads(committed)
+    L = [f"# Rehearsal ({year}) vs the committed backtest fold", "",
+         f"metrics.json byte-identical to HEAD:reports/backtest/{year}/metrics.json: "
+         f"**{'yes' if same_metrics else 'NO'}**", "",
+         "| checkpoint | model | Brier committed / rehearsal | log loss committed / rehearsal "
+         "| AUC committed / rehearsal | same |", "|---|---|---|---|---|---|"]  # fmt: skip
+    for c in CHECKPOINTS:
+        for m in MODELS:
+            a, b = (
+                old["checkpoints"][c]["models"][m],
+                result["metrics"]["checkpoints"][c]["models"][m],
+            )
+            same = all(a[k] == b[k] for k in ("brier", "log_loss", "auc", "brier_ci"))
+            L.append(f"| {c} | {m} | {a['brier']:.6f} / {b['brier']:.6f} | "
+                     f"{a['log_loss']:.6f} / {b['log_loss']:.6f} | {_f(a['auc'], 6)} / "
+                     f"{_f(b['auc'], 6)} | {'yes' if same else 'NO'} |")  # fmt: skip
+    same_party = False
+    if not RESULT.exists():
+        L += ["", f"Per-party rows: **NOT CHECKED**, {RESULT} is missing (run --backtest)"]
+    else:
+        saved = [
+            b for b in json.loads(RESULT.read_text())["breakdowns_by_fold"] if b["fold"] == year
+        ]
+        mine_party = [b for b in result["party"] if b["checkpoint"] != "adjournment_eve"]
+        same_party = saved == mine_party
+        L += ["", f"Per-party rows (at filing, launch, crossover eve) equal to the saved backtest "
+              f"result: **{'yes' if same_party else 'NO'}**"]  # fmt: skip
+    return same_metrics and same_party, "\n".join(L) + "\n"
+
+
+def log_test_result(mode: TestMode, result: dict) -> None:
+    """The real run only: append the result to D-06, then set test_run_logged. A stop between
+    the two leaves the D-06 entry; `check_log_targets` in the next preflight refuses it."""
+    if not mode.logs_result:
+        raise RuntimeError("a rehearsal never logs a result or sets test_run_logged")
+    lines = ["- **Test run log:**", f"  - {_utc_now()} · commit `{result['commit']}` · "
+             f"trained {result['train_years'][0]}-{result['train_years'][-1]}, scored "
+             f"{result['fold']} (`reports/test_{result['fold']}/summary.md`)."]  # fmt: skip
+    for c in CHECKPOINTS:
+        s = result["metrics"]["checkpoints"][c]["models"]
+        st, b3 = s["staged"], s["B3"]
+        lines.append(f"  - {c}: {result['verdicts'][c]}. Brier {st['brier']:.4f} vs "
+                     f"{b3['brier']:.4f}, difference {_ci_s(st['brier_minus_B3_ci'])}; "
+                     f"log loss {st['log_loss']:.4f} vs {b3['log_loss']:.4f}, difference "
+                     f"{_ci_s(st['log_loss_minus_B3_ci'])}.")  # fmt: skip
+    append_test_log(DECISIONS, "\n".join(lines))
+    set_test_run_logged(SPLITS_YAML)
+
+
+def append_test_log(path: Path, entry: str) -> None:
+    text = path.read_text()
+    if text.count(TEST_LOG_PLACEHOLDER) != 1:
+        raise RuntimeError(f"{path}: the D-06 test log placeholder is missing (already logged?)")
+    _write(path, text.replace(TEST_LOG_PLACEHOLDER, entry))
+
+
+def set_test_run_logged(path: Path) -> None:
+    text = path.read_text()
+    pattern = re.compile(r"^test_run_logged: false\b", re.MULTILINE)
+    if len(pattern.findall(text)) != 1:
+        raise RuntimeError(f"{path}: expected one 'test_run_logged: false' line")
+    _write(path, pattern.sub("test_run_logged: true", text))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--backtest", action="store_true", help="score folds 2019-2025")
     parser.add_argument(
         "--render", action="store_true", help="rewrite the reports from the saved result"
     )
+    parser.add_argument("--run-test", action="store_true",
+                        help="the one-time 2026 test (D-06); needs " + CONFIRM_FLAG)  # fmt: skip
+    parser.add_argument(CONFIRM_FLAG, dest="confirm", action="store_true",
+                        help="confirm that the one-time test may read 2026, once")  # fmt: skip
+    parser.add_argument("--after-crash", action="store_true",
+                        help="rerun after a recorded, committed failed attempt")  # fmt: skip
+    parser.add_argument(
+        "--rehearse",
+        action="store_true",
+        help="the test's code path on 2025 (trained 2016-2024); data/_local only",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.render:
         write_reports(json.loads(RESULT.read_text()))
+        return 0
+    if args.rehearse:
+        mode = test_mode(rehearsal=True)
+        with duckdb.connect(str(DB_PATH), read_only=True) as con:
+            result = run_test(con, mode, commit=_git("rev-parse", "HEAD").strip())
+        same, report = rehearsal_comparison(result)
+        _write(mode.out_dir / "comparison.md", report)
+        attempts = _read_json(mode.out_dir / "attempt.json")["attempts"]
+        attempts[-1].update(identical=same)
+        _record_attempt(mode, attempts)
+        print(report)
+        return 0 if same else 1
+    if args.run_test:
+        try:
+            mode = test_mode(rehearsal=False)
+            clearance = preflight(mode, confirmed=args.confirm, after_crash=args.after_crash)
+        except (TestRefused, TestSessionError) as e:
+            print(f"refused, nothing read: {e}", file=sys.stderr)
+            return 2
+        with duckdb.connect(str(DB_PATH), read_only=True) as con:
+            result = run_test(con, mode, clearance.commit, clearance)
+        log_test_result(mode, result)
+        attempts = _read_attempts(mode)
+        attempts[-1].update(status="complete", logged_utc=_utc_now())
+        _record_attempt(mode, attempts)
+        print((mode.out_dir / "summary.md").read_text())
         return 0
     if not args.backtest:
         parser.error("pass --backtest (the one-time 2026 test is not built yet)")
