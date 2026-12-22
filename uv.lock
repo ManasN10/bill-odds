@@ -82,6 +82,7 @@ dev = [
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "sqlglot" },
 ]
 
 [package.metadata]
@@ -103,6 +104,7 @@ dev = [
     { name = "pre-commit", specifier = ">=4.7.0" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.7" },
+    { name = "sqlglot", specifier = "==30.41.0" },
 ]
 
 [[package]]

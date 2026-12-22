@@ -38,6 +38,10 @@ exact:
     - summary_plain
     - catchline
     - introduced_title   # LIS only (D-42): fails D-29 even though it is as-of
+  # The same text under its raw LIS names (Bills.csv, Summaries.csv), for the lineage check (D-53)
+  lis_raw_current_text:
+    - bill_description
+    - summary_text
   # Source and era markers (D-29, D-44): the source never predicts the outcome
   source_columns:
     - source

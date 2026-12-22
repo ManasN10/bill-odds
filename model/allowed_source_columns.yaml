@@ -1,0 +1,274 @@
+# Raw columns allowed to reach a feature value (invariant 1, D-53).
+#
+# tests/test_lineage.py walks the compiled SQL of every dbt model with sqlglot, from each column
+# of feat_bill_day back to the bronze tables, config tables and seeds, and fails if the set of raw
+# columns it reaches (and the model that reads each) differs from this list. Each entry says why
+# the column is safe to use as of day d. A new entry needs review: never add a LIS status flag,
+# chapter id, current title or summary (model/forbidden_columns.yaml).
+#
+# label_columns lists the label-model columns (hindsight by design) on a feature's value path,
+# with the model that reads each and the exact features it may reach.
+#
+# Limit: the walk sees the columns inside selected expressions (window PARTITION BY and ORDER BY
+# included), not those used only in a JOIN or ASOF condition, WHERE, HAVING, QUALIFY, GROUP BY,
+# IN subquery or named WINDOW. Filter-only current-state input: the current title decides
+# dim_bill.is_in_scope (budget bills), which filters the bills some features count. The as-of
+# replay tests (tests/test_leakage.py) cover those paths.
+#
+# Maintained by hand: a failing test prints each new column with the features it reaches.
+
+columns:
+  - source: bronze.bills
+    column: bill_id
+    read_by: [dim_bill, stg_lis_provisional_events]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: bronze.bills
+    column: fetched_at_utc
+    read_by: [stg_lis_provisional_events]
+    why: "Fetch time of an hourly Bills.csv version. It only orders provisional events within a day (the window ORDER BY behind event_seq); it gates nothing, since D-50 chose no fetch-time cutoff. Training data has no provisional events (D-36)."
+  - source: bronze.bills
+    column: introduction_date
+    read_by: [dim_bill]
+    why: "Filing date from the newest Bills.csv, combined with the first event date (the earlier wins); assumed fixed once the bill exists, not yet checked across hourly versions (D-42)."
+  - source: bronze.bills
+    column: last_conference_action
+    read_by: [stg_lis_provisional_events]
+    why: "Current-state last-action text, allowed only through stg_lis_provisional_events, read version by version from sessions with hourly versions, each as LIS published it at that hour (D-36). Ingest keeps every version only for the live session; the SQL also drops anything History already covers."
+  - source: bronze.bills
+    column: last_conference_action_date
+    read_by: [stg_lis_provisional_events]
+    why: "Current-state last-action date, allowed only through stg_lis_provisional_events, read version by version from sessions with hourly versions, each as LIS published it at that hour (D-36). Ingest keeps every version only for the live session; the SQL also drops anything History already covers."
+  - source: bronze.bills
+    column: last_governor_action
+    read_by: [stg_lis_provisional_events]
+    why: "Current-state last-action text, allowed only through stg_lis_provisional_events, read version by version from sessions with hourly versions, each as LIS published it at that hour (D-36). Ingest keeps every version only for the live session; the SQL also drops anything History already covers."
+  - source: bronze.bills
+    column: last_governor_action_date
+    read_by: [stg_lis_provisional_events]
+    why: "Current-state last-action date, allowed only through stg_lis_provisional_events, read version by version from sessions with hourly versions, each as LIS published it at that hour (D-36). Ingest keeps every version only for the live session; the SQL also drops anything History already covers."
+  - source: bronze.bills
+    column: last_house_action
+    read_by: [stg_lis_provisional_events]
+    why: "Current-state last-action text, allowed only through stg_lis_provisional_events, read version by version from sessions with hourly versions, each as LIS published it at that hour (D-36). Ingest keeps every version only for the live session; the SQL also drops anything History already covers."
+  - source: bronze.bills
+    column: last_house_action_date
+    read_by: [stg_lis_provisional_events]
+    why: "Current-state last-action date, allowed only through stg_lis_provisional_events, read version by version from sessions with hourly versions, each as LIS published it at that hour (D-36). Ingest keeps every version only for the live session; the SQL also drops anything History already covers."
+  - source: bronze.bills
+    column: last_senate_action
+    read_by: [stg_lis_provisional_events]
+    why: "Current-state last-action text, allowed only through stg_lis_provisional_events, read version by version from sessions with hourly versions, each as LIS published it at that hour (D-36). Ingest keeps every version only for the live session; the SQL also drops anything History already covers."
+  - source: bronze.bills
+    column: last_senate_action_date
+    read_by: [stg_lis_provisional_events]
+    why: "Current-state last-action date, allowed only through stg_lis_provisional_events, read version by version from sessions with hourly versions, each as LIS published it at that hour (D-36). Ingest keeps every version only for the live session; the SQL also drops anything History already covers."
+  - source: bronze.bills
+    column: session_code
+    read_by: [dim_bill, stg_lis_provisional_events]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: bronze.history
+    column: bill_id
+    read_by: [stg_lis_history]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: bronze.history
+    column: file_row_number
+    read_by: [stg_lis_history]
+    why: "Row order within a History file: the same-day tie-breaker, no outcome (D-38)."
+  - source: bronze.history
+    column: history_date
+    read_by: [stg_lis_history]
+    why: "A dated History action; features read events only through event_date <= d (ASOF joins on running totals), so each row counts from its own date on."
+  - source: bronze.history
+    column: history_description
+    read_by: [stg_lis_history]
+    why: "A dated History action; features read events only through event_date <= d (ASOF joins on running totals), so each row counts from its own date on."
+  - source: bronze.history
+    column: session_code
+    read_by: [stg_lis_history]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: bronze.legiscan_bills
+    column: bill_number
+    read_by: [dim_bill]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: bronze.legiscan_bills
+    column: session_code
+    read_by: [dim_bill]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: bronze.legiscan_history
+    column: action
+    read_by: [stg_legiscan_history]
+    why: "A dated LegiScan history action (2016-2022); read like History, through event_date <= d."
+  - source: bronze.legiscan_history
+    column: bill_number
+    read_by: [stg_legiscan_history]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: bronze.legiscan_history
+    column: chamber
+    read_by: [stg_legiscan_history]
+    why: "A dated LegiScan history action (2016-2022); read like History, through event_date <= d."
+  - source: bronze.legiscan_history
+    column: date
+    read_by: [stg_legiscan_history]
+    why: "A dated LegiScan history action (2016-2022); read like History, through event_date <= d."
+  - source: bronze.legiscan_history
+    column: history_position
+    read_by: [stg_legiscan_history]
+    why: "LegiScan's action order: the same-day tie-breaker, no outcome (D-38)."
+  - source: bronze.legiscan_history
+    column: session_code
+    read_by: [stg_legiscan_history]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: bronze.legiscan_people
+    column: first_name
+    read_by: [stg_legiscan_people]
+    why: "Member identity for the patron crosswalk; fixed for the session, carries no outcome."
+  - source: bronze.legiscan_people
+    column: nickname
+    read_by: [stg_legiscan_people]
+    why: "Member identity for the patron crosswalk; fixed for the session, carries no outcome."
+  - source: bronze.legiscan_people
+    column: party
+    read_by: [stg_legiscan_people]
+    why: "Member's party in the session, known at filing (D-25)."
+  - source: bronze.legiscan_people
+    column: people_id
+    read_by: [stg_legiscan_people]
+    why: "Member identity for the patron crosswalk; fixed for the session, carries no outcome."
+  - source: bronze.legiscan_sponsors
+    column: people_id
+    read_by: [fact_patron]
+    why: "Chief patron at filing (D-42); identity, no outcome."
+  - source: bronze.members
+    column: mbr_mbrno
+    read_by: [stg_lis_members]
+    why: "Member identity for the patron crosswalk; fixed for the session, carries no outcome."
+  - source: bronze.members
+    column: mbr_name
+    read_by: [stg_lis_members]
+    why: "Member identity for the patron crosswalk; fixed for the session, carries no outcome."
+  - source: bronze.sponsors
+    column: member_id
+    read_by: [stg_lis_members]
+    why: "Member identity for the patron crosswalk; fixed for the session, carries no outcome."
+  - source: bronze.sponsors
+    column: member_name
+    read_by: [stg_lis_members]
+    why: "Member identity for the patron crosswalk; fixed for the session, carries no outcome."
+  - source: config.session_dates
+    column: date_name
+    read_by: [dim_session]
+    why: "Every calendar date, one name/value row each, so this entry covers realized dates too. Features read the scheduled ones (revisions only from the day announced, D-43, D-49); the realized reconvened date feeds phase (accepted, D-49); realized deadlines reach prior rates only through earlier sessions' labels; fact_committee_stay uses the revised adjournment."
+  - source: config.session_dates
+    column: date_value
+    read_by: [dim_session]
+    why: "Every calendar date, one name/value row each, so this entry covers realized dates too. Features read the scheduled ones (revisions only from the day announced, D-43, D-49); the realized reconvened date feeds phase (accepted, D-49); realized deadlines reach prior rates only through earlier sessions' labels; fact_committee_stay uses the revised adjournment."
+  - source: config.sessions
+    column: can_continue_bills
+    read_by: [dim_session]
+    why: "Constitutional rule for the session type, known before day 1."
+  - source: config.sessions
+    column: governor_party
+    read_by: [dim_session]
+    why: "Party control at day 1, known before the session."
+  - source: config.sessions
+    column: house_majority
+    read_by: [dim_session]
+    why: "Party control at day 1, known before the session."
+  - source: config.sessions
+    column: is_unified_government
+    read_by: [dim_session]
+    why: "Party control at day 1, known before the session."
+  - source: config.sessions
+    column: scheduled_length_days
+    read_by: [dim_session]
+    why: "Scheduled length known before day 1 (30, 46 or 60 days)."
+  - source: config.sessions
+    column: senate_majority
+    read_by: [dim_session]
+    why: "Party control at day 1, known before the session."
+  - source: config.sessions
+    column: session_code
+    read_by: [dim_session]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: config.sessions
+    column: session_year
+    read_by: [dim_session]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: seed.action_patterns
+    column: event_type
+    read_by: [stg_action_match]
+    why: "Reviewed text rule that classifies an action string; no dates, no outcome (D-35, D-53)."
+  - source: seed.action_patterns
+    column: milestone
+    read_by: [stg_action_match]
+    why: "Reviewed text rule: the milestone an action marks, counted only from the action's date (D-35)."
+  - source: seed.action_patterns
+    column: terminal_class
+    read_by: [stg_action_match]
+    why: "Reviewed text rule; reaches features through spine deaths dated at the action and through labels of earlier sessions only (prior rates)."
+  - source: seed.committee_names
+    column: chamber
+    read_by: [dim_committee_crosswalk]
+    why: "Reviewed static committee map (D-40)."
+  - source: seed.committee_names
+    column: committee_family
+    read_by: [dim_committee_crosswalk]
+    why: "Reviewed static committee map, stable across renames (D-40)."
+  - source: seed.committee_names
+    column: is_money_committee
+    read_by: [dim_committee_crosswalk]
+    why: "Reviewed static flag for the money committees (D-40, D-43)."
+  - source: seed.history_corrections
+    column: action_text
+    read_by: [stg_history_unified]
+    why: "Reviewed correction to a dated History row; it counts from its own event_date like History."
+  - source: seed.history_corrections
+    column: bill_number
+    read_by: [stg_history_unified]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: seed.history_corrections
+    column: event_date
+    read_by: [stg_history_unified]
+    why: "Date of a reviewed History correction; read through event_date <= d."
+  - source: seed.history_corrections
+    column: marker
+    read_by: [stg_history_unified]
+    why: "Chamber marker of a reviewed History correction."
+  - source: seed.history_corrections
+    column: session_code
+    read_by: [stg_history_unified]
+    why: "Identifier only: names the bill or session, carries no outcome."
+  - source: seed.member_crosswalk_manual
+    column: member_id
+    read_by: [dim_member_crosswalk]
+    why: "Member identity for the patron crosswalk; fixed for the session, carries no outcome."
+  - source: seed.member_crosswalk_manual
+    column: people_id
+    read_by: [dim_member_crosswalk]
+    why: "Member identity for the patron crosswalk; fixed for the session, carries no outcome."
+  - source: seed.member_party_overrides
+    column: party
+    read_by: [dim_member]
+    why: "Reviewed party for a member in a session, known at filing (D-25)."
+
+label_columns:
+  - model: label_bill_outcome
+    column: enacted
+    read_by: feat_bill_day
+    features: [patron_prior_pass_rate]
+    why: "Prior pass rate of the patron, from sessions strictly before the row's session (D-46)."
+  - model: label_bill_outcome
+    column: resolution_date
+    read_by: spine_bill_day
+    features: [committee_backlog_as_of_d, committee_family, committee_prior_kill_rate, committee_prior_no_vote_death_rate, days_in_stage, days_since_introduction, days_to_adjournment, days_to_committee_deadline, days_to_crossover, frac_of_session, pending_in_money_committee, phase, rereferred_to_money_committee, session_day, snapshot_date, subcommittee_recommendation]
+    why: "The spine ends a bill's rows on its resolution date, the one use D-01 allows: it decides which (bill, day) rows exist, never a value of the day. It reaches these features through snapshot_date."
+  - model: label_committee_fate
+    column: is_killed
+    read_by: feat_bill_day
+    features: [committee_prior_kill_rate]
+    why: "Prior kill rate of the committee family, from sessions strictly before the row's session (D-46)."
+  - model: label_committee_fate
+    column: is_no_vote_death
+    read_by: feat_bill_day
+    features: [committee_prior_no_vote_death_rate]
+    why: "Prior no-vote death rate of the committee family, from sessions strictly before the row's session (D-46)."
