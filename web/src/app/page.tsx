@@ -1,10 +1,11 @@
 import { BillTable } from "@/components/BillTable";
 import { byChance, PAGE_SIZE } from "@/lib/sort";
-import { getIndex, getMeta } from "@/lib/data";
-import { formatDate, formatTimestamp } from "@/lib/format";
+import { UpdatedAgo } from "@/components/Freshness";
+import { getIndex, getMeta, getStatus } from "@/lib/data";
+import { formatDate } from "@/lib/format";
 
 export default async function Home() {
-  const [index, meta] = await Promise.all([getIndex(), getMeta()]);
+  const [index, meta, status] = await Promise.all([getIndex(), getMeta(), getStatus()]);
   const { counts } = meta;
   // Stage filter options: the stages present in the data, with the labels the pipeline wrote.
   const stages = [...new Map(index.bills.map((b) => [b.stage, b.stage_label])).entries()]
@@ -21,8 +22,11 @@ export default async function Home() {
         </p>
         <p className="text-sm text-slate-600 tabular-nums">
           {counts.bills} bills · {counts.open} open · {counts.bills - counts.open} decided · events
-          through {formatDate(meta.data_through_date)} · last updated{" "}
-          {formatTimestamp(meta.generated_at_utc)}
+          through {formatDate(meta.data_through_date)} ·{" "}
+          <UpdatedAgo
+            generatedAtUtc={status.generated_at_utc}
+            staleAfterMinutes={status.stale_after_minutes}
+          />
         </p>
       </section>
       <BillTable

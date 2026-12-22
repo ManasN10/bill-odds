@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getMeta } from "@/lib/data";
+import { StaleNotice } from "@/components/Freshness";
+import { getMeta, getStatus } from "@/lib/data";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const meta = await getMeta();
+  const [meta, status] = await Promise.all([getMeta(), getStatus()]);
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col">
@@ -32,6 +33,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             </p>
           </div>
         </header>
+        <StaleNotice
+          generatedAtUtc={status.generated_at_utc}
+          staleAfterMinutes={status.stale_after_minutes}
+        />
         <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
           {children}
         </main>
