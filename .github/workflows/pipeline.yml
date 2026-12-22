@@ -1,0 +1,195 @@
+# The forecast pipeline (D-51, D-52): restore the archive, fetch the 2027 session, rebuild the
+# warehouse, score, publish the site's JSON and deploy it to Vercel.
+#
+# It deploys only when something that shapes the site changed: the commit, the archived LIS or
+# LegiScan versions, or the Eastern calendar date (model/deploy_gate.py). A run with unchanged
+# inputs stops after the gate, before building anything.
+name: pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      force_deploy:
+        description: Deploy even if this exact input was already deployed
+        type: boolean
+        default: false
+  schedule:
+    # Daily until Phase 5. Minute 23, never minute 0: GitHub delays, and sometimes drops,
+    # scheduled runs at the start of every hour. 11:23 UTC is 6:23 a.m. Eastern (EST).
+    - cron: "23 11 * * *"
+
+# One run at a time, and a slow run is never cut off halfway through a deploy.
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Secrets are passed only to the steps that use them, never job-wide: `npm ci` and the
+    # Vercel build run third-party install scripts.
+    env:
+      VERCEL_CLI: vercel@69.7.0
+    steps:
+      - name: Check the secrets
+        env:
+          LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          echo "RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          missing=()
+          for name in LEGISCAN_API_KEY R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY \
+                      R2_BUCKET VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing repository secrets: ${missing[*]}. Add them under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: true
+
+      - name: Install Python packages
+        run: uv sync --frozen
+
+      # The archive is the pipeline's memory between runs: every closed session and every
+      # hourly version of the live files (D-04, D-34, D-36). It lives in the private bucket.
+      - name: Restore the raw archive
+        id: pull
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        # --expect-archive: an empty bucket fails here, instead of --backfill below quietly
+        # downloading all of history from LIS and LegiScan again.
+        run: uv run --frozen python -m ingest.archive_sync pull --expect-archive
+
+      - name: Load closed sessions into bronze (no network)
+        run: uv run --frozen python -m ingest.run --backfill
+
+      - name: Ingest 2027 (LIS conditional GETs, LegiScan party)
+        id: ingest
+        env:
+          LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
+        run: uv run --frozen python -m ingest.run --live --legiscan-sessions 20271
+
+      # Before anything can fail later: a new version is saved even if the build breaks.
+      - name: Save new versions to the archive
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: uv run --frozen python -m ingest.archive_sync push
+
+      - name: Deploy gate
+        id: gate
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_deploy }}
+        run: |
+          if [ "$FORCE" = true ]; then
+            uv run --frozen python -m model.deploy_gate check --force
+          else
+            uv run --frozen python -m model.deploy_gate check
+          fi
+
+      - name: Build the warehouse
+        if: steps.gate.outputs.deploy == 'true'
+        run: uv run --frozen python -m ingest.build_warehouse
+
+      - name: Score with Baseline 2
+        if: steps.gate.outputs.deploy == 'true'
+        # --dry-run writes to data/_local/ only; CI writes the real snapshots from Phase 5.
+        run: uv run --frozen python -m model.score_live --model baseline2 --dry-run
+
+      - name: Publish the site's JSON
+        if: steps.gate.outputs.deploy == 'true'
+        run: uv run --frozen python -m model.publish --model baseline2 --run-started-at "$RUN_STARTED_AT"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.gate.outputs.deploy == 'true'
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Web unit tests
+        if: steps.gate.outputs.deploy == 'true'
+        working-directory: web
+        run: npm ci && npm test
+
+      # The Vercel commands run from the repo root: the project's Root Directory is already
+      # `web`, so running them inside web/ would look for web/web.
+      - name: Pull the Vercel project settings
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          # The Vercel CLI reads these two instead of a linked .vercel/project.json.
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes "$VERCEL_CLI" pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      # No token here: the build runs `npm install` and the site's build scripts.
+      - name: Build for Vercel
+        if: steps.gate.outputs.deploy == 'true'
+        run: npx --yes "$VERCEL_CLI" build --prod
+
+      - name: Deploy to production
+        id: deploy
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          # The Vercel CLI reads these two instead of a linked .vercel/project.json.
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          url=$(npx --yes "$VERCEL_CLI" deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed: $url"
+
+      - name: Record the deploy
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          URL: ${{ steps.deploy.outputs.url }}
+          FINGERPRINT: ${{ steps.gate.outputs.fingerprint }}
+        run: uv run --frozen python -m model.deploy_gate mark --url "$URL" --fingerprint "$FINGERPRINT"
+
+      - name: Summary
+        if: always()
+        env:
+          DEPLOY: ${{ steps.gate.outputs.deploy || 'not reached' }}
+          REASON: ${{ steps.gate.outputs.reason || 'n/a' }}
+          URL: ${{ steps.deploy.outputs.url || 'none' }}
+        run: |
+          {
+            echo "### Pipeline"
+            echo "- Deploy: $DEPLOY ($REASON)"
+            echo "- Deployment URL: $URL"
+          } >> "$GITHUB_STEP_SUMMARY"
