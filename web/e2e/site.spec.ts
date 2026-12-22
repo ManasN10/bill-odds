@@ -16,6 +16,11 @@ test("home lists bills and loads the full index for search", async ({ page }, in
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText(`${index.bills.length} bills`, { exact: true })).toBeVisible();
+  // No accuracy claim before the scorecard exists (invariant 4).
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    /^Probabilities that Virginia House and Senate bills/,
+  );
   await page.screenshot({ path: `screenshots/home-${info.project.name}.png`, fullPage: false });
 
   // Search by number, typed loosely: "hb 0012" style input still finds the bill.
@@ -62,7 +67,7 @@ test("an unknown bill number is a 404", async ({ page }) => {
   expect(response?.status()).toBe(404);
 });
 
-// Freshness (step 7): the age is computed in the browser, so these tests set the browser's clock.
+// Freshness (D-52): the age is computed in the browser, so these tests set the browser's clock.
 const generatedMs = Date.parse(status.generated_at_utc);
 
 test("home says how long ago the data was updated, with no notice while fresh", async ({ page }) => {

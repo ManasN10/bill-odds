@@ -1,7 +1,7 @@
 [project]
 name = "bill-odds"
 version = "0.1.0"
-description = "Calibrated probabilities that Virginia House and Senate bills become law."
+description = "Probabilities that Virginia House and Senate bills become law."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [

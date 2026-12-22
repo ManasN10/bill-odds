@@ -1,8 +1,8 @@
 "use client";
-// "Updated N minutes ago" and the stale notice (step 7 of the walking skeleton; invariant 9).
+// "Updated N minutes ago" and the stale notice (D-52; invariant 9).
 //
 // The HTML is built when the pipeline deploys, so it cannot know how old it is when someone reads
-// it. The server renders the absolute time; in the browser a clock that ticks once a minute
+// it. The server renders the absolute time; in the browser a clock that ticks every 30 seconds
 // replaces it with the age, and shows the notice once the data is older than the threshold.
 import { useSyncExternalStore } from "react";
 import { formatTimestamp } from "@/lib/format";

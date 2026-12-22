@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const meta = await getMeta();
   return {
     title: { default: meta.site.name, template: `%s · ${meta.site.name}` },
-    description: `Calibrated probabilities that Virginia House and Senate bills of the ${meta.session_year} session become law.`,
+    description: `Probabilities that Virginia House and Senate bills of the ${meta.session_year} session become law.`,
   };
 }
 

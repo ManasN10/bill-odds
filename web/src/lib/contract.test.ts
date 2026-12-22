@@ -64,6 +64,10 @@ function shape(node: Node, root: Node): unknown {
     const v = node[b];
     if (typeof v === "number" && Math.abs(v) < SAFE) out[b] = v;
   }
+  // A string's format (date, date-time) is part of the contract: loosening a date to a plain
+  // string must fail. Patterns are compared only where there is no format, because zod also
+  // writes its own regex for each format and pydantic does not.
+  if (typeof node.format === "string") out.format = node.format;
   if (typeof node.pattern === "string" && node.format === undefined) out.pattern = node.pattern;
   return out;
 }
@@ -74,6 +78,14 @@ describe.each(Object.entries(CONTRACTS))("contract %s", (name, schema) => {
     const fromZod = z.toJSONSchema(schema, { io: "output" }) as Node;
     expect(shape(fromZod, fromZod)).toEqual(shape(committed, committed));
   });
+});
+
+it("notices a date field loosened to a plain string", () => {
+  const committed = readJson("status.schema.json") as Node;
+  const loosened = z.toJSONSchema(CONTRACTS.status.extend({ data_through_date: z.string() }), {
+    io: "output",
+  }) as Node;
+  expect(shape(loosened, loosened)).not.toEqual(shape(committed, committed));
 });
 
 const EXAMPLES = {
