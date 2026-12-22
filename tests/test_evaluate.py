@@ -146,7 +146,17 @@ def _preflight(mode, *, confirmed=True, after_crash=False, git=_clean_git):
 
 
 @pytest.fixture
-def log_targets(tmp_path, monkeypatch):
+def unlogged(monkeypatch):
+    """The state before the one-time test ran. The committed config now says it has run
+    (`test_run_logged: true`), which refuses every run first; the tests of the other guards
+    pin the earlier state so each guard is still checked on its own."""
+    before = replace(sp.load_splits(), test_run_logged=False)
+    monkeypatch.setattr(ev, "load_splits", lambda: before)
+    return before
+
+
+@pytest.fixture
+def log_targets(tmp_path, monkeypatch, unlogged):
     """Temporary D-06 and splits.yaml, so no test can touch the real ones."""
     decisions, splits_yaml = tmp_path / "DECISIONS.md", tmp_path / "splits.yaml"
     decisions.write_text(f"### D-06\n{ev.TEST_LOG_PLACEHOLDER}\n")
@@ -369,7 +379,7 @@ def test_attempt_records_that_disagree_stop_the_run(tmp_path, log_targets):
         _preflight(mode, after_crash=True)
 
 
-def test_a_refused_run_test_opens_no_database(monkeypatch, capsys):
+def test_a_refused_run_test_opens_no_database(monkeypatch, capsys, unlogged):
     def refuse(*a, **k):
         raise ev.TestRefused("not today")
 
@@ -380,3 +390,14 @@ def test_a_refused_run_test_opens_no_database(monkeypatch, capsys):
     monkeypatch.setattr(ev.duckdb, "connect", no_connect)
     assert ev.main(["--run-test", "--confirm-one-time-test"]) == 2
     assert "refused, nothing read: not today" in capsys.readouterr().err
+
+
+def test_the_committed_state_refuses_any_further_run_test(monkeypatch, capsys):
+    """After the logged 2026 run, `--run-test` stops at the flag, before the database."""
+
+    def no_connect(*a, **k):
+        raise AssertionError("the database was opened")
+
+    monkeypatch.setattr(ev.duckdb, "connect", no_connect)
+    assert ev.main(["--run-test", "--confirm-one-time-test", "--after-crash"]) == 2
+    assert "already run and is logged" in capsys.readouterr().err

@@ -51,11 +51,19 @@ def test_a_fold_on_or_after_the_test_session_is_a_config_error(tmp_path):
 
 
 def test_the_one_time_test_fold_is_refused_once_logged(tmp_path):
-    fold = sp.one_time_test_fold()
+    unlogged = sp.load_splits(_write_splits(tmp_path, test_run_logged=False))
+    fold = sp.one_time_test_fold(unlogged)
     assert fold.target_year == 2026 and fold.train_years[-1] == 2025
     logged = sp.load_splits(_write_splits(tmp_path, test_run_logged=True))
     with pytest.raises(sp.TestSessionError, match="already run"):
         sp.one_time_test_fold(logged)
+
+
+def test_the_committed_config_records_that_the_test_has_run():
+    """The 2026 test ran once and is logged in D-06, so the committed config refuses it."""
+    assert sp.load_splits().test_run_logged
+    with pytest.raises(sp.TestSessionError, match="already run"):
+        sp.one_time_test_fold()
 
 
 def _names_used(path: Path) -> set[str]:
