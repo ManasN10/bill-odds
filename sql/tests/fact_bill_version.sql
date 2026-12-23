@@ -20,3 +20,8 @@ SELECT 'version_bill_unknown', v.bill_key
 FROM {{ ref('fact_bill_version') }} AS v
 LEFT JOIN {{ ref('dim_bill') }} AS b USING (bill_key)
 WHERE b.bill_key IS NULL
+{% if var('asof_date') %}
+-- An as-of build holds only the sessions that had begun by asof_date (dim_session, dim_bill);
+-- this file's rows of later sessions lie outside that world, so they are not checked here.
+  AND split_part(v.bill_key, ':', 1) IN (SELECT session_code FROM {{ ref('dim_session') }})
+{% endif %}

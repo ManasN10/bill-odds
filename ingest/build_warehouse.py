@@ -172,7 +172,8 @@ def _values(rows: list[dict], cols: list[str]) -> str:
 # The dbt vars that make a variant build (sql/dbt_project.yml) and their training values. A build
 # of the training warehouse must leave them at these values, so an overlap, replay or canary
 # build can never be mistaken for it.
-VARIANT_DEFAULTS = {"overlap_source": "lis", "asof_date": None, "inject_canary": False}
+VARIANT_DEFAULTS = {"overlap_source": "lis", "asof_date": None, "history_cover_date": None,
+                    "inject_canary": False}  # fmt: skip
 
 
 def run_dbt(
@@ -184,6 +185,7 @@ def run_dbt(
     work_dir: Path = WAREHOUSE_DIR,
     with_tests: bool = True,
     log_file: Path | None = None,
+    exclude: str | None = None,
 ) -> bool:
     """Run one dbt command from the repo root; True if every node succeeded.
 
@@ -219,6 +221,8 @@ def run_dbt(
         args.append("--full-refresh")
         if not with_tests:
             args += ["--exclude-resource-type", "test"]
+    if exclude:
+        args += ["--exclude", exclude]
     if select:
         args += ["--select", select]
     if dbt_vars:
@@ -245,6 +249,7 @@ def build_variant(
     select: str | None = None,
     with_tests: bool = False,
     quiet: bool = True,
+    exclude: str | None = None,
 ) -> bool:
     """Build a variant warehouse into its own DuckDB file (never the training warehouse).
 
@@ -253,7 +258,8 @@ def build_variant(
     training build and differ only in the dbt vars. Assertions are skipped by default: several
     of them pin facts about the full data (golden outcomes, base rates) that a variant is
     expected to change. `select` limits the build (e.g. "+feat_bill_day", the features and
-    everything they read). Returns True if every model built.
+    everything they read); `exclude` drops nodes (the live build passes "tag:full_history", the
+    assertions that hold only for the full data, D-50). Returns True if every model built.
     """
     # Absolute paths: dbt resolves a relative --target-path against sql/, not the repo root.
     db_path = db_path.resolve()
@@ -274,6 +280,7 @@ def build_variant(
         work_dir=work_dir,
         with_tests=with_tests,
         log_file=work_dir / "build.log" if quiet else None,
+        exclude=exclude,
     )
 
 

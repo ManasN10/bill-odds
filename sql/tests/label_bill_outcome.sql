@@ -37,10 +37,7 @@ WHERE (o.policy_enacted IS NULL)
    <> (o.terminal_class = 'open'
        OR (o.terminal_class = 'incorporated' AND coalesce(sv.terminal_class = 'open', FALSE)))
 UNION ALL
--- [5] continued only in even years (odd-year bills cannot be carried over)
-SELECT 'continued in an odd year', bill_key FROM {{ ref('label_bill_outcome') }}
-WHERE terminal_class = 'continued' AND CAST(left(session_code, 4) AS INTEGER) % 2 = 1
-UNION ALL
+-- [5] and [8], about carryovers after the fall deadline: label_bill_outcome_full_history.sql
 -- [6] incorporated_into points at a real bill of the same session
 SELECT 'incorporated_into not a bill', o.bill_key
 FROM {{ ref('label_bill_outcome') }} AS o
@@ -52,10 +49,6 @@ SELECT 'missing or early resolution_date', o.bill_key
 FROM {{ ref('label_bill_outcome') }} AS o JOIN {{ ref('dim_bill') }} AS b USING (bill_key)
 WHERE o.terminal_class <> 'open'
   AND (o.resolution_date IS NULL OR o.resolution_date < b.first_event_date)
-UNION ALL
--- [8] D-24: no odd-year carryover may survive (if this fires, stop and revisit D-24)
-SELECT 'odd-year carryover survived', bill_key FROM {{ ref('label_bill_outcome') }}
-WHERE is_carryover AND terminal_class NOT IN ('failed', 'incorporated', 'open')
 UNION ALL
 -- [9] veto bookkeeping
 SELECT 'veto_round without veto', bill_key FROM {{ ref('label_bill_outcome') }}

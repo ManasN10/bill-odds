@@ -74,6 +74,11 @@ history_cover AS (
 -- [4] What: provisional events dated after History's coverage for the bill.
 --     | Why: History and Bills.csv overlap, and an event counted twice would distort every feature. | Edge cases: positions are
 --       synthetic and sort after History's rows on the same date.
+--     | As-of build (the live build, D-50): History is complete through the day it covers
+--       (var history_cover_date, which is asof_date unless a dry run overrides the scoring
+--       date), so for a bill History lists, every provisional event on or before that day is
+--       one History dates differently or does not record; no training row has such events, so
+--       they are dropped. Bills History does not list yet keep theirs (D-50 option b).
 SELECT
     f.session_code,
     'lis_bills_provisional'                                        AS source,
@@ -92,4 +97,9 @@ SELECT
     f.first_seen_utc
 FROM first_seen AS f
 LEFT JOIN history_cover AS h USING (session_code, bill_number)
+{% if var('asof_date') %}
+WHERE h.history_through IS NULL
+   OR f.event_date > greatest(h.history_through, DATE '{{ var("history_cover_date") or var("asof_date") }}')
+{% else %}
 WHERE h.history_through IS NULL OR f.event_date > h.history_through
+{% endif %}

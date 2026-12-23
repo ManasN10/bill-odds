@@ -49,8 +49,12 @@ vars:
   #     replay behind the truncation and prior-aggregate tests (tests/test_leakage.py);
   #   inject_canary: true adds the leaky column days_until_resolution to feat_bill_day, so the
   #     truncation test can prove it fails.
+  #   history_cover_date: 'YYYY-MM-DD' the day History.csv covers (D-50), for the provisional
+  #     events rule; null means asof_date. Only a dry-run scoring override (`model.score_live
+  #     --as-of`) sets it apart from asof_date.
   overlap_source: lis
   asof_date: null
+  history_cover_date: null
   inject_canary: false
 
 seeds:
