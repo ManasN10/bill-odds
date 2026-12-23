@@ -8,7 +8,7 @@ import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
 import type { z } from "zod";
-import { billDetail, billIndex, meta, status } from "./contract";
+import { billDetail, billIndex, home, meta, status } from "./contract";
 
 const DATA_DIR = path.join(process.cwd(), "public", "data");
 
@@ -33,6 +33,7 @@ async function load<T extends z.ZodType>(relPath: string, schema: T): Promise<z.
 export const getIndex = cache(() => load("bills/index.json", billIndex));
 export const getMeta = cache(() => load("meta.json", meta));
 export const getStatus = cache(() => load("status.json", status));
+export const getHome = cache(() => load("home.json", home));
 // The bill number comes from the URL, so it is checked against the contract's pattern before it
 // becomes part of a file path (no "../" tricks). Unknown bills return null, and the page 404s.
 const BILL_NUMBER = /^(HB|SB)[1-9][0-9]*$/;

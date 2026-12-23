@@ -1,9 +1,24 @@
 @import "tailwindcss";
 
 /* Neutral palette: slate for text and surfaces, amber and emerald for the tiers (no party colors).
-   A system font stack: nothing is downloaded at build or page load. */
+   Inter for text and JetBrains Mono for numbers, self-hosted from npm packages through
+   next/font/local (layout.tsx): no request leaves the site for a font, at build or in the browser. */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono-numbers), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* Every number: tabular figures, so digits line up and do not jump as values change. */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Forecast figures (percentages, point changes) in JetBrains Mono, so they read as data at a
+   glance. Counts and dates inside sentences stay in Inter (num). */
+@utility pct {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 body {

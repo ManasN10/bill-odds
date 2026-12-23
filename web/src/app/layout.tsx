@@ -1,8 +1,28 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import Link from "next/link";
 import { StaleNotice } from "@/components/Freshness";
+import { PreviewBanner } from "@/components/PreviewBanner";
 import { getMeta, getStatus } from "@/lib/data";
 import "./globals.css";
+
+// Variable fonts from the @fontsource-variable packages (OFL), copied into the build: no font
+// request ever goes to a third party, and the build needs no network.
+const inter = localFont({
+  src: [
+    { path: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2", style: "normal" },
+    { path: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2", style: "italic" },
+  ],
+  variable: "--font-inter",
+  display: "swap",
+});
+const mono = localFont({
+  src: "../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2",
+  variable: "--font-mono-numbers",
+  display: "swap",
+});
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export async function generateMetadata(): Promise<Metadata> {
   const meta = await getMeta();
@@ -15,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [meta, status] = await Promise.all([getMeta(), getStatus()]);
   return (
-    <html lang="en">
+    <html lang="en" className={`${inter.variable} ${mono.variable}`}>
       <body className="flex min-h-screen flex-col">
         <a
           href="#main"
@@ -25,14 +45,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <header className="border-b border-slate-200">
           <div className="mx-auto flex max-w-5xl items-baseline justify-between gap-4 px-4 py-4">
-            <Link href="/" className="text-xl font-semibold tracking-tight">
+            <Link href="/" className="whitespace-nowrap text-xl font-semibold tracking-tight">
               {meta.site.name}
             </Link>
-            <p className="text-sm text-slate-600">
+            <p className="text-right text-sm text-slate-600">
               Virginia General Assembly, {meta.session_year} session
             </p>
           </div>
         </header>
+        {meta.preview && <PreviewBanner note={meta.preview.note} />}
         <StaleNotice
           generatedAtUtc={status.generated_at_utc}
           staleAfterMinutes={status.stale_after_minutes}
@@ -51,7 +72,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             </p>
             <p>
               Forecasts are statistical estimates, not predictions of any one vote. Model{" "}
-              <span className="tabular-nums">{meta.model_version}</span>. Made by{" "}
+              <span className="pct">{meta.model_version}</span>. Made by{" "}
               {meta.site.owner_name} ·{" "}
               <a className="underline" href={`mailto:${meta.site.contact_email}`}>
                 {meta.site.contact_email}
