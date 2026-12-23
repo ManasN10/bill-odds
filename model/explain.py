@@ -130,10 +130,21 @@ class Chain:
 
 def fit_chain(frame: pl.DataFrame, fold: Fold, selected: dict) -> Chain:
     """Refit the chosen stage models for `fold` and fit each calibrator on the out-of-fold
-    predictions of the folds before it (as the backtest does)."""
+    predictions of the folds before it (as the backtest does). A `none` calibrator fits
+    nothing, so when every choice is `none` (D-55) the out-of-fold predictions are not read."""
     from model import evaluate as ev
 
     train = frame.filter(pl.col("session_year").is_in(fold.train_years))
+    kinds = {*selected["calibration"]["stages"].values(), selected["calibration"]["headline"]}
+    if kinds == {"none"}:
+        stages = {}
+        for j in mx.STAGE_MODELS:
+            spec = selected["stages"][str(j)]
+            names = ["linear", "tree"] if spec["choice"] == "blend" else [spec["choice"]]
+            models = {kind: tr.fit_stage(train, j, cfg, fold.target_year, tr.features_for(cfg))
+                      for kind in names for cfg in [tr.config_from_dict(spec[kind])]}  # fmt: skip
+            stages[j] = {"choice": spec["choice"], "models": models, "cal": cal.Calibrator("none")}
+        return Chain(fold, stages, cal.Calibrator("none"))
     stage = ev.stage_predictions(frame, selected)
     stages = {}
     for j in mx.STAGE_MODELS:

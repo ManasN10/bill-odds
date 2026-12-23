@@ -41,6 +41,7 @@ frame only and then applied to its scoring frame.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -158,8 +159,16 @@ LABEL_COLUMNS = ("enacted", "policy_enacted", "terminal_class", "final_stage")
 # labels. Column names are checked against feat_bill_day before they reach the SQL. The flags
 # come from the registered calendar features, so the scheduled end as known on the day (2021's
 # Feb 4 revision included, sql/macros/calendar.sql) is defined in one place only.
-_FRAME_SQL = """
-SELECT f.bill_key, s.session_year, f.snapshot_date, {columns},
+# The feature columns of a forecast row, shared by the training reader (`fold_frame`) and the
+# live reader (`live_frame`), so a live row is the same SELECT of the same table as a training
+# row (training/serving parity, invariant 1). Only the training reader adds labels.
+_ROW_COLUMNS = "f.bill_key, s.session_year, f.snapshot_date, {columns}"
+
+_FRAME_SQL = (
+    """
+SELECT """
+    + _ROW_COLUMNS
+    + """,
        f.snapshot_date = min(f.snapshot_date) OVER (PARTITION BY f.bill_key) AS is_at_filing,
        f.session_day = 0                                                   AS is_launch,
        f.days_to_crossover = 1                                             AS is_crossover_eve,
@@ -177,6 +186,7 @@ LEFT JOIN (
 WHERE list_contains(?, s.session_year)
 ORDER BY s.session_year, f.bill_key, f.snapshot_date
 """
+)
 
 
 def fold_frame(
@@ -200,11 +210,7 @@ def fold_frame(
         assert_no_test_session(years, splits)
     if splits.live_session in years:
         raise ValueError(f"session {splits.live_session} is live: it has no labels to fit or score")
-    known = {r[0] for r in con.execute("DESCRIBE feat_bill_day").fetchall()}
-    unknown = [c for c in columns if c not in known]
-    if unknown:
-        raise ValueError(f"not columns of feat_bill_day: {unknown}")
-    select = ", ".join(f"f.{c}" for c in columns) if columns else "NULL AS _none"
+    select = _select_columns(con, columns)
     _check_sources(con, max(years), splits)
     frame = con.sql(_FRAME_SQL.format(columns=select), params=[years]).pl()
     if frame["enacted"].null_count():
@@ -215,6 +221,49 @@ def fold_frame(
         raise ValueError("a row's current stage is past the bill's final stage")
     _check_one_date_per_checkpoint(frame)
     return frame
+
+
+def _select_columns(con: duckdb.DuckDBPyConnection, columns: list[str]) -> str:
+    known = {r[0] for r in con.execute("DESCRIBE feat_bill_day").fetchall()}
+    unknown = [c for c in columns if c not in known]
+    if unknown:
+        raise ValueError(f"not columns of feat_bill_day: {unknown}")
+    return ", ".join(f"f.{c}" for c in columns) if columns else "NULL AS _none"
+
+
+_LIVE_SQL = (
+    """
+SELECT """
+    + _ROW_COLUMNS
+    + """
+FROM feat_bill_day AS f
+JOIN dim_session AS s USING (session_code)
+WHERE s.session_year = ? AND f.snapshot_date <= ?
+ORDER BY f.bill_key, f.snapshot_date
+"""
+)
+
+
+def live_frame(
+    con: duckdb.DuckDBPyConnection,
+    year: int,
+    as_of: date,
+    columns: list[str],
+    splits: Splits | None = None,
+) -> pl.DataFrame:
+    """Every forecast row of session `year` dated on or before `as_of`, with the requested
+    feature `columns` and no labels: what live scoring reads (D-50).
+
+    The SELECT is the training reader's (`_ROW_COLUMNS`), from the same table, so a live row
+    has exactly the columns and values a training row of that day has. `con` is the as-of build
+    of the live session; the parity test reads a past session's replay build the same way.
+    Refuses the one-time test session, like every reader but the test's own.
+    """
+    splits = splits or load_splits()
+    assert_no_test_session([year], splits)
+    select = _select_columns(con, columns)
+    _check_sources(con, year, splits)  # the prior-rate features read earlier sessions' labels
+    return con.sql(_LIVE_SQL.format(columns=select), params=[year, as_of]).pl()
 
 
 def _check_sources(con: duckdb.DuckDBPyConnection, through: int, splits: Splits) -> None:

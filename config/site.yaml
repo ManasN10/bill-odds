@@ -17,6 +17,13 @@ publish:
   # runs daily until the session (D-51), so a day plus two hours of slack; Phase 5 tightens it
   # for hourly runs.
   stale_after_minutes: 1560
+  # The day History.csv covers (D-50, amended 2026-12-22): a regeneration at or after this hour,
+  # Eastern time, covers that whole day; an earlier one covers only the day before.
+  history_day_complete_hour_et: 18
+  # Live scoring refuses when the day History covers is more than this many days before today
+  # (Eastern). History regenerates nightly in session, so 1 is normal and 2 allows one missed
+  # night. Phase 5 reuses it for the stale notice.
+  history_max_lag_days: 2
 
 crawler:
   # Phase 1 fetch client. {version}, {url} and {contact_email} are filled in from this file.
