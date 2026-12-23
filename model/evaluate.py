@@ -187,23 +187,26 @@ def headline(stage: pl.DataFrame, frame: pl.DataFrame, column: str) -> pl.DataFr
     return rows.with_columns(prod.alias("p_headline"))
 
 
-def calibrate_headline(rows: pl.DataFrame) -> tuple[np.ndarray, dict]:
+def calibrate_headline(rows: pl.DataFrame, kind: str | None = None) -> tuple[np.ndarray, dict]:
     """Rolling headline calibrator fitted on all earlier-fold bill-days; chosen by mean log loss
-    over the checkpoint rows of folds after the first."""
+    over the checkpoint rows of folds after the first. With `kind` (as stored by the backtest),
+    use that map instead of choosing; the scores are still reported."""
     folds = rows["fold"].to_numpy()
     p = rows["p_headline"].to_numpy()
     y = rows["enacted"].to_numpy().astype(float)
     flags = [f"is_{c}" for c in CHECKPOINTS]
     at_cp = rows.select(pl.any_horizontal(flags)).to_series().to_numpy()
     scores, outs = {}, {}
-    for kind in cal.KINDS:
-        outs[kind] = _rolling_fit_apply(kind, folds, p, y, np.ones_like(at_cp, dtype=bool))
+    for k in cal.KINDS:
+        outs[k] = _rolling_fit_apply(k, folds, p, y, np.ones_like(at_cp, dtype=bool))
         per_fold = [
-            metrics.log_loss(outs[kind][at_cp & (folds == f)], y[at_cp & (folds == f)])
+            metrics.log_loss(outs[k][at_cp & (folds == f)], y[at_cp & (folds == f)])
             for f in np.unique(folds) if f > FIRST_FOLD
         ]  # fmt: skip
-        scores[kind] = float(np.mean(per_fold))
-    pick = min(cal.KINDS, key=lambda k: (scores[k], cal.KINDS.index(k)))
+        scores[k] = float(np.mean(per_fold))
+    pick = min(cal.KINDS, key=lambda c: (scores[c], cal.KINDS.index(c)))
+    if kind is not None:
+        pick = kind
     return outs[pick], {"choice": pick, "mean_log_loss_2020_2025": scores}
 
 
@@ -685,7 +688,8 @@ def render_summary(r: dict) -> str:
          "Rolling-origin folds 2019-2025: each fold is fitted on the sessions before it and",
          "scored on its own session, at four checkpoints, counting each bill still open there",
          "once (D-06, D-10, D-54). **Folds 2019-2022 are scored on LegiScan-sourced labels**,",
-         "2023-2025 on LIS labels (D-05). The 2026 test session has not been read.",
+         "2023-2025 on LIS labels (D-05). No 2026 row is read here: the one-time test is",
+         "reported once, in `reports/test_2026/`.",
          "Intervals are 95% bootstrap intervals over companion clusters of whole bills",
          "(1,000 resamples; D-42 companion groups); means over folds count each fold once.", "",
          "**These scores are somewhat optimistic.** The model configuration was chosen on these",
@@ -898,16 +902,21 @@ def bill_attributes(
     ).pl()
 
 
-def backtest(con: duckdb.DuckDBPyConnection) -> dict:
+def backtest(con: duckdb.DuckDBPyConnection, fixed: bool = False) -> dict:
+    """Score the folds 2019-2025 with the selected stage models. With `fixed`, the calibrators
+    are the ones selected_config.json stores, so nothing is chosen: the rerun of an existing
+    configuration on rebuilt data (D-57) changes the data only, never a choice."""
     frame = tr.load_frame(con)
     frame = frame.join(bill_attributes(con), on="bill_key", how="left")
     selected = load_selected()
+    stored = selected["calibration"] if fixed else {"stages": None, "headline": None}
     stage = stage_predictions(frame, selected)
-    stage, stage_cal = calibrate_stages(stage)
+    stage, stage_cal = calibrate_stages(stage, kinds=stored["stages"])
     target = frame.filter(pl.col("session_year") >= FIRST_FOLD)
 
     rows = headline(stage, target, "p_cal")
-    p_head, head_cal = calibrate_headline(rows.sort("fold", "bill_key", "snapshot_date"))
+    p_head, head_cal = calibrate_headline(rows.sort("fold", "bill_key", "snapshot_date"),
+                                          kind=stored["headline"])  # fmt: skip
     rows = rows.sort("fold", "bill_key", "snapshot_date").with_columns(
         pl.Series("p_staged", p_head)
     )
@@ -1394,6 +1403,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--render", action="store_true", help="rewrite the reports from the saved result"
     )
+    parser.add_argument("--fixed-config", action="store_true",
+                        help="with --backtest: keep selected_config.json's calibrators, choose "
+                             "nothing (a rerun on rebuilt data)")  # fmt: skip
     parser.add_argument("--run-test", action="store_true",
                         help="the one-time 2026 test (D-06); needs " + CONFIRM_FLAG)  # fmt: skip
     parser.add_argument(CONFIRM_FLAG, dest="confirm", action="store_true",
@@ -1439,7 +1451,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.backtest:
         parser.error("pass --backtest (the one-time 2026 test is not built yet)")
     with duckdb.connect(str(DB_PATH), read_only=True) as con:
-        result = backtest(con)
+        result = backtest(con, fixed=args.fixed_config)
     write_reports(result)
     log.info("event=backtest_written dir=%s", REPORT_DIR)
     return 0

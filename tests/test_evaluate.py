@@ -38,6 +38,37 @@ def test_rolling_calibration_fits_on_earlier_folds_only():
     assert not np.array_equal(out[folds == 2020], out[folds == 2021][:2000])
 
 
+def test_a_fixed_rerun_keeps_the_stored_calibrators_and_chooses_nothing():
+    """`--backtest --fixed-config` (D-57): on rebuilt data the calibrator is the stored one,
+    even when another would now score better; the scores are still reported."""
+    rng = np.random.default_rng(1)
+    n = 3000
+    folds = np.repeat([2019, 2020, 2021], n)
+    # forecasts squeezed toward 0.5, so a calibrator would help and a free choice is not `none`
+    truth = rng.uniform(0.02, 0.98, folds.size)
+    y = (rng.random(folds.size) < truth).astype(float)
+    rows = pl.DataFrame({
+        "fold": folds, "bill_key": [f"b{i}" for i in range(folds.size)],
+        "snapshot_date": [date(2021, 1, 1)] * folds.size,
+        "p_headline": 0.5 + 0.2 * (truth - 0.5), "enacted": y,
+        **{f"is_{c}": [True] * folds.size for c in ev.CHECKPOINTS},
+    })  # fmt: skip
+    free_p, free = ev.calibrate_headline(rows)
+    assert free["choice"] != "none"
+    fixed_p, fixed = ev.calibrate_headline(rows, kind="none")
+    assert fixed["choice"] == "none" and np.array_equal(fixed_p, rows["p_headline"].to_numpy())
+    assert fixed["mean_log_loss_2020_2025"] == free["mean_log_loss_2020_2025"]
+    stage = pl.DataFrame({
+        "stage": np.repeat([1, 2, 3, 4], folds.size), "fold": np.tile(folds, 4),
+        "bill_key": [f"b{i}" for i in range(folds.size)] * 4,
+        "snapshot_date": [date(2021, 1, 1)] * (4 * folds.size),
+        "p": np.tile(0.5 + 0.2 * (truth - 0.5), 4),
+        "final_stage": np.tile(np.where(y > 0, 4, 0), 4),
+    })  # fmt: skip
+    _, chosen = ev.calibrate_stages(stage, kinds={str(j): "none" for j in (1, 2, 3, 4)})
+    assert {c["choice"] for c in chosen.values()} == {"none"}
+
+
 def test_checkpoint_scores_compare_every_model_on_the_same_bills():
     rng = np.random.default_rng(1)
     n = 300
