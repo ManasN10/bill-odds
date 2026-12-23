@@ -5,6 +5,12 @@
 # when it lowers it. Placeholders in braces are filled with the bill's values; a template whose
 # value is missing falls back to `fallback`. Wording is neutral: no adjectives about parties or
 # people, and no advice (invariant 7).
+#
+# `dated: true` marks a group whose sentences state a fact that holds on one day (where the bill
+# stands, what has happened to it so far, the calendar). Each of its sentences names that day
+# with {as_of}, the row's snapshot_date ("as of Dec 15"), because a forecast is read after the day
+# its features describe. Undated groups state facts fixed for the session (the chamber, the
+# patron's party position, earlier sessions' records). tests/test_explain.py checks both.
 
 note: >-
   These effects are approximate. Each shows how much the forecast moves when one group of
@@ -13,64 +19,76 @@ note: >-
 groups:
   stage:
     features: [current_stage, days_in_stage]
-    up: "Where it stands: it has {stage_name} ({days_in_stage} at this step)."
-    down: "Where it stands: it has {stage_name} ({days_in_stage} at this step)."
-    fallback: "How far it has moved so far."
+    dated: true
+    up: "As of {as_of}, it has {stage_name} ({days_in_stage} at this step)."
+    down: "As of {as_of}, it has {stage_name} ({days_in_stage} at this step)."
+    fallback: "How far it had moved by {as_of}."
   committee:
     features: [committee_family, committee_prior_kill_rate, committee_prior_no_vote_death_rate]
-    up: "Its committee ({committee}) stopped about {kill_rate}% of the bills referred to it in the two previous sessions."
-    down: "Its committee ({committee}) stopped about {kill_rate}% of the bills referred to it in the two previous sessions."
-    fallback: "The committee that holds it, and how that committee has handled bills before."
+    dated: true
+    up: "The committee that held it on {as_of} ({committee}) stopped about {kill_rate}% of the bills referred to it in the two previous sessions."
+    down: "The committee that held it on {as_of} ({committee}) stopped about {kill_rate}% of the bills referred to it in the two previous sessions."
+    fallback: "The committee that held it on {as_of}, and how that committee has handled bills before."
   committee_workload:
     # Kept apart from `committee` so a push from a busy committee is not explained by the
     # committee's past kill rate (the owner's decision, D-55).
     features: [committee_backlog_as_of_d, committee_congestion]
+    dated: true
     up: "{workload_text}"
     down: "{workload_text}"
-    fallback: "How many bills the committee that holds it has open."
+    fallback: "How many bills the committee that held it on {as_of} had open."
   subcommittee:
     features: [subcommittee_recommendation]
+    dated: true
     up: "{subcommittee_text}"
     down: "{subcommittee_text}"
-    fallback: "Whether a subcommittee has made a recommendation on it."
+    fallback: "Whether a subcommittee had made a recommendation on it by {as_of}."
   money_committee:
     features: [rereferred_to_money_committee, pending_in_money_committee]
+    dated: true
     up: "{money_text}"
     down: "{money_text}"
-    fallback: "Whether it has been sent to a money committee."
+    fallback: "Whether it had been sent to a money committee by {as_of}."
   votes:
     features: [last_vote_margin, min_margin_to_date, n_close_votes, floor_vote_count]
-    up: "Its most recent recorded vote had {last_vote_pct}% in favor."
-    down: "Its most recent recorded vote had {last_vote_pct}% in favor."
-    fallback: "It has no recorded vote yet."
+    dated: true
+    up: "As of {as_of}, its most recent recorded vote had {last_vote_pct}% in favor."
+    down: "As of {as_of}, its most recent recorded vote had {last_vote_pct}% in favor."
+    fallback: "As of {as_of}, it had no recorded vote."
   activity:
     features: [total_events_to_date, events_last_7d, amendment_count, reported_with_substitute]
-    up: "Recorded action on it in the past week: {events_last_7d_text}."
-    down: "Recorded action on it in the past week: {events_last_7d_text}."
-    fallback: "How much recorded action it has had."
+    dated: true
+    up: "Recorded action on it in the 7 days to {as_of}: {events_last_7d_text}."
+    down: "Recorded action on it in the 7 days to {as_of}: {events_last_7d_text}."
+    fallback: "How much recorded action it had had by {as_of}."
   calendar:
     features: [session_day, frac_of_session, phase, days_to_crossover, days_to_committee_deadline,
                days_to_adjournment, is_short_session, session_allows_continuation]
-    up: "Where the session's calendar stands ({days_to_crossover_text})."
-    down: "Where the session's calendar stands ({days_to_crossover_text})."
-    fallback: "Where the session's calendar stands."
+    dated: true
+    up: "Where the session's calendar stood on {as_of} ({days_to_crossover_text})."
+    down: "Where the session's calendar stood on {as_of} ({days_to_crossover_text})."
+    fallback: "Where the session's calendar stood on {as_of}."
   introduction:
     features: [is_prefiled, days_since_introduction]
-    up: "It was {prefiled_text}, {days_since_introduction} ago."
-    down: "It was {prefiled_text}, {days_since_introduction} ago."
-    fallback: "When it was introduced."
+    dated: true
+    up: "It was {prefiled_text}, {days_since_introduction} before {as_of}."
+    down: "It was {prefiled_text}, {days_since_introduction} before {as_of}."
+    fallback: "How long before {as_of} it was introduced."
   chamber:
     features: [is_senate_bill]
+    dated: false
     up: "It started in the {chamber}."
     down: "It started in the {chamber}."
     fallback: "The chamber it started in."
   patron_record:
     features: [patron_prior_pass_rate, patron_bills_this_session]
+    dated: false
     up: "Its chief patron's bills became law at a rate of about {patron_rate}% in the two previous sessions."
     down: "Its chief patron's bills became law at a rate of about {patron_rate}% in the two previous sessions."
     fallback: "Its chief patron's record with earlier bills."
   political_position:
     features: [patron_party, patron_is_majority, patron_matches_governor_party, unified_government]
+    dated: false
     up: "Its chief patron {majority_text} and {governor_text}."
     down: "Its chief patron {majority_text} and {governor_text}."
     fallback: "Its chief patron's party position in the chamber and relative to the governor."

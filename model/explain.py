@@ -32,6 +32,7 @@ earlier folds' out-of-fold predictions), not the 2026 test session.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import logging
 from dataclasses import dataclass
@@ -52,16 +53,20 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = REPO_ROOT / "model" / "explanations.yaml"
 IMPORTANCE_REPORT = REPO_ROOT / "reports" / "backtest" / "importance.md"
 REVIEW_FILE = tr.WORK_DIR / "explanation_review.md"
-STAGE_NAMES = {0: "not yet cleared committee", 1: "cleared its first committee",
+STAGE_NAMES = {0: "not cleared committee", 1: "cleared its first committee",
                2: "passed its chamber of origin", 3: "passed both chambers"}  # fmt: skip
+# Every sentence that states a fact about the bill on a given day names that day ("as of
+# Dec 15"): a forecast is shown for days after the one its features describe (before day 1 a
+# bill's latest weekly row can be six days old), and "yet" or "at the moment" would then read
+# as true today. `{as_of}` is the row's snapshot_date, the day its features are true for.
 SUBCOMMITTEE_TEXT = {
-    "none": "No subcommittee has made a recommendation on it yet.",
-    "report": "A subcommittee recommended reporting it.",
-    "table": "A subcommittee recommended laying it on the table.",
-    "pbi": "A subcommittee recommended passing it by indefinitely.",
-    "continue": "A subcommittee recommended continuing it to the next session.",
-    "other": "A subcommittee acted on it in another way (for example striking it, "
-    "incorporating it into another bill, or not recommending it).",
+    "none": "As of {as_of}, no subcommittee had made a recommendation on it.",
+    "report": "As of {as_of}, a subcommittee had recommended reporting it.",
+    "table": "As of {as_of}, a subcommittee had recommended laying it on the table.",
+    "pbi": "As of {as_of}, a subcommittee had recommended passing it by indefinitely.",
+    "continue": "As of {as_of}, a subcommittee had recommended continuing it to the next session.",
+    "other": "As of {as_of}, a subcommittee had acted on it in another way (for example "
+    "striking it, incorporating it into another bill, or not recommending it).",
 }
 REVIEW_SEED = 7
 MIN_EFFECT = 0.0005  # a factor moving the forecast by less than 0.05 points is not listed
@@ -182,6 +187,14 @@ def effects(chain: Chain, rows: pl.DataFrame, groups: dict) -> tuple[np.ndarray,
     return cal.clip(raw), deltas
 
 
+def as_of_text(row: dict) -> str:
+    """The day a row's features are true for, as the sentences print it: "Dec 15". A row
+    without its snapshot_date cannot be explained, so this fails rather than guess a day."""
+    d = row["snapshot_date"]
+    d = dt.date.fromisoformat(d) if isinstance(d, str) else d
+    return f"{d:%b} {d.day}"
+
+
 def _pct(v: float | None) -> str | None:
     return None if v is None else f"{100 * v:.0f}"
 
@@ -198,11 +211,12 @@ def _money(row: dict) -> str | None:
         "rereferred_to_money_committee")  # fmt: skip
     if pending is None and rereferred is None:
         return None
+    as_of = as_of_text(row)
     if pending:
-        return "It is in a money committee, where many bills with a cost stop."
+        return f"As of {as_of}, it is in a money committee, where many bills with a cost stop."
     if rereferred:
-        return "It was rereferred to a money committee and is no longer there."
-    return "It is not in a money committee."
+        return f"It was rereferred to a money committee and, as of {as_of}, is no longer there."
+    return f"As of {as_of}, it is not in a money committee."
 
 
 def _days(n: int | None) -> str | None:
@@ -215,10 +229,11 @@ def _workload(row: dict) -> str | None:
     in a committee, `committee_backlog_as_of_d` is NULL (registry), and that absence is itself
     what the models see, so the sentence says so."""
     backlog = row.get("committee_backlog_as_of_d")
+    as_of = as_of_text(row)
     if backlog is None:
-        return "It is not in a committee at the moment."
+        return f"As of {as_of}, it is not in a committee."
     bills = f"{backlog} bill" + ("" if backlog == 1 else "s")
-    text = f"Its committee has {bills} open, including this one"
+    text = f"As of {as_of}, its committee has {bills} open, including this one"
     if row["current_stage"] < 2:
         days_left, deadline = row.get("days_to_crossover"), "crossover"
     else:
@@ -241,6 +256,7 @@ def _fmt_values(row: dict) -> dict:
         cross_text = f"{_days(-crossover)} after crossover"
     committee = row.get("committee_family")
     subcommittee = row.get("subcommittee_recommendation")
+    as_of = as_of_text(row)
     if row.get("patron_is_majority"):
         majority = "belongs to the majority party in that chamber"
     else:
@@ -254,7 +270,8 @@ def _fmt_values(row: dict) -> dict:
         "days_in_stage": _days(row.get("days_in_stage")),
         "committee": committee.split(":", 1)[-1] if committee else None,
         "kill_rate": _pct(row.get("committee_prior_kill_rate")),
-        "subcommittee_text": SUBCOMMITTEE_TEXT.get(subcommittee or "none"),
+        "subcommittee_text": SUBCOMMITTEE_TEXT[subcommittee or "none"].format(as_of=as_of)
+        if (subcommittee or "none") in SUBCOMMITTEE_TEXT else None,
         "last_vote_pct": _pct(row.get("last_vote_margin")),
         "events_last_7d_text": _steps(row.get("events_last_7d")),
         "money_text": _money(row),
@@ -267,21 +284,24 @@ def _fmt_values(row: dict) -> dict:
         "patron_rate": _pct(row.get("patron_prior_pass_rate")),
         "majority_text": majority,
         "governor_text": governor,
+        "as_of": as_of,
     }  # fmt: skip
 
 
 def sentence(group: str, direction: str, row: dict, templates: dict) -> str:
-    """Fill the group's template with the bill's values; fall back when a value is missing."""
+    """Fill the group's template with the bill's values; fall back when a value is missing.
+    A dated group's fallback names the day too, so it is filled with `as_of` alone."""
     g = templates["groups"][group]
     values = _fmt_values(row)
     text = g[direction]
+    fallback = g["fallback"].format(as_of=values["as_of"])
     try:
         filled = text.format(**values)
     except (KeyError, IndexError):
-        return g["fallback"]
+        return fallback
     needed = [k for k in values if "{" + k + "}" in text]
     if any(values[k] is None for k in needed):
-        return g["fallback"]
+        return fallback
     return filled
 
 
