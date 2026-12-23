@@ -2,6 +2,8 @@
 
 **Status:** in development. v1.0 is frozen before the 2027 session opens (Jan 13, 2027). The configuration was chosen on the 2019-2025 backtests (§5), with no 2026 outcome. The one-time test on 2026 (D-06) ran once, on 2026-12-22, after that choice was committed. Its result is in §6. Nothing was retuned after it.
 
+**The 2026 result belongs to the configuration before the D-57 fix.** On 2026-12-22, after the test, the outcome label and the training rows were changed so that a bill that passed both chambers is not counted dead at adjournment while LIS has yet to record its enrollment (D-57). That changed 150 of 1,019,122 training rows (2016-2025) and no final outcome. The backtest (§5) was rerun with the same `model/selected_config.json`, with nothing selected or tuned. The 2026 test was not rerun: its rows and labels are unchanged (same keys and labels at all four checkpoints), but its models were trained on the rows from before the fix.
+
 ## 0. Intended use
 - **What it is for.** An estimated probability that each House and Senate bill of the 2027 Virginia regular session becomes law, updated as the bill moves, with the main factors explained. Readers: advocates, reporters, legislative staff, students and residents who want to know which bills are likely to move.
 - **Out of scope.** It is not a statement about whether a bill *should* pass, and the same method applies to every bill (invariant 7). It does not forecast resolutions, budget bills or special sessions (invariant 3). It does not forecast the content of the final law (amendments, substitutes), only whether this bill number gets a chapter. It is not a tool for individual decisions with legal or financial stakes.
@@ -136,31 +138,31 @@ Chosen on the 2019-2025 backtest folds only, by mean out-of-fold stage log loss 
 - **Odds ratios** of the logistic models, with 95% intervals from 200 bootstrap resamples of companion clusters: `reports/odds_ratios.md`.
 
 ## 5. Results on the backtest
-Mean over the seven folds (2019-2025), counting bills still open at each checkpoint, on the primary target `enacted`. 95% intervals come from 1,000 bootstrap resamples of companion clusters of whole bills (D-42). Full tables, per fold and per stage: `reports/backtest/summary.md` and `reports/backtest/{fold}/metrics.json`.
+Mean over the seven folds (2019-2025), counting bills still open at each checkpoint, on the primary target `enacted`. These are the scores after the D-57 fix (rerun on 2026-12-22, same configuration); each moved by 0.0001 or less in Brier score and 0.0005 or less in log loss, and the scored rows are the same. 95% intervals come from 1,000 bootstrap resamples of companion clusters of whole bills (D-42). Full tables, per fold and per stage: `reports/backtest/summary.md` and `reports/backtest/{fold}/metrics.json`.
 
 **These scores are somewhat optimistic.** The configuration was chosen on the same folds, and the baselines were not tuned. The one-time 2026 test (§6) is the unbiased estimate.
 
 | checkpoint | bills (clusters) | Brier: staged | B1 | B2 | B3 | Brier skill vs B3 | log loss: staged / B3 | AUC: staged / B3 |
 |---|---:|---|---:|---:|---:|---|---|---|
-| at filing | 14,120 (11,815) | 0.2259 [0.2234, 0.2284] | 0.2464 | 0.2464 | 0.2404 | 0.061 [0.051, 0.070] | 0.642 / 0.674 | 0.649 / 0.568 |
-| launch | 9,383 (8,194) | 0.2263 [0.2230, 0.2295] | 0.2485 | 0.2479 | 0.2430 | 0.068 [0.058, 0.079] | 0.643 / 0.680 | 0.651 / 0.558 |
-| crossover eve | 11,250 (9,601) | 0.0948 [0.0905, 0.0989] | 0.2674 | 0.1351 | 0.1324 | 0.265 [0.245, 0.284] | 0.306 / 0.397 | 0.928 / 0.856 |
-| adjournment eve | 6,062 (4,895) | 0.0522 [0.0478, 0.0567] | 0.3419 | 0.0916 | 0.0875 | 0.228 [0.178, 0.273] | 0.183 / 0.294 | 0.894 / 0.777 |
+| at filing | 14,120 (11,815) | 0.2258 [0.2234, 0.2284] | 0.2464 | 0.2464 | 0.2404 | 0.061 [0.051, 0.070] | 0.642 / 0.674 | 0.649 / 0.568 |
+| launch | 9,383 (8,194) | 0.2262 [0.2229, 0.2293] | 0.2485 | 0.2479 | 0.2430 | 0.069 [0.058, 0.080] | 0.643 / 0.680 | 0.651 / 0.558 |
+| crossover eve | 11,250 (9,601) | 0.0948 [0.0906, 0.0990] | 0.2674 | 0.1351 | 0.1324 | 0.264 [0.244, 0.284] | 0.306 / 0.397 | 0.928 / 0.856 |
+| adjournment eve | 6,062 (4,895) | 0.0521 [0.0478, 0.0567] | 0.3419 | 0.0916 | 0.0875 | 0.225 [0.174, 0.271] | 0.182 / 0.294 | 0.895 / 0.777 |
 
 - **What this says.** On average over the seven folds, the staged model beats the best baseline (B3) at every checkpoint, on paired resamples.
-  - **Not in every fold.** In fold 2020, the first unified-government session, it lost to B3 at filing (Brier 0.2560 vs 0.2535), at launch (0.2553 vs 0.2517) and on adjournment eve (0.0462 vs 0.0290); it won at crossover eve. 2021, the other unified-government fold, did not repeat this: the staged model won at all four checkpoints. It also lost narrowly in fold 2022 on adjournment eve (0.0608 vs 0.0597). It won every other fold and checkpoint.
+  - **Not in every fold.** In fold 2020, the first unified-government session, it lost to B3 at filing (Brier 0.2560 vs 0.2535), at launch (0.2554 vs 0.2517) and on adjournment eve (0.0475 vs 0.0290); it won at crossover eve. 2021, the other unified-government fold, did not repeat this: the staged model won at all four checkpoints. It also lost narrowly in fold 2022 on adjournment eve (0.0610 vs 0.0597). It won every other fold and checkpoint.
   - Early in a bill's life the gain is modest. At filing, its Brier score is 0.226 against B3's 0.240 (a coin flip scores 0.25), and its AUC is 0.65. Most bills look alike on the day they are filed.
   - The model is much stronger once committees have acted.
 - **Calibration.** Expected calibration error is 0.039-0.054 across the checkpoints, but some bins are off by more than their 95% Wilson intervals allow. This is a known limitation: no calibrator is applied, and no other will be tried for v1.0. The early-checkpoint bins that are off (pooled over folds; `reports/backtest/summary.md` lists every checkpoint):
-  - **At filing:** 20-30% forecasts (2,278 bills; mean forecast 25.4%, observed 29.1%), 30-40% (3,106; 35.2%, 38.6%) and 50-60% (2,612; 54.6%, 50.9%), plus 6 bills at 80-90%.
-  - **At launch:** 10-20% (719; 15.6%, 18.9%), 20-30% (1,645; 25.3%, 30.8%) and 30-40% (2,012; 35.1%, 39.3%). Early forecasts in the 10-40% range are 3-6 points too low.
-  - **At crossover eve:** 0-10% (3,345; 1.2%, 0.0%), 10-20% (275; 15.3%, 7.6%), 20-30% (254; 25.1%, 15.7%), 60-70% (439; 65.3%, 58.3%) and 80-90% (2,677; 86.1%, 84.7%). Here the low and middle ranges are too high.
+  - **At filing:** 20-30% forecasts (2,294 bills; mean forecast 25.3%, observed 29.1%), 30-40% (3,096; 35.2%, 38.4%) and 50-60% (2,584; 54.6%, 50.6%), plus 6 bills at 80-90%.
+  - **At launch:** 10-20% (706; 15.6%, 18.8%), 20-30% (1,663; 25.3%, 30.7%) and 30-40% (2,025; 35.1%, 39.1%). Early forecasts in the 10-40% range are 3-5 points too low.
+  - **At crossover eve:** 0-10% (3,348; 1.2%, 0.0%), 10-20% (270; 15.3%, 7.0%), 20-30% (255; 25.0%, 16.1%), 60-70% (429; 65.3%, 56.9%), 70-80% (856; 75.8%, 72.7%) and 90-100% (2,466; 93.0%, 92.0%). Here the low and middle ranges are too high. Before the D-57 fix the 80-90% bin was flagged in place of 70-80% and 90-100%.
   - Reliability diagrams: `reports/backtest/reliability_*.svg`.
 - **Staged vs flat.** A direct logistic model of P(enacted) on the same features does worse at every checkpoint (Brier 0.237 at filing, 0.069 at adjournment eve).
 - **Secondary targets.** `policy_enacted` and "excluding incorporated bills" give the same picture.
 - **Labels by source.** Folds 2019-2022 are graded on LegiScan-sourced labels, 2023-2025 on LIS labels.
   - A sensitivity check (not used for selection) trained on LIS sessions only, for folds 2024 and 2025.
-  - It is clearly worse late in the session: adjournment-eve Brier 0.176 vs 0.073 in 2024, and 0.120 vs 0.080 in 2025.
+  - It is clearly worse late in the session: adjournment-eve Brier 0.174 vs 0.073 in 2024, and 0.119 vs 0.080 in 2025.
   - Early in 2025 it is about the same. So the LegiScan years help.
 
 ### 5.1 Subgroups
@@ -174,7 +176,7 @@ Calibration-in-the-large is the mean forecast minus the observed rate. It is com
 - **Carryovers:** only two carried-over bills were open at a checkpoint (2019 SB208 and SB944). Every other carryover in 2017-2025 died at the fall deadline before day 1 (D-24), so there is no meaningful carryover result.
 
 ## 6. The one-time 2026 test
-The 2026 session was scored once, on 2026-12-22 (D-06), with the configuration committed before the run (commit `ba19d8d`). The models were trained on 2016-2025 and scored on every bill open in 2026 at each checkpoint, on the primary target `enacted`. The rule for judging the result was written in D-06 before the command was built. Under it, the model **beats B3** at a checkpoint when the paired 95% intervals (1,000 companion-cluster resamples) of both differences, in Brier score and in log loss, are below 0. **Nothing was retuned after the test:** v1.0 uses the same configuration. Full tables: `reports/test_2026/summary.md`; reliability diagrams: `reports/test_2026/reliability_*.svg`.
+The 2026 session was scored once, on 2026-12-22 (D-06), with the configuration committed before the run (commit `ba19d8d`). This result belongs to that configuration as it was trained then, before the D-57 fix to the training rows (see the status note at the top); it was not rerun after the fix. The models were trained on 2016-2025 and scored on every bill open in 2026 at each checkpoint, on the primary target `enacted`. The rule for judging the result was written in D-06 before the command was built. Under it, the model **beats B3** at a checkpoint when the paired 95% intervals (1,000 companion-cluster resamples) of both differences, in Brier score and in log loss, are below 0. **Nothing was retuned after the test:** v1.0 uses the same configuration. Full tables: `reports/test_2026/summary.md`; reliability diagrams: `reports/test_2026/reliability_*.svg`.
 
 2026, like 2020, was a session under unified government (one party held the governorship and both chambers).
 
@@ -187,8 +189,8 @@ The 2026 session was scored once, on 2026-12-22 (D-06), with the configuration c
 
 - **What this says.** The staged model beats B3 at all four checkpoints, on both scores.
 - **Compared with the backtest.**
-  - At filing, at launch and on adjournment eve, its Brier score is better than its backtest mean: 0.2167 vs 0.2259, 0.2178 vs 0.2263, and 0.0415 vs 0.0522.
-  - **Crossover eve is worse than the backtest:** Brier 0.1136 against a backtest mean of 0.0948, and AUC 0.868 against 0.928. B3 scored about the same as in the backtest (0.1315 vs 0.1324), so the model's margin over B3 at crossover eve was much smaller in 2026. Its Brier skill vs B3 is 0.136 [0.091, 0.183], against 0.265 in the backtest.
+  - At filing, at launch and on adjournment eve, its Brier score is better than its backtest mean: 0.2167 vs 0.2258, 0.2178 vs 0.2262, and 0.0415 vs 0.0521 (backtest after the D-57 fix; before it, 0.2259, 0.2263 and 0.0522).
+  - **Crossover eve is worse than the backtest:** Brier 0.1136 against a backtest mean of 0.0948, and AUC 0.868 against 0.928. B3 scored about the same as in the backtest (0.1315 vs 0.1324), so the model's margin over B3 at crossover eve was much smaller in 2026. Its Brier skill vs B3 is 0.136 [0.091, 0.183], against 0.264 in the backtest.
 - **Calibration: where it is off.** Late in the session the model is **overconfident in the 80-90% bin**:
   - at crossover eve, 584 bills were forecast 0.862 on average, and 0.777 were enacted;
   - on adjournment eve, 84 bills were forecast 0.878, and 0.702 were enacted.
@@ -217,6 +219,7 @@ The 2026 session was scored once, on 2026-12-22 (D-06), with the configuration c
   - **Effect on the headline.** A factor group's effect is the forecast minus the forecast with that group's push removed from every remaining stage. It is measured before the published clip, so a bill at 99.5% still shows its factors.
   - **What the page shows.** The top three groups raising and the top three lowering the forecast, if they move it by 0.05 points or more. Correlated features count as one group, in 12 groups. The committee's record (which committee, and its past kill and no-vote rates) is one group; its current workload (open bills, and bills per day left before the deadline) is another, so a push from a crowded committee is not explained by the committee's kill rate.
   - **Sentences.** Each sentence states the bill's own values (for example, whether it is in a money committee), never a claim inferred from the direction of the effect.
+  - **Dated.** A sentence that depends on the day names the day its features are true for, the row's snapshot date: "As of Dec 15, it is not in a committee", "Recorded action on it in the 7 days to Dec 15: none". A forecast is read after that day (before the session, a bill's latest weekly row can be six days old), so "yet" or "at the moment" would be wrong. Facts fixed for the session (the chamber, the patron's party position, earlier sessions' records) carry no date. Each group in `model/explanations.yaml` is marked `dated`, and a test checks every sentence against it.
 - **The effects do not add up to the forecast.** The stages multiply, so removing two groups together is not the sum of removing each. The page says so.
 - **Global importance** (`reports/backtest/importance.md`, mean |log-odds push| on the 2025 fold):
   - P1: the subcommittee's recommendation and the patron's political position.
@@ -229,10 +232,10 @@ The 2026 session was scored once, on 2026-12-22 (D-06), with the configuration c
   - a vague fallback for "no subcommittee action";
   - a committee sentence that contradicted its direction;
   - a money-committee sentence inferred from the direction of the effect;
-  - a large push from committee workload explained by the committee's kill rate (2025 SB1296: now "Its committee has 123 bills open, including this one, with 1 day left before crossover", -39.5 points).
+  - a large push from committee workload explained by the committee's kill rate (2025 SB1296: now "As of Feb 3, its committee has 123 bills open, including this one, with 1 day left before crossover", -39.5 points).
 - **Known oddities left as they are.**
   - **Patron sentence.** Through the regime interactions, the same patron sentence ("belongs to the majority party ... does not share the governor's party") can raise one bill's forecast and lower another's. It is factual, and it is kept.
-  - **Missing votes.** "It has no recorded vote yet" can appear as a factor raising the forecast, because the models compare a bill with no vote against the average bill.
+  - **Missing votes.** "As of Dec 15, it had no recorded vote" can appear as a factor raising the forecast, because the models compare a bill with no vote against the average bill.
 
 ## 8. Limitations
 - **What the model cannot know.** Private negotiations, a governor's last-minute decision, floor amendments, and a member's change of mind are not in the data until they happen.
@@ -240,7 +243,7 @@ The 2026 session was scored once, on 2026-12-22 (D-06), with the configuration c
 - **Few sessions.** Ten training sessions, and only two (2020-2021) under unified government like 2027. Regime effects rest on little data, so their intervals are wide.
 - **Two data sources.** 2016-2022 come from LegiScan. The overlap check passed, but small differences in how each source records actions remain possible; fold results say which source graded them.
 - **Regime change.** In 2020, the first session under unified government, majority-party bills were under-forecast by 16-18 points (§5.1), and the staged model lost to B3 at filing, at launch and on adjournment eve (§5). 2021 did not repeat this. Only two training sessions (2020-2021) resemble 2027, so the political features rest on little data. This is disclosed, not modeled: no change was made for it.
-- **Calibration bins.** Some reliability bins are off by more than chance explains. In the backtest (§5): at filing, 20-40% forecasts run 3-4 points low and 50-60% about 4 points high; at launch, 10-40% forecasts run 3-6 points low; at crossover eve, 10-30% forecasts run 8-10 points high. In the 2026 test (§6) the model was overconfident in the 80-90% bin late in the session: 0.862 forecast vs 0.777 observed at crossover eve (584 bills), and 0.878 vs 0.702 on adjournment eve (84 bills). No calibrator is applied.
+- **Calibration bins.** Some reliability bins are off by more than chance explains. In the backtest (§5): at filing, 20-40% forecasts run 3-4 points low and 50-60% about 4 points high; at launch, 10-40% forecasts run 3-6 points low; at crossover eve, 10-30% forecasts run 8-9 points high. In the 2026 test (§6) the model was overconfident in the 80-90% bin late in the session: 0.862 forecast vs 0.777 observed at crossover eve (584 bills), and 0.878 vs 0.702 on adjournment eve (84 bills). No calibrator is applied.
 - **Companion bills.** Identical House and Senate bills usually share a fate. They are matched on title (D-42), and every interval resamples them together, but a match on title can miss companions whose titles differ.
 - **Selection optimism.** The configuration was chosen on the same folds that report its scores, and two rules were set after those scores were seen: the governor-stage rule (D-08) and the 0.0005 minimum gain for optional features (it changed only P4's logistic model, by 0.00001). The 2026 test (§6) is the unbiased estimate. It was better than the backtest mean at three checkpoints and worse at crossover eve.
 - **No nested selection.** A nested backtest, choosing each fold's configuration on earlier folds only, would measure that optimism. It was not run.
