@@ -30,7 +30,7 @@ export const STATE_TITLES: Record<StateName, string> = {
 
 export const STATES = Object.keys(STATE_TITLES) as StateName[];
 
-const resolved = { p_law: null, tier: null, p_law_change_24h: null, stage_probabilities: null, drivers: null, forecast_as_of: null, committee: null, next_hearing: null };
+const resolved = { committee_record: null, p_law: null, tier: null, p_law_change_24h: null, stage_probabilities: null, drivers: null, forecast_as_of: null, committee: null, next_hearing: null };
 
 export function stateFixture(base: BillDetail, state: StateName): BillDetail {
   const day = base.forecast_as_of ?? base.updated_at;
@@ -39,7 +39,13 @@ export function stateFixture(base: BillDetail, state: StateName): BillDetail {
     open: {},
     "open-collapsed-drivers": {},
     "open-baseline": { stage_probabilities: null, drivers: null, p_law_change_24h: 0.06 },
-    "open-carryover": { is_carryover: true, committee, next_hearing: { date: day, committee } },
+    "open-carryover": {
+      is_carryover: true,
+      committee,
+      next_hearing: { date: day, committee },
+      committee_record: { session_year: 2025, n_bills_referred: 521, kill_rate: 0.342, no_vote_death_rate: 0.175 },
+      companions: ["SB1"],
+    },
     "awaiting-crossover": {
       ...resolved,
       status: "awaiting_record",

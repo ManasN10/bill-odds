@@ -26,9 +26,15 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export async function generateMetadata(): Promise<Metadata> {
   const meta = await getMeta();
+  const description = `Probabilities that Virginia House and Senate bills of the ${meta.session_year} session become law.`;
   return {
+    metadataBase: new URL(meta.site.url),
     title: { default: meta.site.name, template: `%s · ${meta.site.name}` },
-    description: `Probabilities that Virginia House and Senate bills of the ${meta.session_year} session become law.`,
+    description,
+    openGraph: { siteName: meta.site.name, type: "website", locale: "en_US" },
+    twitter: { card: "summary_large_image" },
+    // A preview is never indexed (robots.ts says the same to crawlers).
+    robots: meta.preview ? { index: false, follow: false } : undefined,
   };
 }
 

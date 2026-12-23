@@ -1,8 +1,9 @@
 // Who is behind the bill and where it stands in the process. Party is text (D, R, I), never a
 // color. A co-patron from a different party than the chief patron is marked "other party",
 // because cross-party support is a fact readers ask about; the wording is the same either way.
+import Link from "next/link";
 import type { BillDetail } from "@/lib/contract";
-import { formatDate, patronText } from "@/lib/format";
+import { formatDate, formatPercent, patronText } from "@/lib/format";
 
 const ROLE: Record<BillDetail["patrons"][number]["role"], string> = {
   chief_patron: "Chief patron",
@@ -55,6 +56,7 @@ export function People({ bill }: { bill: BillDetail }) {
             <dt className="font-medium text-slate-600">In committee</dt>
             <dd>
               {bill.committee.chamber} {bill.committee.name}
+              {bill.committee_record && <CommitteeRecord record={bill.committee_record} />}
             </dd>
           </>
         )}
@@ -67,6 +69,23 @@ export function People({ bill }: { bill: BillDetail }) {
             </dd>
           </>
         )}
+        {bill.companions.length > 0 && (
+          <>
+            <dt className="font-medium text-slate-600">{bill.companions.length === 1 ? "Companion bill" : "Companion bills"}</dt>
+            <dd>
+              <BillLinks numbers={bill.companions} />
+              <p className="text-sm text-slate-600">Identical or companion bills usually share a fate.</p>
+            </dd>
+          </>
+        )}
+        {bill.outcome?.incorporated_into && (
+          <>
+            <dt className="font-medium text-slate-600">Merged into</dt>
+            <dd>
+              <BillLinks numbers={[bill.outcome.incorporated_into]} />
+            </dd>
+          </>
+        )}
         <dt className="font-medium text-slate-600">Latest action</dt>
         <dd className="num">{formatDate(bill.updated_at)}</dd>
       </dl>
@@ -76,5 +95,30 @@ export function People({ bill }: { bill: BillDetail }) {
         </a>
       </p>
     </section>
+  );
+}
+
+function BillLinks({ numbers }: { numbers: string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-3">
+      {numbers.map((n) => (
+        <li key={n}>
+          <Link className="font-medium underline" href={`/bill/${n}`}>
+            {n}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// The committee's record in the last session of the same length (mart_committee_bi).
+function CommitteeRecord({ record }: { record: NonNullable<BillDetail["committee_record"]> }) {
+  const pct = (x: number) => (x === 0 ? "0%" : formatPercent(x));
+  return (
+    <p className="mt-1 text-sm text-slate-600 num">
+      In {record.session_year}, {pct(record.kill_rate)} of the {record.n_bills_referred} bills sent to this committee died
+      there ({pct(record.no_vote_death_rate)} without a recorded vote).
+    </p>
   );
 }

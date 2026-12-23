@@ -36,6 +36,7 @@ export default async function StatePage({ params }: PageProps<"/preview/states/[
       </p>
       <BillView
         bill={stateFixture(base, name)}
+        contactEmail={meta.site.contact_email}
         placement={name === "open-collapsed-drivers" ? "collapsed_below" : "card_below_forecast"}
       />
     </div>

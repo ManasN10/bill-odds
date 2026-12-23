@@ -5,15 +5,19 @@ import { DEFAULT_DRIVERS_PLACEMENT, type DriversPlacement } from "@/lib/flags";
 import { formatTimestamp } from "@/lib/format";
 import { DriversCard } from "./Drivers";
 import { Hero } from "./Hero";
+import { OddsOverTime } from "./OddsOverTime";
 import { People } from "./People";
+import { ReportIssue } from "./ReportIssue";
 import { StageFunnel } from "./StageFunnel";
 import { Summaries } from "./Summaries";
 
 export function BillView({
   bill,
+  contactEmail,
   placement = DEFAULT_DRIVERS_PLACEMENT,
 }: {
   bill: BillDetail;
+  contactEmail: string;
   placement?: DriversPlacement;
 }) {
   return (
@@ -23,6 +27,7 @@ export function BillView({
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-8">
           <StageFunnel bill={bill} />
+          <OddsOverTime bill={bill} />
           {placement === "collapsed_below" && <DriversCard bill={bill} placement={placement} />}
           <Summaries bill={bill} />
         </div>
@@ -30,9 +35,12 @@ export function BillView({
           <People bill={bill} />
         </aside>
       </div>
-      <p className="text-sm text-slate-600">
-        Page data generated <span className="num">{formatTimestamp(bill.generated_at_utc)}</span>.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+        <p className="text-sm text-slate-600">
+          Page data generated <span className="num">{formatTimestamp(bill.generated_at_utc)}</span>.
+        </p>
+        <ReportIssue billNumber={bill.bill_number} contactEmail={contactEmail} />
+      </div>
     </article>
   );
 }

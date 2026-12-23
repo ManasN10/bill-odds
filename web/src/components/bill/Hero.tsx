@@ -2,6 +2,7 @@
 import type { BillDetail } from "@/lib/contract";
 import { awaitingText, formatDate, formatPercent, naturalFrequency, outcomeText } from "@/lib/format";
 import { ChangeBadge, TierBadge } from "../Forecast";
+import { FollowButton } from "./FollowButton";
 
 const OUTCOME_STYLE: Record<NonNullable<BillDetail["outcome"]>["status"], string> = {
   enacted: "bg-emerald-50 text-emerald-950 ring-emerald-200",
@@ -27,9 +28,12 @@ export function Hero({ bill }: { bill: BillDetail }) {
             </span>
           )}
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          {bill.bill_number}: {bill.title_short}
-        </h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+            {bill.bill_number}: {bill.title_short}
+          </h1>
+          {bill.outcome === null && <FollowButton billNumber={bill.bill_number} />}
+        </div>
       </div>
 
       <section aria-labelledby="forecast-heading" className="rounded-lg border border-slate-200 p-4 sm:p-5">

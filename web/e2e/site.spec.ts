@@ -1,7 +1,7 @@
 // Smoke tests of the built site with the data in web/public/data/ (published, or a preview).
 // Screenshots go to screenshots/<page>-<phone|desktop>.png for review at 390 and 1280 px.
 import { expect, test } from "@playwright/test";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const DATA = path.join(__dirname, "../public/data");
@@ -105,6 +105,60 @@ test("an unknown bill number is a 404", async ({ page }, info) => {
   const response = await page.goto("/bill/HB999999");
   expect(response?.status()).toBe(404);
   await page.screenshot({ path: `screenshots/404-${info.project.name}.png` });
+});
+
+test("odds over time: a summary, the chart after the text, and the same data as a table", async ({ page }, info) => {
+  // Prefer a bill with recorded actions on its line, so the markers are drawn too.
+  const open = index.bills.filter((b) => b.p_law !== null).map((b) => read(`bills/${b.bill_number}.json`));
+  const many =
+    open.find((b) => b.trajectory.length > 2 && b.events.some((e: { date: string }) => e.date >= b.trajectory[0].date)) ??
+    open.find((b) => b.trajectory.length > 2);
+  test.skip(!many, "no bill with several forecasts");
+  await page.goto(`/bill/${many!.bill_number}`);
+  const section = page.getByRole("region", { name: "Odds over time" });
+  await expect(section).toContainText(/^Odds over time\s*From \S+ on/);
+  await expect(section.locator("svg").first()).toBeVisible(); // Plot draws after load
+  await section.getByText("Forecasts and actions as a table").click();
+  await expect(section.getByRole("table")).toBeVisible();
+  await section.scrollIntoViewIfNeeded();
+  await section.screenshot({ path: `screenshots/odds-chart-${info.project.name}.png` });
+});
+
+test("follow says plainly that nothing is sent yet", async ({ page }, info) => {
+  await page.goto(`/bill/${openBill.bill_number}`);
+  await page.getByRole("button", { name: "Follow", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `Follow ${openBill.bill_number}` });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Email address").fill("reader@example.org");
+  await dialog.getByRole("button", { name: "Follow" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Email alerts are not available yet. Nothing was sent or stored.");
+  await page.screenshot({ path: `screenshots/follow-${info.project.name}.png` });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("a data issue can be reported by email until the form's endpoint exists", async ({ page }) => {
+  await page.goto(`/bill/${openBill.bill_number}`);
+  await page.getByRole("button", { name: "Report a data issue" }).click();
+  const dialog = page.getByRole("dialog", { name: "Report a data issue" });
+  await dialog.getByLabel("What is wrong").fill("The chief patron is listed wrong.");
+  await dialog.getByRole("button", { name: "Send report" }).click();
+  await expect(dialog.getByRole("link", { name: "Send it by email instead" })).toHaveAttribute(
+    "href",
+    new RegExp(`^mailto:.+subject=Data%20issue%3A%20${openBill.bill_number}&body=The%20chief`),
+  );
+});
+
+test("robots, sitemap and the shared-link image", async ({ request }) => {
+  const robots = await (await request.get("/robots.txt")).text();
+  if (meta.preview) expect(robots).toMatch(/Disallow: \/\s*$/m);
+  else expect(robots).toContain("Sitemap:");
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap.match(/<loc>/g)?.length).toBe(index.bills.length + 1);
+  const og = await request.get(`/bill/${openBill.bill_number}/opengraph-image`);
+  expect(og.status()).toBe(200);
+  expect(og.headers()["content-type"]).toBe("image/png");
+  writeFileSync(path.join(__dirname, "../screenshots/og-bill.png"), await og.body());
 });
 
 // Every bill-page state, from the preview-only states page.
