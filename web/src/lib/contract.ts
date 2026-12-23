@@ -11,10 +11,22 @@ const isoDate = z.iso.date(); // "2027-01-13": an Eastern calendar date, as LIS 
 const utcTime = z.iso.datetime(); // "2027-01-13T15:00:00Z"
 // An open bill's probability is strictly between 0 and 1: the model is never certain.
 const probability = z.number().gt(0).lt(1);
+// A change of a probability (0.059 = 5.9 points), either way.
+const change = z.number().gt(-1).lt(1);
 const party = z.enum(["D", "R", "I"]);
+const version = z.literal(2);
 const chamber = z.enum(["House", "Senate"]);
 
-export const billStatus = z.enum(["open", "enacted", "failed", "incorporated", "continued"]);
+// awaiting_record: a deadline passed and LIS has not yet recorded what happened. No probability,
+// and never "failed": an enrolled bill can become law without the governor's signature.
+export const billStatus = z.enum([
+  "open",
+  "awaiting_record",
+  "enacted",
+  "failed",
+  "incorporated",
+  "continued",
+]);
 export const tier = z.enum(["likely", "toss_up", "long_shot"]);
 
 export const indexRow = z.strictObject({
@@ -30,10 +42,11 @@ export const indexRow = z.strictObject({
   status: billStatus,
   is_carryover: z.boolean(),
   updated_at: isoDate,
+  p_law_change_24h: change.nullable(),
 });
 
 export const billIndex = z.strictObject({
-  schema_version: z.literal(1),
+  schema_version: version,
   generated_at_utc: utcTime,
   model_version: z.string(),
   session_code: z.string(),
@@ -41,10 +54,11 @@ export const billIndex = z.strictObject({
 });
 
 const committee = z.strictObject({ name: z.string(), chamber });
+const driver = z.strictObject({ group: z.string(), effect: change, text: z.string() });
 
 export const billDetail = z.strictObject({
   ...indexRow.shape,
-  schema_version: z.literal(1),
+  schema_version: version,
   model_version: z.string(),
   generated_at_utc: utcTime,
   title_full: z.string(),
@@ -62,9 +76,27 @@ export const billDetail = z.strictObject({
   ),
   committee: committee.nullable(),
   next_hearing: z.strictObject({ date: isoDate, committee }).nullable(),
-  stage_probabilities: z.null(), // reserved for a later phase
+  forecast_as_of: isoDate.nullable(),
+  // Conditional: p2 is the chance of passing the chamber once reported, and so on. A stage the
+  // bill has cleared is null. Null for the baseline, which has no stages.
+  stage_probabilities: z
+    .strictObject({
+      p1: probability.nullable(),
+      p2: probability.nullable(),
+      p3: probability.nullable(),
+      p4: probability.nullable(),
+    })
+    .nullable(),
   trajectory: z.array(z.strictObject({ date: isoDate, p_law: probability })),
-  drivers: z.array(z.string()).max(0), // reserved for a later phase
+  drivers: z
+    .strictObject({ up: z.array(driver).max(3), down: z.array(driver).max(3), note: z.string() })
+    .nullable(),
+  awaiting: z
+    .strictObject({
+      deadline: z.enum(["crossover", "committee", "adjournment", "enrollment", "governor"]),
+      deadline_date: isoDate,
+    })
+    .nullable(),
   outcome: z
     .strictObject({
       status: z.enum(["enacted", "failed", "incorporated", "continued"]),
@@ -79,7 +111,7 @@ export const billDetail = z.strictObject({
 const count = z.int().min(0);
 
 export const meta = z.strictObject({
-  schema_version: z.literal(1),
+  schema_version: version,
   generated_at_utc: utcTime,
   model_name: z.string(),
   model_version: z.string(),
@@ -95,21 +127,30 @@ export const meta = z.strictObject({
       status: z.enum(["official", "estimated", "verify"]),
     }),
   ),
+  session_clock: z.strictObject({
+    today: isoDate,
+    session_day: z.int(),
+    scheduled_length_days: z.int().gt(0),
+    days_to_crossover: z.int(),
+    days_to_adjournment: z.int(),
+  }),
   counts: z.strictObject({
     bills: count,
     open: count,
+    awaiting_record: count,
     enacted: count,
     failed: count,
     incorporated: count,
     continued: count,
   }),
+  preview: z.strictObject({ note: z.string(), as_of: isoDate }).nullable(),
   site: z.strictObject({ name: z.string(), owner_name: z.string(), contact_email: z.string() }),
   attribution: z.string(),
   source_url: z.string(),
 });
 
 export const status = z.strictObject({
-  schema_version: z.literal(1),
+  schema_version: version,
   generated_at_utc: utcTime,
   run_started_at_utc: utcTime,
   run_seconds: z.number().min(0),
@@ -126,11 +167,35 @@ export const status = z.strictObject({
   ),
 });
 
+const billRef = { bill_number: indexRow.shape.bill_number, title_short: z.string() };
+
+export const home = z.strictObject({
+  schema_version: version,
+  generated_at_utc: utcTime,
+  movers: z
+    .array(
+      z.strictObject({
+        ...billRef,
+        p_law: probability,
+        change_24h: change,
+        latest_action: z.strictObject({ date: isoDate, text: z.string() }).nullable(),
+      }),
+    )
+    .max(10),
+  docket_date: isoDate,
+  on_docket: z.array(z.strictObject({ ...billRef, committee, p_law: probability.nullable() })),
+  new_since: isoDate,
+  new_bills: z.array(
+    z.strictObject({ ...billRef, first_seen: isoDate, p_law: probability.nullable() }),
+  ),
+});
+
 export type IndexRow = z.infer<typeof indexRow>;
 export type BillIndex = z.infer<typeof billIndex>;
 export type BillDetail = z.infer<typeof billDetail>;
 export type Meta = z.infer<typeof meta>;
 export type Status = z.infer<typeof status>;
+export type Home = z.infer<typeof home>;
 
 // Schema file name in contracts/web/ -> zod schema. The contract test walks this map.
 export const CONTRACTS = {
@@ -138,4 +203,5 @@ export const CONTRACTS = {
   bills_index: billIndex,
   meta,
   status,
+  home,
 } as const;

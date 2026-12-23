@@ -23,7 +23,9 @@ import gen_web_contracts  # noqa: E402
 EXAMPLE_SCHEMA = {
     "bill_open": "bill",
     "bill_resolved": "bill",
+    "bill_awaiting": "bill",
     "bills_index": "bills_index",
+    "home": "home",
     "meta": "meta",
     "status": "status",
 }
@@ -77,6 +79,55 @@ def payloads(warehouse):
     return publish.build_payloads(warehouse, scored, now, now)
 
 
+def test_a_bill_is_in_exactly_one_state():
+    """Open with a forecast, awaiting its record with a deadline, or resolved with an outcome:
+    never a mix (the JSON Schema cannot say this; the model refuses it before any write)."""
+    ex = publish.CONTRACTS_DIR / "examples"
+    open_bill = json.loads((ex / "bill_open.json").read_text())
+    waiting = json.loads((ex / "bill_awaiting.json").read_text())
+    deadline = {"deadline": "crossover", "deadline_date": "2027-02-09"}
+    for broken in (
+        {**open_bill, "awaiting": deadline},  # a forecast and a passed deadline
+        {**open_bill, "status": "awaiting_record", "awaiting": deadline},  # still has p_law
+        {**waiting, "awaiting": None},  # awaiting, but no deadline named
+        {**waiting, "status": "failed"},  # "failed" with no outcome: never call it failed
+        {**waiting, "drivers": open_bill["drivers"]},  # reasons for a forecast it lacks
+    ):
+        with pytest.raises(ValidationError):
+            wc.BillDetail.model_validate(broken)
+
+
+@pytest.mark.parametrize(
+    ("stage", "today", "expected"),
+    [("origin_chamber", dt.date(2027, 2, 10), "crossover"),
+     ("second_chamber", dt.date(2027, 3, 1), "adjournment"),
+     ("conference", dt.date(2027, 3, 30), "enrollment"),
+     ("origin_chamber", dt.date(2027, 5, 8), None),  # outcomes settled: not passed
+     ("governor", dt.date(2027, 6, 1), "governor")],  # can still become law unsigned
+)  # fmt: skip
+def test_a_deadline_death_with_no_record_awaits_it(stage, today, expected):
+    b = {"resolution_reason": "deadline_passed", "death_stage": stage,
+         "resolution_date": dt.date(2027, 2, 9)}  # fmt: skip
+    got = publish.awaiting_record(b, today, settled=dt.date(2027, 5, 7))
+    assert (got.deadline if got else None) == expected
+
+
+def test_a_recorded_failure_is_not_awaiting_anything():
+    b = {"resolution_reason": "left_in_committee", "death_stage": "origin_chamber",
+         "resolution_date": dt.date(2027, 2, 9)}  # fmt: skip
+    assert publish.awaiting_record(b, dt.date(2027, 2, 10), settled=dt.date(2027, 5, 7)) is None
+
+
+def test_the_24_hour_change_needs_both_days():
+    d = dt.date(2027, 1, 20)
+    assert publish.change_24h([("2027-01-19", 0.30), ("2027-01-20", 0.36)], d) == pytest.approx(
+        0.06
+    )
+    # Before day 1 the forecasts are weekly: no change is called a 24-hour change.
+    assert publish.change_24h([("2027-01-13", 0.30), ("2027-01-20", 0.36)], d) is None
+    assert publish.change_24h([("2027-01-19", 0.30)], d) is None
+
+
 def test_every_in_scope_live_bill_gets_a_valid_page(payloads, warehouse):
     n = warehouse.execute(
         "SELECT count(*) FROM dim_bill WHERE session_code = ? AND is_in_scope",
@@ -84,6 +135,7 @@ def test_every_in_scope_live_bill_gets_a_valid_page(payloads, warehouse):
     ).fetchone()[0]
     index = payloads["bills/index.json"]
     assert len(index.bills) == n == sum(k.startswith("bills/") for k in payloads) - 1
+    assert "home.json" in payloads and payloads["meta.json"].preview is None
     checks = publish.validators()
     for rel, model in payloads.items():
         checks[publish.schema_name(rel)].validate(json.loads(publish.serialize(model)))
@@ -95,6 +147,8 @@ def test_resolved_bills_show_an_outcome_and_open_bills_a_probability(payloads):
             continue
         if model.status == "open":
             assert model.p_law is not None and model.outcome is None and model.trajectory
+        elif model.status == "awaiting_record":
+            assert model.p_law is None and model.awaiting is not None and model.outcome is None
         else:
             assert model.p_law is None and model.tier is None
             assert model.outcome is not None and model.outcome.status == model.status

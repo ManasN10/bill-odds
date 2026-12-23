@@ -9,7 +9,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from model import asof
+from model import asof, publish
 from model import matrix as mx
 from model import score_live as sl
 from model import splits as sp
@@ -298,12 +298,32 @@ def test_a_snapshot_is_never_overwritten(tmp_path):
         sl.write_candidate_snapshot(_snap(0.41), [], _meta(), t0, tmp_path)
 
 
-def test_the_web_tree_refuses_bills_the_contract_has_no_status_for(tmp_path):
-    snap = _snap(0.4)
-    snap[0]["status"] = "past_deadline"
-    with pytest.raises(NotImplementedError, match="no status"):
-        sl.write_candidate_web(None, snap, "20271", "candidate-test", dt.date(2027, 1, 20),
-                               dt.datetime(2027, 1, 21, tzinfo=UTC), tmp_path / "web")  # fmt: skip
+def test_a_bill_past_its_deadline_is_named_by_the_deadline_that_passed(warehouse):
+    """The scorer's "past_deadline" (open by the record, no row today) becomes "awaiting
+    official record" with the deadline the spine applied: on 2025 crossover day, a bill its own
+    chamber never passed is past crossover."""
+    crossover = warehouse.execute(
+        "SELECT crossover_date FROM dim_session WHERE session_code = '20251'"
+    ).fetchone()[0]
+    key = warehouse.execute(
+        """SELECT b.bill_key FROM dim_bill AS b WHERE b.session_code = '20251' AND b.is_in_scope
+           AND NOT EXISTS (SELECT 1 FROM fact_bill_event AS e WHERE e.bill_key = b.bill_key
+                           AND e.milestone IN ('M2', 'M3', 'M4') AND e.event_date <= ?)
+           ORDER BY b.bill_key LIMIT 1""", [crossover]).fetchone()[0]  # fmt: skip
+    got = publish.deadline_passed(warehouse, "20251", crossover, [key])
+    assert got[key].deadline == "crossover" and got[key].deadline_date == crossover
+
+
+def test_a_bill_the_rules_do_not_explain_stops_the_web_tree(warehouse):
+    """Fail loud (invariant 9): a past-deadline bill no deadline rule explains is a disagreement
+    between the scorer and the rules, never shown as awaiting a guessed deadline."""
+    day_1 = warehouse.execute(
+        "SELECT day_1 FROM dim_session WHERE session_code = '20251'"
+    ).fetchone()[0]
+    key = warehouse.execute("SELECT min(bill_key) FROM dim_bill WHERE session_code = '20251'"
+                            ).fetchone()[0]  # fmt: skip
+    with pytest.raises(ValueError, match="no rule applies"):
+        publish.deadline_passed(warehouse, "20251", day_1, [key])
 
 
 # ------------------------------------------------- one feature path (training/serving parity)

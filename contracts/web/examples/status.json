@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_at_utc": "2027-01-12T15:00:00Z",
   "run_started_at_utc": "2027-01-12T15:00:00Z",
   "run_seconds": 1.5,

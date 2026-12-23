@@ -6,6 +6,12 @@ The site reads four kinds of JSON from `web/public/data/`:
 - `status.json` (`Status`): freshness, the run time and the age of each LIS file.
 - `bills/index.json` (`BillIndex`): one short row per bill, for the home page.
 - `bills/{bill_number}.json` (`BillDetail`): everything one bill page shows.
+- `home.json` (`Home`): the home page's three lists (24-hour movers, today's dockets, new bills).
+
+**Version 2 (Phase 4, 2026-12-23).** Adds the `awaiting_record` status (D-56: past a deadline,
+not yet recorded by LIS, so no probability), the stage probabilities and dated drivers of the
+staged model, the 24-hour change, the session clock and the preview flag, and `home.json`. The
+baseline writes null for what it does not have; nothing it published changes meaning.
 
 **One source of truth.** These pydantic models are the contract. `scripts/gen_web_contracts.py`
 writes their JSON Schemas to `contracts/web/*.schema.json` (`--check` fails if a file is out of
@@ -24,15 +30,21 @@ import datetime as dt
 import math
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+Version = Literal[2]
 
 BillNumber = Annotated[str, Field(pattern=r"^(HB|SB)[1-9][0-9]*$")]
 # A forecast probability for an open bill: strictly between 0 and 1 (never certain).
 Probability = Annotated[float, Field(gt=0, lt=1)]
 Party = Literal["D", "R", "I"]
-BillStatus = Literal["open", "enacted", "failed", "incorporated", "continued"]
+# awaiting_record: a deadline has passed but LIS has not recorded what happened (D-56, owner
+# 2026-12-23). No probability is shown, and the bill is never called failed: an enrolled bill
+# the governor does not act on becomes law without a signature.
+BillStatus = Literal["open", "awaiting_record", "enacted", "failed", "incorporated", "continued"]
+# A change of a probability, in probability units (0.059 = 5.9 points); may be negative.
+Change = Annotated[float, Field(gt=-1, lt=1)]
 Tier = Literal["likely", "toss_up", "long_shot"]
 Chamber = Literal["House", "Senate"]
 
@@ -82,10 +94,14 @@ class IndexRow(Contract):
     status: BillStatus
     is_carryover: bool = Field(description="Continued from the 2026 session.")
     updated_at: dt.date = Field(description="Date of the bill's latest recorded action.")
+    p_law_change_24h: Change | None = Field(
+        description="p_law minus the forecast of the previous day; null when either is missing "
+        "(a new or resolved bill, or no forecast the day before: never a two-day change)."
+    )
 
 
 class BillIndex(Contract):
-    schema_version: Literal[1]
+    schema_version: Version
     generated_at_utc: dt.datetime
     model_version: str
     session_code: str
@@ -129,8 +145,40 @@ class Outcome(Contract):
     incorporated_into: str | None = Field(description="Surviving bill, if incorporated.")
 
 
+class StageProbabilities(Contract):
+    """The staged model's conditional probabilities (D-55). p1 = P(reported from its first
+    committee); p2 = P(passes its chamber of origin | reported); p3 = P(passes both chambers |
+    passed one); p4 = P(becomes law | passed both). A stage the bill has already cleared is null.
+    p_law is their product (each clipped to [0.005, 0.995] first)."""
+
+    p1: Probability | None
+    p2: Probability | None
+    p3: Probability | None
+    p4: Probability | None
+
+
+class Driver(Contract):
+    group: str = Field(description="Factor group in model/explanations.yaml, e.g. committee.")
+    effect: Change = Field(description="p_law minus p_law with this group's push removed.")
+    text: str = Field(description="Plain-English sentence; dated where it depends on the day.")
+
+
+class Drivers(Contract):
+    up: list[Driver] = Field(max_length=3, description="Largest pushes up, biggest first.")
+    down: list[Driver] = Field(max_length=3, description="Largest pushes down, biggest first.")
+    note: str = Field(description="The effects are approximate and do not add up.")
+
+
+class AwaitingRecord(Contract):
+    deadline: Literal["crossover", "committee", "adjournment", "enrollment", "governor"] = Field(
+        description="The deadline that passed: crossover, a committee deadline, adjournment, the "
+        "enrollment cut-off (D-57) or the governor's action deadline."
+    )
+    deadline_date: dt.date
+
+
 class BillDetail(IndexRow):
-    schema_version: Literal[1]
+    schema_version: Version
     model_version: str
     generated_at_utc: dt.datetime
     title_full: str = Field(description="Title as introduced.")
@@ -139,10 +187,38 @@ class BillDetail(IndexRow):
     patrons: list[Patron]
     committee: Committee | None = Field(description="Committee holding the bill now, if any.")
     next_hearing: Hearing | None
-    stage_probabilities: None = Field(description="Reserved: P(clear each stage); later phase.")
+    forecast_as_of: dt.date | None = Field(
+        description="The day the forecast's features are true for (before day 1, a bill's "
+        "latest weekly forecast day); null without a forecast."
+    )
+    stage_probabilities: StageProbabilities | None = Field(
+        description="Null without a forecast, and for a model with no stages (the baseline)."
+    )
     trajectory: list[TrajectoryPoint] = Field(description="Daily p_law on the bill's open days.")
-    drivers: list[str] = Field(max_length=0, description="Reserved: forecast explanations.")
-    outcome: Outcome | None = Field(description="Null while open.")
+    drivers: Drivers | None = Field(description="Null without a forecast or an explanation.")
+    awaiting: AwaitingRecord | None = Field(
+        description="Set exactly when status is awaiting_record."
+    )
+    outcome: Outcome | None = Field(description="Null while open or awaiting a record.")
+
+    @model_validator(mode="after")
+    def _one_state(self) -> BillDetail:
+        """Exactly one of: a forecast (open), a deadline awaiting its record, an outcome. The
+        JSON Schema cannot say this, so the writer checks it before any file is written."""
+        has = {"open": self.p_law is not None, "awaiting_record": self.awaiting is not None}
+        resolved = self.outcome is not None
+        if self.status == "open":
+            ok = has["open"] and not has["awaiting_record"] and not resolved
+        elif self.status == "awaiting_record":
+            ok = has["awaiting_record"] and self.p_law is None and not resolved
+        else:
+            ok = resolved and self.p_law is None and not has["awaiting_record"]
+            ok = ok and self.outcome.status == self.status
+        if not ok:
+            raise ValueError(f"{self.bill_number}: status {self.status} does not match its fields")
+        if self.p_law is None and (self.stage_probabilities or self.drivers):
+            raise ValueError(f"{self.bill_number}: stage probabilities or drivers without p_law")
+        return self
 
 
 # ---------------------------------------------------------------- meta.json
@@ -156,6 +232,7 @@ class CalendarDate(Contract):
 class Counts(Contract):
     bills: int = Field(ge=0)
     open: int = Field(ge=0)
+    awaiting_record: int = Field(ge=0)
     enacted: int = Field(ge=0)
     failed: int = Field(ge=0)
     incorporated: int = Field(ge=0)
@@ -170,8 +247,27 @@ class Site(Contract):
     contact_email: str
 
 
+class SessionClock(Contract):
+    """Where the session stands on `today`, the Eastern date the files were generated. Computed
+    once here (one definition per number); the site only formats it."""
+
+    today: dt.date
+    session_day: int = Field(description="1 on day 1; 0 or less before the session opens.")
+    scheduled_length_days: int = Field(gt=0, description="46 in odd years, 60 in even years.")
+    days_to_crossover: int = Field(description="Negative once crossover has passed.")
+    days_to_adjournment: int = Field(description="Negative once the session has adjourned.")
+
+
+class Preview(Contract):
+    """Set on data that is not published forecasts: a local dry run of a model that is not live
+    yet. The site shows `note` on every page."""
+
+    note: str
+    as_of: dt.date = Field(description="The day the preview's forecasts are as of.")
+
+
 class Meta(Contract):
-    schema_version: Literal[1]
+    schema_version: Version
     generated_at_utc: dt.datetime
     model_name: str
     model_version: str
@@ -180,7 +276,9 @@ class Meta(Contract):
     session_year: int
     data_through_date: dt.date = Field(description="Last day the event history covers (D-50).")
     calendar: list[CalendarDate]
+    session_clock: SessionClock
     counts: Counts
+    preview: Preview | None = Field(description="Null for published forecasts.")
     site: Site
     attribution: str
     source_url: str
@@ -196,7 +294,7 @@ class LisFile(Contract):
 
 
 class Status(Contract):
-    schema_version: Literal[1]
+    schema_version: Version
     generated_at_utc: dt.datetime
     run_started_at_utc: dt.datetime
     run_seconds: float = Field(ge=0)
@@ -205,10 +303,56 @@ class Status(Contract):
     lis_files: list[LisFile]
 
 
+# ---------------------------------------------------------------- home.json
+class LatestAction(Contract):
+    date: dt.date
+    text: str = Field(description="The LIS action text, as recorded.")
+
+
+class Mover(Contract):
+    bill_number: BillNumber
+    title_short: str
+    p_law: Probability
+    change_24h: Change
+    latest_action: LatestAction | None = Field(
+        description="The bill's most recent recorded action on or before the forecast day: "
+        "the event that most likely explains the move."
+    )
+
+
+class DocketItem(Contract):
+    bill_number: BillNumber
+    title_short: str
+    committee: Committee
+    p_law: Probability | None
+
+
+class NewBill(Contract):
+    bill_number: BillNumber
+    title_short: str
+    first_seen: dt.date = Field(description="Its first recorded action (filing).")
+    p_law: Probability | None
+
+
+class Home(Contract):
+    schema_version: Version
+    generated_at_utc: dt.datetime
+    movers: list[Mover] = Field(
+        max_length=10,
+        description="Open bills whose p_law moved 1 point or more in 24 hours, "
+        "biggest move first (ties by bill number).",
+    )
+    docket_date: dt.date = Field(description="The day of the dockets listed (session_clock.today).")
+    on_docket: list[DocketItem] = Field(description="Bills on a committee docket that day.")
+    new_since: dt.date = Field(description="New bills are those first seen on or after this day.")
+    new_bills: list[NewBill] = Field(description="Newest first, then by bill number.")
+
+
 # File name -> model, for the schema generator and the contract tests.
 SCHEMAS: dict[str, type[Contract]] = {
     "meta": Meta,
     "status": Status,
     "bills_index": BillIndex,
     "bill": BillDetail,
+    "home": Home,
 }

@@ -75,6 +75,18 @@ CALENDAR_LABELS = {
 # Summary stages in legislative order; the "latest" summary is the furthest along.
 SUMMARY_ORDER = {"introduced": 0, "passed_house": 1, "passed_senate": 1, "passed": 2}
 PATRON_ROLES = ("chief_patron", "chief_co_patron", "co_patron")
+# The label's death stage of a deadline death -> the deadline that ended it (label [7]: a bill
+# its own chamber has not passed dies at crossover, one only its own chamber passed at
+# adjournment, one both passed but never enrolled at the governor's deadline, D-57).
+DEATH_STAGE_DEADLINE = {"origin_chamber": "crossover", "second_chamber": "adjournment",
+                        "conference": "enrollment", "governor": "governor"}  # fmt: skip
+DRIVERS_NOTE = (
+    "Each effect is roughly how much this factor moves the chance on its own. The effects "
+    "overlap, so they do not add up to the forecast."
+)
+MOVER_MIN_CHANGE = 0.01  # a move under 1 point is noise on a page that shows whole percentages
+MOVERS_MAX = 10
+NEW_BILL_DAYS = 7
 
 log = logging.getLogger("model.publish")
 
@@ -93,12 +105,15 @@ def bill_rows(con: duckdb.DuckDBPyConnection, session_code: str, as_of: dt.date)
                coalesce(b.title_current, b.introduced_title),
                coalesce(b.introduced_title, b.title_current),
                m.person_name, m.party, b.is_carryover, coalesce(ev.last_date, b.introduction_date),
-               o.resolution_date, o.resolution_reason, o.chapter_number, o.incorporated_into
+               o.resolution_date, o.resolution_reason, o.chapter_number, o.incorporated_into,
+               o.death_stage, ev.last_text, coalesce(b.first_event_date, b.introduction_date)
         FROM dim_bill AS b
         JOIN label_bill_outcome AS o USING (bill_key)
         LEFT JOIN dim_member AS m
           ON m.session_code = b.session_code AND m.person_key = b.chief_patron_id
-        LEFT JOIN (SELECT bill_key, max(event_date) AS last_date FROM fact_bill_event
+        LEFT JOIN (SELECT bill_key, max(event_date) AS last_date,
+                          arg_max(raw_text, (event_date, event_seq)) AS last_text
+                   FROM fact_bill_event
                    WHERE session_code = ? AND event_date <= ? GROUP BY bill_key) AS ev
           USING (bill_key)
         WHERE b.session_code = ? AND b.is_in_scope
@@ -107,7 +122,8 @@ def bill_rows(con: duckdb.DuckDBPyConnection, session_code: str, as_of: dt.date)
     ).fetchall()
     keys = ("bill_number", "chamber", "title_short", "title_full", "patron_name", "patron_party",
             "is_carryover", "updated_at", "resolution_date", "resolution_reason",
-            "chapter_number", "incorporated_into")  # fmt: skip
+            "chapter_number", "incorporated_into", "death_stage", "last_action_text",
+            "first_seen")  # fmt: skip
     return {r[0]: dict(zip(keys, r[1:], strict=True)) for r in rows}
 
 
@@ -187,6 +203,121 @@ def next_hearings(
     }
 
 
+def session_dates(con: duckdb.DuckDBPyConnection, session_code: str) -> dict:
+    """The session's calendar from dim_session (the warehouse's copy of the session calendar)."""
+    cols = ("day_1", "crossover_date", "adjournment_date", "governor_action_deadline",
+            "final_outcomes_settled", "scheduled_length_days")  # fmt: skip
+    row = con.execute(f"SELECT {', '.join(cols)} FROM dim_session WHERE session_code = ?",
+                      [session_code]).fetchone()  # fmt: skip
+    return dict(zip(cols, row, strict=True))
+
+
+def deadline_passed(
+    con: duckdb.DuckDBPyConnection, session_code: str, as_of: dt.date, keys: list[str]
+) -> dict[str, wc.AwaitingRecord]:
+    """For bills the record still shows open but whose deadline has already passed as of
+    `as_of` (the scorer's "past_deadline", D-56): which deadline, by the spine's own rules
+    (spine_bill_day [5]), read from events dated on or before `as_of`. The first rule that
+    applies wins, in the spine's order: crossover, a committee deadline, the enrollment cut-off.
+    """
+    if not keys:
+        return {}
+    rows = con.execute(
+        """
+        WITH ev AS (
+            SELECT e.bill_key,
+                   min(e.event_date) FILTER (WHERE e.milestone IN ('M2', 'M3', 'M4')) AS origin,
+                   min(e.event_date) FILTER (WHERE e.event_type = 'passed_chamber'
+                                               AND e.chamber <> b.chamber_of_origin) AS second,
+                   min(e.event_date) FILTER (WHERE e.milestone IN ('M3', 'M4')) AS enrolled
+            FROM fact_bill_event AS e JOIN dim_bill AS b USING (bill_key)
+            WHERE e.session_code = ? AND e.event_date <= ? GROUP BY e.bill_key
+        ),
+        stay AS (
+            SELECT bill_key, arg_max_null(stage_deadline, (entry_date, entry_seq)) AS deadline,
+                   arg_max_null(exit_date, (entry_date, entry_seq)) AS exit_date,
+                   max(entry_date) AS entry_date
+            FROM fact_committee_stay WHERE session_code = ? AND entry_date <= ? GROUP BY bill_key
+        )
+        SELECT b.bill_key,
+               CASE
+                   WHEN ? >= s.crossover_date AND (ev.origin IS NULL) THEN 'crossover'
+                   WHEN st.deadline <= ? AND st.entry_date <= st.deadline
+                        AND (st.exit_date IS NULL OR st.exit_date > ?) THEN 'committee'
+                   WHEN ? >= s.governor_action_deadline AND ev.second IS NOT NULL
+                        AND ev.enrolled IS NULL THEN 'enrollment'
+               END AS kind,
+               s.crossover_date, st.deadline, s.governor_action_deadline
+        FROM dim_bill AS b JOIN dim_session AS s USING (session_code)
+        LEFT JOIN ev USING (bill_key) LEFT JOIN stay AS st USING (bill_key)
+        WHERE b.session_code = ? AND list_contains(?, b.bill_key)
+        """,
+        [session_code, as_of, session_code, as_of, as_of, as_of, as_of, as_of, session_code,
+         keys],
+    ).fetchall()  # fmt: skip
+    out = {}
+    for key, kind, crossover, stay_deadline, governor in rows:
+        if kind is None:  # the scorer and this rule disagree: stop rather than guess
+            raise ValueError(f"{key}: past its deadline for the scorer, but no rule applies")
+        day = {"crossover": crossover, "committee": stay_deadline, "enrollment": governor}[kind]
+        out[key] = wc.AwaitingRecord(deadline=kind, deadline_date=day)
+    return out
+
+
+def awaiting_record(b: dict, today: dt.date, settled: dt.date | None) -> wc.AwaitingRecord | None:
+    """A bill the label calls failed only because a deadline passed with no recorded action.
+
+    Shown as "awaiting official record" (owner, 2026-12-23), never as failed, until LIS records
+    what happened. History never records about 1-2% of these deaths (15-80 bills a session,
+    2016-2026), so outside the governor stage the status ends when outcomes settle, and the bill
+    then shows as not passed. At the governor stage it never ends here: an enrolled bill the
+    governor does not act on becomes law without a signature.
+    """
+    if b["resolution_reason"] != "deadline_passed":
+        return None
+    kind = DEATH_STAGE_DEADLINE[b["death_stage"]]
+    if kind != "governor" and settled is not None and today > settled:
+        return None
+    return wc.AwaitingRecord(deadline=kind, deadline_date=b["resolution_date"])
+
+
+def docket_on(
+    con: duckdb.DuckDBPyConnection, session_code: str, day: dt.date
+) -> list[tuple[str, wc.Committee]]:
+    """(bill_key, committee) for every bill on a committee or subcommittee docket on `day`."""
+    rows = con.execute(
+        """
+        SELECT d.bill_key, arg_min(c.committee_name, d.docket_no), arg_min(c.chamber, d.docket_no)
+        FROM fact_docket AS d
+        JOIN dim_committee AS c USING (session_code, committee_family_key)
+        WHERE d.session_code = ? AND d.meeting_date = ?
+        GROUP BY d.bill_key ORDER BY d.bill_key
+        """,
+        [session_code, day],
+    ).fetchall()
+    return [(k, wc.Committee(name=n, chamber=CHAMBERS[c])) for k, n, c in rows]
+
+
+def change_24h(trajectory: list, as_of: dt.date) -> float | None:
+    """Today's forecast minus yesterday's, both from the trajectory, or None when either day has
+    no forecast. Before day 1 the forecasts are weekly, so there is no 24-hour change; the site
+    never shows a longer change under that name."""
+    days = {dt.date.fromisoformat(d) if isinstance(d, str) else d: p for d, p in trajectory}
+    today, before = days.get(as_of), days.get(as_of - dt.timedelta(days=1))
+    return None if today is None or before is None else today - before
+
+
+def session_clock(dates: dict, today: dt.date) -> wc.SessionClock:
+    """Calendar days, as the spine counts session_day: day 1 is the opening day."""
+    return wc.SessionClock(
+        today=today,
+        session_day=(today - dates["day_1"]).days + 1,
+        scheduled_length_days=dates["scheduled_length_days"],
+        days_to_crossover=(dates["crossover_date"] - today).days,
+        days_to_adjournment=(dates["adjournment_date"] - today).days,
+    )
+
+
 def lis_files(session_code: str, now: dt.datetime, path: Path = MANIFEST_JSONL) -> list[wc.LisFile]:
     """Freshness of each LIS data file for the session, from the fetch manifest.
 
@@ -235,27 +366,50 @@ def calendar(session_code: str) -> list[wc.CalendarDate]:
 
 
 # ---------------------------------------------------------------- building
+def bill_sort_key(number: str) -> tuple[str, int]:
+    """HB2 before HB10: chamber prefix, then the number as a number."""
+    return number[:2], int(number[2:])
+
+
 def build_payloads(
     con: duckdb.DuckDBPyConnection,
     scores: dict,
     now: dt.datetime,
     run_started: dt.datetime,
+    preview: wc.Preview | None = None,
 ) -> dict[str, wc.Contract]:
-    """Every file of the site's data tree, as {relative path: model}."""
+    """Every file of the site's data tree, as {relative path: model}.
+
+    `scores["scores"]` holds one entry per bill: bill_key, status, current_stage, p_law and
+    trajectory. A staged model adds stage_probabilities ({"p1".."p4"}), drivers ({"up", "down"},
+    each a list of {group, effect, text}) and forecast_as_of; a bill the scorer found past its
+    deadline has status "past_deadline". The baseline has none of these, and its pages show
+    them as unknown (null).
+    """
     session_code, model_version = scores["session_code"], scores["model_version"]
     as_of = dt.date.fromisoformat(scores["as_of"])
+    today = eastern_date(now)
     info = bill_rows(con, session_code, as_of)
     pats = patrons(con, session_code)
     sums = summaries(con, session_code)
     comms = current_committees(con, session_code, as_of)
-    hearings = next_hearings(con, session_code, eastern_date(now))
+    hearings = next_hearings(con, session_code, today)
+    dates = session_dates(con, session_code)
+    stuck = [s["bill_key"] for s in scores["scores"] if s["status"] == "past_deadline"]
+    passed = deadline_passed(con, session_code, as_of, stuck)
 
     payloads: dict[str, wc.Contract] = {}
-    rows = []
+    rows, movers, new_bills = [], [], []
     for s in scores["scores"]:
         b = info[s["bill_key"]]
         status, p = s["status"], s["p_law"]
+        awaiting = passed.get(s["bill_key"])
+        if status == "failed":
+            awaiting = awaiting_record(b, today, dates["final_outcomes_settled"])
+        if awaiting is not None:
+            status, p = "awaiting_record", None
         stage = 4 if status == "enacted" else s["current_stage"]
+        change = change_24h(s["trajectory"], as_of) if p is not None else None
         row = wc.IndexRow(
             bill_number=b["bill_number"],
             title_short=b["title_short"],
@@ -269,10 +423,11 @@ def build_payloads(
             status=status,
             is_carryover=b["is_carryover"],
             updated_at=b["updated_at"],
+            p_law_change_24h=change,
         )
         rows.append(row)
         outcome = None
-        if status != "open":
+        if status not in ("open", "awaiting_record"):
             outcome = wc.Outcome(
                 status=status,
                 date=b["resolution_date"],
@@ -280,6 +435,8 @@ def build_payloads(
                 chapter_number=b["chapter_number"],
                 incorporated_into=b["incorporated_into"],
             )
+        forecast = p is not None
+        stage_p, drivers = s.get("stage_probabilities"), s.get("drivers")
         payloads[f"bills/{row.bill_number}.json"] = wc.BillDetail(
             **row.model_dump(),
             schema_version=wc.SCHEMA_VERSION,
@@ -291,11 +448,50 @@ def build_payloads(
             patrons=pats.get(s["bill_key"], []),
             committee=comms.get(s["bill_key"]) if status == "open" else None,
             next_hearing=hearings.get(s["bill_key"]) if status == "open" else None,
-            stage_probabilities=None,
+            forecast_as_of=s.get("forecast_as_of") if forecast else None,
+            stage_probabilities=wc.StageProbabilities(**stage_p) if forecast and stage_p else None,
             trajectory=[wc.TrajectoryPoint(date=d, p_law=v) for d, v in s["trajectory"]],
-            drivers=[],
+            drivers=(
+                wc.Drivers(up=drivers["up"], down=drivers["down"], note=DRIVERS_NOTE)
+                if forecast and drivers
+                else None
+            ),  # fmt: skip
+            awaiting=awaiting,
             outcome=outcome,
         )
+        last = b["last_action_text"]
+        if change is not None and abs(change) >= MOVER_MIN_CHANGE:
+            movers.append(wc.Mover(
+                bill_number=row.bill_number, title_short=row.title_short, p_law=p,
+                change_24h=change,
+                latest_action=(wc.LatestAction(date=b["updated_at"], text=last) if last
+                               else None)))  # fmt: skip
+        if b["first_seen"] and b["first_seen"] > as_of - dt.timedelta(days=NEW_BILL_DAYS):
+            new_bills.append(wc.NewBill(bill_number=row.bill_number, title_short=row.title_short,
+                                        first_seen=b["first_seen"], p_law=p))  # fmt: skip
+    by_key = {s["bill_key"]: r for s, r in zip(scores["scores"], rows, strict=True)}
+    payloads["home.json"] = wc.Home(
+        schema_version=wc.SCHEMA_VERSION,
+        generated_at_utc=now,
+        movers=sorted(movers, key=lambda m: (-abs(m.change_24h), bill_sort_key(m.bill_number)))[
+            :MOVERS_MAX
+        ],
+        docket_date=today,
+        on_docket=[
+            wc.DocketItem(
+                bill_number=by_key[k].bill_number,
+                title_short=by_key[k].title_short,
+                committee=c,
+                p_law=by_key[k].p_law,
+            )
+            for k, c in docket_on(con, session_code, today)
+            if k in by_key
+        ],  # fmt: skip
+        new_since=as_of - dt.timedelta(days=NEW_BILL_DAYS - 1),
+        new_bills=sorted(
+            new_bills, key=lambda n: (-n.first_seen.toordinal(), bill_sort_key(n.bill_number))
+        ),  # fmt: skip
+    )
     payloads["bills/index.json"] = wc.BillIndex(
         schema_version=wc.SCHEMA_VERSION,
         generated_at_utc=now,
@@ -315,7 +511,9 @@ def build_payloads(
         session_year=int(session_code[:4]),
         data_through_date=as_of,
         calendar=calendar(session_code),
+        session_clock=session_clock(dates, today),
         counts=wc.Counts(bills=len(rows), **counts),
+        preview=preview,
         site=wc.Site(
             name=site["site"]["name"],
             owner_name=site["site"]["owner_name"],
@@ -338,7 +536,12 @@ def build_payloads(
 
 def schema_name(rel_path: str) -> str:
     """Which contract a file of the tree follows."""
-    fixed = {"meta.json": "meta", "status.json": "status", "bills/index.json": "bills_index"}
+    fixed = {
+        "meta.json": "meta",
+        "status.json": "status",
+        "bills/index.json": "bills_index",
+        "home.json": "home",
+    }
     return fixed.get(rel_path, "bill")
 
 

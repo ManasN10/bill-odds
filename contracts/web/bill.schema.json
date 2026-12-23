@@ -1,5 +1,33 @@
 {
   "$defs": {
+    "AwaitingRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "deadline": {
+          "description": "The deadline that passed: crossover, a committee deadline, adjournment, the enrollment cut-off (D-57) or the governor's action deadline.",
+          "enum": [
+            "crossover",
+            "committee",
+            "adjournment",
+            "enrollment",
+            "governor"
+          ],
+          "title": "Deadline",
+          "type": "string"
+        },
+        "deadline_date": {
+          "format": "date",
+          "title": "Deadline Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "deadline",
+        "deadline_date"
+      ],
+      "title": "AwaitingRecord",
+      "type": "object"
+    },
     "Committee": {
       "additionalProperties": false,
       "properties": {
@@ -21,6 +49,70 @@
         "chamber"
       ],
       "title": "Committee",
+      "type": "object"
+    },
+    "Driver": {
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "description": "p_law minus p_law with this group's push removed.",
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": -1,
+          "title": "Effect",
+          "type": "number"
+        },
+        "group": {
+          "description": "Factor group in model/explanations.yaml, e.g. committee.",
+          "title": "Group",
+          "type": "string"
+        },
+        "text": {
+          "description": "Plain-English sentence; dated where it depends on the day.",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group",
+        "effect",
+        "text"
+      ],
+      "title": "Driver",
+      "type": "object"
+    },
+    "Drivers": {
+      "additionalProperties": false,
+      "properties": {
+        "down": {
+          "description": "Largest pushes down, biggest first.",
+          "items": {
+            "$ref": "#/$defs/Driver"
+          },
+          "maxItems": 3,
+          "title": "Down",
+          "type": "array"
+        },
+        "note": {
+          "description": "The effects are approximate and do not add up.",
+          "title": "Note",
+          "type": "string"
+        },
+        "up": {
+          "description": "Largest pushes up, biggest first.",
+          "items": {
+            "$ref": "#/$defs/Driver"
+          },
+          "maxItems": 3,
+          "title": "Up",
+          "type": "array"
+        }
+      },
+      "required": [
+        "up",
+        "down",
+        "note"
+      ],
+      "title": "Drivers",
       "type": "object"
     },
     "Hearing": {
@@ -142,6 +234,72 @@
       "title": "Patron",
       "type": "object"
     },
+    "StageProbabilities": {
+      "additionalProperties": false,
+      "description": "The staged model's conditional probabilities (D-55). p1 = P(reported from its first\ncommittee); p2 = P(passes its chamber of origin | reported); p3 = P(passes both chambers |\npassed one); p4 = P(becomes law | passed both). A stage the bill has already cleared is null.\np_law is their product (each clipped to [0.005, 0.995] first).",
+      "properties": {
+        "p1": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P1"
+        },
+        "p2": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P2"
+        },
+        "p3": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P3"
+        },
+        "p4": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P4"
+        }
+      },
+      "required": [
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "title": "StageProbabilities",
+      "type": "object"
+    },
     "Summaries": {
       "additionalProperties": false,
       "properties": {
@@ -203,6 +361,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "awaiting": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AwaitingRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Set exactly when status is awaiting_record."
+    },
     "bill_number": {
       "pattern": "^(HB|SB)[1-9][0-9]*$",
       "title": "Bill Number",
@@ -229,13 +398,28 @@
       "description": "Committee holding the bill now, if any."
     },
     "drivers": {
-      "description": "Reserved: forecast explanations.",
-      "items": {
-        "type": "string"
-      },
-      "maxItems": 0,
-      "title": "Drivers",
-      "type": "array"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Drivers"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null without a forecast or an explanation."
+    },
+    "forecast_as_of": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The day the forecast's features are true for (before day 1, a bill's latest weekly forecast day); null without a forecast.",
+      "title": "Forecast As Of"
     },
     "generated_at_utc": {
       "format": "date-time",
@@ -274,7 +458,7 @@
           "type": "null"
         }
       ],
-      "description": "Null while open."
+      "description": "Null while open or awaiting a record."
     },
     "p_law": {
       "anyOf": [
@@ -289,6 +473,20 @@
       ],
       "description": "P(becomes law); null once resolved.",
       "title": "P Law"
+    },
+    "p_law_change_24h": {
+      "anyOf": [
+        {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": -1,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "p_law minus the forecast of the previous day; null when either is missing (a new or resolved bill, or no forecast the day before: never a two-day change).",
+      "title": "P Law Change 24H"
     },
     "patron_name": {
       "anyOf": [
@@ -327,7 +525,7 @@
       "type": "array"
     },
     "schema_version": {
-      "const": 1,
+      "const": 2,
       "title": "Schema Version",
       "type": "integer"
     },
@@ -343,13 +541,20 @@
       "type": "string"
     },
     "stage_probabilities": {
-      "description": "Reserved: P(clear each stage); later phase.",
-      "title": "Stage Probabilities",
-      "type": "null"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StageProbabilities"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null without a forecast, and for a model with no stages (the baseline)."
     },
     "status": {
       "enum": [
         "open",
+        "awaiting_record",
         "enacted",
         "failed",
         "incorporated",
@@ -416,6 +621,7 @@
     "status",
     "is_carryover",
     "updated_at",
+    "p_law_change_24h",
     "schema_version",
     "model_version",
     "generated_at_utc",
@@ -425,9 +631,11 @@
     "patrons",
     "committee",
     "next_hearing",
+    "forecast_as_of",
     "stage_probabilities",
     "trajectory",
     "drivers",
+    "awaiting",
     "outcome"
   ],
   "title": "BillDetail",

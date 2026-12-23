@@ -11,7 +11,8 @@
   "status": "open",
   "is_carryover": false,
   "updated_at": "2027-01-12",
-  "schema_version": 1,
+  "p_law_change_24h": 0.05,
+  "schema_version": 2,
   "model_version": "example-v0",
   "generated_at_utc": "2027-01-12T15:00:00Z",
   "title_full": "An example full title.",
@@ -38,13 +39,36 @@
       "chamber": "House"
     }
   },
-  "stage_probabilities": null,
+  "forecast_as_of": "2027-01-12",
+  "stage_probabilities": {
+    "p1": null,
+    "p2": 0.9,
+    "p3": 0.85,
+    "p4": 0.93
+  },
   "trajectory": [
     {
       "date": "2027-01-12",
       "p_law": 0.71
     }
   ],
-  "drivers": [],
+  "drivers": {
+    "up": [
+      {
+        "group": "committee",
+        "effect": 0.08,
+        "text": "An example reason, as of Jan 12."
+      }
+    ],
+    "down": [
+      {
+        "group": "chamber",
+        "effect": -0.02,
+        "text": "Another example reason."
+      }
+    ],
+    "note": "Example note."
+  },
+  "awaiting": null,
   "outcome": null
 }

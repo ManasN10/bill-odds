@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_at_utc": "2027-01-12T15:00:00Z",
   "model_name": "example",
   "model_version": "example-v0",
@@ -18,13 +18,25 @@
       "status": "official"
     }
   ],
+  "session_clock": {
+    "today": "2027-01-12",
+    "session_day": 0,
+    "scheduled_length_days": 46,
+    "days_to_crossover": 28,
+    "days_to_adjournment": 46
+  },
   "counts": {
-    "bills": 2,
+    "bills": 3,
     "open": 1,
+    "awaiting_record": 1,
     "enacted": 1,
     "failed": 0,
     "incorporated": 0,
     "continued": 0
+  },
+  "preview": {
+    "note": "Example preview note.",
+    "as_of": "2027-01-12"
   },
   "site": {
     "name": "Example Site",

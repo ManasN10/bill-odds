@@ -1,0 +1,235 @@
+{
+  "$defs": {
+    "Committee": {
+      "additionalProperties": false,
+      "properties": {
+        "chamber": {
+          "enum": [
+            "House",
+            "Senate"
+          ],
+          "title": "Chamber",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "chamber"
+      ],
+      "title": "Committee",
+      "type": "object"
+    },
+    "DocketItem": {
+      "additionalProperties": false,
+      "properties": {
+        "bill_number": {
+          "pattern": "^(HB|SB)[1-9][0-9]*$",
+          "title": "Bill Number",
+          "type": "string"
+        },
+        "committee": {
+          "$ref": "#/$defs/Committee"
+        },
+        "p_law": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P Law"
+        },
+        "title_short": {
+          "title": "Title Short",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bill_number",
+        "title_short",
+        "committee",
+        "p_law"
+      ],
+      "title": "DocketItem",
+      "type": "object"
+    },
+    "LatestAction": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "text": {
+          "description": "The LIS action text, as recorded.",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "date",
+        "text"
+      ],
+      "title": "LatestAction",
+      "type": "object"
+    },
+    "Mover": {
+      "additionalProperties": false,
+      "properties": {
+        "bill_number": {
+          "pattern": "^(HB|SB)[1-9][0-9]*$",
+          "title": "Bill Number",
+          "type": "string"
+        },
+        "change_24h": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": -1,
+          "title": "Change 24H",
+          "type": "number"
+        },
+        "latest_action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LatestAction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The bill's most recent recorded action on or before the forecast day: the event that most likely explains the move."
+        },
+        "p_law": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "P Law",
+          "type": "number"
+        },
+        "title_short": {
+          "title": "Title Short",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bill_number",
+        "title_short",
+        "p_law",
+        "change_24h",
+        "latest_action"
+      ],
+      "title": "Mover",
+      "type": "object"
+    },
+    "NewBill": {
+      "additionalProperties": false,
+      "properties": {
+        "bill_number": {
+          "pattern": "^(HB|SB)[1-9][0-9]*$",
+          "title": "Bill Number",
+          "type": "string"
+        },
+        "first_seen": {
+          "description": "Its first recorded action (filing).",
+          "format": "date",
+          "title": "First Seen",
+          "type": "string"
+        },
+        "p_law": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P Law"
+        },
+        "title_short": {
+          "title": "Title Short",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bill_number",
+        "title_short",
+        "first_seen",
+        "p_law"
+      ],
+      "title": "NewBill",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "docket_date": {
+      "description": "The day of the dockets listed (session_clock.today).",
+      "format": "date",
+      "title": "Docket Date",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "movers": {
+      "description": "Open bills whose p_law moved 1 point or more in 24 hours, biggest move first (ties by bill number).",
+      "items": {
+        "$ref": "#/$defs/Mover"
+      },
+      "maxItems": 10,
+      "title": "Movers",
+      "type": "array"
+    },
+    "new_bills": {
+      "description": "Newest first, then by bill number.",
+      "items": {
+        "$ref": "#/$defs/NewBill"
+      },
+      "title": "New Bills",
+      "type": "array"
+    },
+    "new_since": {
+      "description": "New bills are those first seen on or after this day.",
+      "format": "date",
+      "title": "New Since",
+      "type": "string"
+    },
+    "on_docket": {
+      "description": "Bills on a committee docket that day.",
+      "items": {
+        "$ref": "#/$defs/DocketItem"
+      },
+      "title": "On Docket",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "movers",
+    "docket_date",
+    "on_docket",
+    "new_since",
+    "new_bills"
+  ],
+  "title": "Home",
+  "type": "object"
+}

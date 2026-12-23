@@ -1,0 +1,41 @@
+{
+  "bill_number": "HB3",
+  "title_short": "A third example.",
+  "chamber": "House",
+  "patron_name": "Example Patron",
+  "patron_party": "I",
+  "stage": 3,
+  "stage_label": "Passed both chambers",
+  "p_law": null,
+  "tier": null,
+  "status": "awaiting_record",
+  "is_carryover": false,
+  "updated_at": "2027-01-12",
+  "p_law_change_24h": null,
+  "schema_version": 2,
+  "model_version": "example-v0",
+  "generated_at_utc": "2027-01-12T15:00:00Z",
+  "title_full": "A third example.",
+  "lis_url": "https://lis.virginia.gov/bill-details/20271/HB3",
+  "summaries": {
+    "introduced": null,
+    "latest": null
+  },
+  "patrons": [],
+  "committee": null,
+  "next_hearing": null,
+  "forecast_as_of": null,
+  "stage_probabilities": null,
+  "trajectory": [
+    {
+      "date": "2027-01-12",
+      "p_law": 0.9
+    }
+  ],
+  "drivers": null,
+  "awaiting": {
+    "deadline": "governor",
+    "deadline_date": "2027-01-12"
+  },
+  "outcome": null
+}

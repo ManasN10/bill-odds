@@ -39,8 +39,10 @@ def render(name: str) -> str:
 
 
 def examples() -> dict[str, wc.Contract]:
-    """Synthetic payloads covering every branch: an open bill and a resolved one, null and
-    non-null optional fields. Fixed values, so the files are byte-stable."""
+    """Synthetic payloads covering every branch: an open bill with stage probabilities and
+    drivers, a resolved one, one awaiting its official record, null and non-null optional
+    fields. Fixed values, so the files are byte-stable."""
+    v = wc.SCHEMA_VERSION
     now = dt.datetime(2027, 1, 12, 15, 0, tzinfo=dt.UTC)
     day = dt.date(2027, 1, 12)
     committee = wc.Committee(name="Example Committee", chamber="House")
@@ -48,43 +50,97 @@ def examples() -> dict[str, wc.Contract]:
         bill_number="HB1", title_short="Example short title.", chamber="House",
         patron_name="Example Patron", patron_party="I", stage=1,
         stage_label=wc.STAGE_LABELS[1], p_law=0.71, tier=wc.tier(0.71), status="open",
-        is_carryover=False, updated_at=day,
+        is_carryover=False, updated_at=day, p_law_change_24h=0.05,
     )  # fmt: skip
     done_row = wc.IndexRow(
         bill_number="SB2", title_short="Another example.", chamber="Senate", patron_name=None,
         patron_party=None, stage=4, stage_label=wc.STAGE_LABELS[4], p_law=None, tier=None,
-        status="enacted", is_carryover=True, updated_at=day,
+        status="enacted", is_carryover=True, updated_at=day, p_law_change_24h=None,
     )  # fmt: skip
-    common = {"schema_version": 1, "model_version": "example-v0", "generated_at_utc": now}
+    wait_row = wc.IndexRow(
+        bill_number="HB3", title_short="A third example.", chamber="House",
+        patron_name="Example Patron", patron_party="I", stage=3, stage_label=wc.STAGE_LABELS[3],
+        p_law=None, tier=None, status="awaiting_record", is_carryover=False, updated_at=day,
+        p_law_change_24h=None,
+    )  # fmt: skip
+    common = {"schema_version": v, "model_version": "example-v0", "generated_at_utc": now}
     bill_open = wc.BillDetail(
         **open_row.model_dump(), **common, title_full="An example full title.",
         lis_url="https://lis.virginia.gov/bill-details/20271/HB1",
         summaries=wc.Summaries(introduced="Example summary.", latest="Example summary."),
         patrons=[wc.Patron(name="Example Patron", party="I", role="chief_patron")],
         committee=committee, next_hearing=wc.Hearing(date=day, committee=committee),
-        stage_probabilities=None,
-        trajectory=[wc.TrajectoryPoint(date=day, p_law=0.71)], drivers=[], outcome=None,
+        forecast_as_of=day,
+        stage_probabilities=wc.StageProbabilities(p1=None, p2=0.9, p3=0.85, p4=0.93),
+        trajectory=[wc.TrajectoryPoint(date=day, p_law=0.71)],
+        drivers=wc.Drivers(
+            up=[wc.Driver(group="committee", effect=0.08, text="An example reason, as of Jan 12.")],
+            down=[wc.Driver(group="chamber", effect=-0.02, text="Another example reason.")],
+            note="Example note.",
+        ),
+        awaiting=None, outcome=None,
     )  # fmt: skip
     bill_done = wc.BillDetail(
         **done_row.model_dump(), **common, title_full="Another example.",
         lis_url="https://lis.virginia.gov/bill-details/20271/SB2",
         summaries=wc.Summaries(introduced=None, latest=None), patrons=[], committee=None,
-        next_hearing=None, stage_probabilities=None, trajectory=[], drivers=[],
+        next_hearing=None, forecast_as_of=None, stage_probabilities=None, trajectory=[],
+        drivers=None, awaiting=None,
         outcome=wc.Outcome(status="enacted", date=day, reason="governor_approved",
                            chapter_number=1, incorporated_into=None),
+    )  # fmt: skip
+    bill_wait = wc.BillDetail(
+        **wait_row.model_dump(), **common, title_full="A third example.",
+        lis_url="https://lis.virginia.gov/bill-details/20271/HB3",
+        summaries=wc.Summaries(introduced=None, latest=None), patrons=[], committee=None,
+        next_hearing=None, forecast_as_of=None, stage_probabilities=None,
+        trajectory=[wc.TrajectoryPoint(date=day, p_law=0.9)], drivers=None,
+        awaiting=wc.AwaitingRecord(deadline="governor", deadline_date=day), outcome=None,
     )  # fmt: skip
     return {
         "bill_open": bill_open,
         "bill_resolved": bill_done,
+        "bill_awaiting": bill_wait,
         "bills_index": wc.BillIndex(
-            schema_version=1,
+            schema_version=v,
             generated_at_utc=now,
             model_version="example-v0",
             session_code="20271",
-            bills=[open_row, done_row],
+            bills=[open_row, done_row, wait_row],
+        ),  # fmt: skip
+        "home": wc.Home(
+            schema_version=v,
+            generated_at_utc=now,
+            movers=[
+                wc.Mover(
+                    bill_number="HB1",
+                    title_short="Example short title.",
+                    p_law=0.71,
+                    change_24h=0.05,
+                    latest_action=wc.LatestAction(date=day, text="Example action."),
+                )
+            ],
+            docket_date=day,
+            on_docket=[
+                wc.DocketItem(
+                    bill_number="HB1",
+                    title_short="Example short title.",
+                    committee=committee,
+                    p_law=0.71,
+                )
+            ],
+            new_since=day,
+            new_bills=[
+                wc.NewBill(
+                    bill_number="HB1",
+                    title_short="Example short title.",
+                    first_seen=day,
+                    p_law=None,
+                )
+            ],
         ),  # fmt: skip
         "meta": wc.Meta(
-            schema_version=1,
+            schema_version=v,
             generated_at_utc=now,
             model_name="example",
             model_version="example-v0",
@@ -95,7 +151,17 @@ def examples() -> dict[str, wc.Contract]:
             calendar=[
                 wc.CalendarDate(key="day_1", label="Session opens", date=day, status="official")
             ],
-            counts=wc.Counts(bills=2, open=1, enacted=1, failed=0, incorporated=0, continued=0),
+            session_clock=wc.SessionClock(
+                today=day,
+                session_day=0,
+                scheduled_length_days=46,
+                days_to_crossover=28,
+                days_to_adjournment=46,
+            ),
+            counts=wc.Counts(
+                bills=3, open=1, awaiting_record=1, enacted=1, failed=0, incorporated=0, continued=0
+            ),
+            preview=wc.Preview(note="Example preview note.", as_of=day),
             site=wc.Site(
                 name="Example Site", owner_name="Example Owner", contact_email="owner@example.org"
             ),
@@ -103,7 +169,7 @@ def examples() -> dict[str, wc.Contract]:
             source_url="https://lis.virginia.gov/data-files",
         ),  # fmt: skip
         "status": wc.Status(
-            schema_version=1,
+            schema_version=v,
             generated_at_utc=now,
             run_started_at_utc=now,
             run_seconds=1.5,

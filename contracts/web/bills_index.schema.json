@@ -36,6 +36,20 @@
           "description": "P(becomes law); null once resolved.",
           "title": "P Law"
         },
+        "p_law_change_24h": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": -1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "p_law minus the forecast of the previous day; null when either is missing (a new or resolved bill, or no forecast the day before: never a two-day change).",
+          "title": "P Law Change 24H"
+        },
         "patron_name": {
           "anyOf": [
             {
@@ -79,6 +93,7 @@
         "status": {
           "enum": [
             "open",
+            "awaiting_record",
             "enacted",
             "failed",
             "incorporated",
@@ -128,7 +143,8 @@
         "tier",
         "status",
         "is_carryover",
-        "updated_at"
+        "updated_at",
+        "p_law_change_24h"
       ],
       "title": "IndexRow",
       "type": "object"
@@ -154,7 +170,7 @@
       "type": "string"
     },
     "schema_version": {
-      "const": 1,
+      "const": 2,
       "title": "Schema Version",
       "type": "integer"
     },

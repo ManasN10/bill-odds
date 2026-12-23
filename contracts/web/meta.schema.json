@@ -39,6 +39,11 @@
     "Counts": {
       "additionalProperties": false,
       "properties": {
+        "awaiting_record": {
+          "minimum": 0,
+          "title": "Awaiting Record",
+          "type": "integer"
+        },
         "bills": {
           "minimum": 0,
           "title": "Bills",
@@ -73,12 +78,76 @@
       "required": [
         "bills",
         "open",
+        "awaiting_record",
         "enacted",
         "failed",
         "incorporated",
         "continued"
       ],
       "title": "Counts",
+      "type": "object"
+    },
+    "Preview": {
+      "additionalProperties": false,
+      "description": "Set on data that is not published forecasts: a local dry run of a model that is not live\nyet. The site shows `note` on every page.",
+      "properties": {
+        "as_of": {
+          "description": "The day the preview's forecasts are as of.",
+          "format": "date",
+          "title": "As Of",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "note",
+        "as_of"
+      ],
+      "title": "Preview",
+      "type": "object"
+    },
+    "SessionClock": {
+      "additionalProperties": false,
+      "description": "Where the session stands on `today`, the Eastern date the files were generated. Computed\nonce here (one definition per number); the site only formats it.",
+      "properties": {
+        "days_to_adjournment": {
+          "description": "Negative once the session has adjourned.",
+          "title": "Days To Adjournment",
+          "type": "integer"
+        },
+        "days_to_crossover": {
+          "description": "Negative once crossover has passed.",
+          "title": "Days To Crossover",
+          "type": "integer"
+        },
+        "scheduled_length_days": {
+          "description": "46 in odd years, 60 in even years.",
+          "exclusiveMinimum": 0,
+          "title": "Scheduled Length Days",
+          "type": "integer"
+        },
+        "session_day": {
+          "description": "1 on day 1; 0 or less before the session opens.",
+          "title": "Session Day",
+          "type": "integer"
+        },
+        "today": {
+          "format": "date",
+          "title": "Today",
+          "type": "string"
+        }
+      },
+      "required": [
+        "today",
+        "session_day",
+        "scheduled_length_days",
+        "days_to_crossover",
+        "days_to_adjournment"
+      ],
+      "title": "SessionClock",
       "type": "object"
     },
     "Site": {
@@ -143,10 +212,24 @@
       "title": "Model Version",
       "type": "string"
     },
+    "preview": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Preview"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null for published forecasts."
+    },
     "schema_version": {
-      "const": 1,
+      "const": 2,
       "title": "Schema Version",
       "type": "integer"
+    },
+    "session_clock": {
+      "$ref": "#/$defs/SessionClock"
     },
     "session_code": {
       "title": "Session Code",
@@ -182,7 +265,9 @@
     "session_year",
     "data_through_date",
     "calendar",
+    "session_clock",
     "counts",
+    "preview",
     "site",
     "attribution",
     "source_url"

@@ -91,7 +91,9 @@ it("notices a date field loosened to a plain string", () => {
 const EXAMPLES = {
   bill_open: CONTRACTS.bill,
   bill_resolved: CONTRACTS.bill,
+  bill_awaiting: CONTRACTS.bill,
   bills_index: CONTRACTS.bills_index,
+  home: CONTRACTS.home,
   meta: CONTRACTS.meta,
   status: CONTRACTS.status,
 } as const;

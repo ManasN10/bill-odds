@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_at_utc": "2027-01-12T15:00:00Z",
   "model_version": "example-v0",
   "session_code": "20271",
@@ -16,7 +16,8 @@
       "tier": "likely",
       "status": "open",
       "is_carryover": false,
-      "updated_at": "2027-01-12"
+      "updated_at": "2027-01-12",
+      "p_law_change_24h": 0.05
     },
     {
       "bill_number": "SB2",
@@ -30,7 +31,23 @@
       "tier": null,
       "status": "enacted",
       "is_carryover": true,
-      "updated_at": "2027-01-12"
+      "updated_at": "2027-01-12",
+      "p_law_change_24h": null
+    },
+    {
+      "bill_number": "HB3",
+      "title_short": "A third example.",
+      "chamber": "House",
+      "patron_name": "Example Patron",
+      "patron_party": "I",
+      "stage": 3,
+      "stage_label": "Passed both chambers",
+      "p_law": null,
+      "tier": null,
+      "status": "awaiting_record",
+      "is_carryover": false,
+      "updated_at": "2027-01-12",
+      "p_law_change_24h": null
     }
   ]
 }

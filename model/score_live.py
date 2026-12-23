@@ -34,8 +34,10 @@ Phase 5, when CI writes the real snapshots (invariant 5: local runs never touch 
 4. **Model**: `explain.fit_chain` with the committed configuration, fitted on 2016-2025 with
    the test fold's weights: the model the one-time 2026 test scored (owner, 2026-12-22).
 5. **Outputs** in data/_local/live/: a snapshot (forecasts.csv.gz and a hash-chained
-   manifest), stage probabilities and drivers (stage_drivers.json, beside the snapshot; the web
-   contract keeps them reserved for now), and the web data tree (web/data/).
+   manifest), stage probabilities and drivers (stage_drivers.json, beside the snapshot), and
+   the web data tree (web/data/, contract v2: the same stage probabilities and drivers, a bill
+   past its deadline as "awaiting official record"). The tree is marked as a preview, so the
+   site labels it on every page; `scripts/preview_web_data.py` copies it into web/public/data.
 """
 
 from __future__ import annotations
@@ -459,30 +461,51 @@ def write_candidate_snapshot(
     return final
 
 
+PREVIEW_NOTE = (
+    "Preview: forecasts from the staged model, which is not live yet. A local dry run, as of "
+    "{as_of}; the published forecasts are the baseline's."
+)
+
+
 def write_candidate_web(
     con,
     snapshot: list[dict],
+    details: list[dict],
     session_code: str,
     model_version: str,
     as_of: date,
     now: dt.datetime,
     target: Path = LIVE_WEB,
 ) -> None:
-    """The web data tree for the candidate, under the unchanged contract, in data/_local."""
-    from model import publish
+    """The web data tree for the candidate (contract v2), in data/_local, marked as a preview.
 
-    stuck = [r["bill_key"] for r in snapshot if r["status"] == "past_deadline"]
-    if stuck:
-        raise NotImplementedError(
-            f"{len(stuck)} bills are past a deadline with no LIS record yet ({stuck[:3]}...); "
-            "the web contract has no status for them (open item for Phase 4/5)"
-        )
-    scores = {"model": "candidate", "session_code": session_code, "model_version": model_version,
-              "as_of": as_of.isoformat(),
-              "scores": [{"bill_key": r["bill_key"], "status": r["status"],
-                          "current_stage": r["current_stage"] or 0, "p_law": r["p_law"],
-                          "trajectory": r["trajectory"]} for r in snapshot]}  # fmt: skip
-    payloads = publish.build_payloads(con, scores, now, now)
+    A bill the scorer found past its deadline keeps status "past_deadline"; publish turns it
+    into "awaiting official record" with the deadline that passed. A bill without a forecast
+    gets its stage from its events (stage_as_of), as the baseline does.
+    """
+    from model import publish
+    from model import web_contract as wc
+
+    stages = stage_as_of(con, session_code, as_of)
+    by_key = {d["bill_key"]: d for d in details}
+    scores = []
+    for r in snapshot:
+        d = by_key.get(r["bill_key"])
+        s = {"bill_key": r["bill_key"], "status": r["status"],
+             "current_stage": (r["current_stage"] if r["current_stage"] is not None
+                               else stages.get(r["bill_key"], 0)),
+             "p_law": r["p_law"], "trajectory": r["trajectory"]}  # fmt: skip
+        if d is not None:
+            s["forecast_as_of"] = d["features_as_of"]
+            s["stage_probabilities"] = d["stage_probabilities"]
+            s["drivers"] = {"up": d["up"], "down": d["down"]}
+        scores.append(s)
+    payload = {"model": "candidate", "session_code": session_code,
+               "model_version": model_version, "as_of": as_of.isoformat(),
+               "scores": scores}  # fmt: skip
+    preview = wc.Preview(note=PREVIEW_NOTE.format(as_of=f"{as_of:%b} {as_of.day}, {as_of.year}"),
+                         as_of=as_of)  # fmt: skip
+    payloads = publish.build_payloads(con, payload, now, now, preview=preview)
     publish.write_tree(payloads, target)
 
 
@@ -517,7 +540,7 @@ def run_candidate(override: date | None, dry_run: bool, now: dt.datetime | None 
         snaps, web = ((OVERRIDE_DIR / "snapshots", OVERRIDE_DIR / "web" / "data") if a.override
                       else (LIVE_SNAPSHOTS, LIVE_WEB))  # fmt: skip
         # The web tree first: it validates every payload, so a failure leaves no snapshot.
-        write_candidate_web(con, snapshot, session_code, model_version, a.as_of, now, web)
+        write_candidate_web(con, snapshot, details, session_code, model_version, a.as_of, now, web)
         out = write_candidate_snapshot(snapshot, details, meta, now, snaps)
     n_open = sum(r["p_law"] is not None for r in snapshot)
     log.info("event=candidate_scored as_of=%s override=%s bills=%d scored=%d "
