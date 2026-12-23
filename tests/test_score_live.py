@@ -331,34 +331,43 @@ def test_the_live_reader_refuses_the_test_session(warehouse):
     # 2025 crossover day, in session
     (dt.date(2025, 2, 4), 1069),
     # Sunday Mar 2, after adjournment: its last action was on Friday Feb 28, the D-50 case of
-    # History whose newest event is two days old. Fails today: bills that passed both chambers
-    # but whose enrollment LIS records after adjournment are failed by the as-of label (D-57).
-    pytest.param(dt.date(2025, 3, 2), 915, marks=pytest.mark.xfail(strict=True, reason="D-57")),
-], ids=["crossover", "two_days_after_last_event"])  # fmt: skip
+    # History whose newest event is two days old. Hundreds of bills had passed both chambers
+    # and waited for LIS to record their enrollment (Mar 7); they stay open (D-57, option b).
+    (dt.date(2025, 3, 2), 915),
+    # An even-year session, a week after adjournment (Mar 9): LIS recorded its enrollments on
+    # Mar 25, the longest wait in 2016-2025 (D-57).
+    (dt.date(2024, 3, 16), 950),
+    # 2021: the regular session ran on as Special Session I, which ended on Mar 1; LIS recorded
+    # the first enrollments after it on Mar 9. The special-session rule must not date the
+    # deaths of bills that passed both chambers before the enrollment cut-off (D-57, audit).
+    (dt.date(2021, 3, 5), 515),
+], ids=["crossover", "two_days_after_last_event", "even_year_week_after_adjournment",
+        "special_session_before_enrollment"])  # fmt: skip
 def test_a_live_build_as_of_a_day_gives_the_training_rows_and_predictions_of_that_day(
     warehouse, tmp_path, day, n_rows
 ):
-    """Parity end to end: rebuild 2025 as of `day` through the live build's own function, read
-    it with the live reader, and compare with the training warehouse's rows of that day and a
-    stage model's predictions on them."""
+    """Parity end to end: rebuild the session as of `day` through the live build's own function,
+    read it with the live reader, and compare with the training warehouse's rows of that day and
+    a stage model's predictions on them."""
     from model import train as tr
 
+    year = day.year
     a = asof.AsOf(day, day, f"{day}T23:00:00Z", override=False, publishable=True, lag_days=0)
     db = sl.build_live_warehouse(a, tmp_path / "live.duckdb")  # the live build, assertions on
     import duckdb
 
     feats = [f.name for f in mx.active_features()]
     with duckdb.connect(str(db), read_only=True) as con:
-        live = mx.add_congestion(sp.live_frame(con, 2025, day, feats))
+        live = mx.add_congestion(sp.live_frame(con, year, day, feats))
         through = con.execute("SELECT data_through_date FROM dim_session "
-                              "WHERE session_code = '20251'").fetchone()[0]  # fmt: skip
+                              "WHERE session_code = ?", [f"{year}1"]).fetchone()[0]  # fmt: skip
     assert through == day  # the as-of day, not the latest event date (D-50)
     live = live.filter(pl.col("snapshot_date") == day)
-    train = mx.add_congestion(sp.fold_frame(warehouse, [2025], feats))
+    train = mx.add_congestion(sp.fold_frame(warehouse, [year], feats))
     train = train.filter(pl.col("snapshot_date") == day)
     assert live.height == train.height == n_rows
     assert live.sort("bill_key").equals(train.select(live.columns).sort("bill_key"))
-    frame = tr.load_frame(warehouse).filter(pl.col("session_year").is_in([2023, 2024]))
+    frame = tr.load_frame(warehouse).filter(pl.col("session_year").is_in([year - 2, year - 1]))
     cfg = tr.LinearConfig(C=0.01, half_life=None)
-    model = tr.fit_stage(frame, 4, cfg, 2025, tr.features_for(cfg))
+    model = tr.fit_stage(frame, 4, cfg, year, tr.features_for(cfg))
     assert (model.predict(live.sort("bill_key")) == model.predict(train.sort("bill_key"))).all()

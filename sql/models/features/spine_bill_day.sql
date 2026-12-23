@@ -13,7 +13,12 @@
 --          (the "Left in" row is recorded the next day). So a row is also dropped when, as of
 --          the end of d and from events only, the bill is already dead by rule: its own
 --          chamber has not passed it and d is on or after crossover, or it sits in a committee
---          whose scheduled deadline is d or earlier. And a row is dropped while the bill's
+--          whose scheduled deadline is d or earlier, or both chambers have passed it, it is
+--          not enrolled, and d is on or after the governor's action deadline, the enrollment
+--          cut-off (D-57). A bill continued to a special session whose end the calendar does
+--          not know (2022) is exempt, because the label keeps it open until outcomes settle;
+--          where the end is known (2021), the cut-off applies, as in the label.
+--          And a row is dropped while the bill's
 --          latest terminal event (PBI, continued, floor defeat, ...) is not yet undone by a
 --          reopening event: live cannot know a reconsideration is coming, so training must not
 --          keep those days only for the bills that were later reopened.
@@ -48,7 +53,8 @@ WITH bills AS (
         least(coalesce(o.resolution_date - 1, s.data_through_date),
               s.data_through_date)                                           AS last_day,
         s.day_1, s.scheduled_adjournment_date, s.schedule_revised_on, s.revised_adjournment_date,
-        s.reconvened_date, s.crossover_date
+        s.reconvened_date, s.crossover_date, s.governor_action_deadline,
+        s.special_session_adjournment
     FROM {{ ref('dim_bill') }} AS b
     JOIN {{ ref('label_bill_outcome') }} AS o ON o.bill_key = b.bill_key
     JOIN {{ ref('dim_session') }} AS s ON s.session_code = b.session_code
@@ -107,6 +113,22 @@ origin_passed AS (
     GROUP BY bill_key
 ),
 
+-- [4a] What: the first day the second chamber passed the bill, the first day it was enrolled
+--     (M3, or a chapter), and the first day it was continued to a special session.
+--     | Why: the enrollment cut-off test of [5] (D-57), read as of d by comparing each date
+--       with d. | Edge cases: passage is per chamber marker, as in the label's progress CTE.
+enrollment_state AS (
+    SELECT e.bill_key,
+           min(e.event_date) FILTER (WHERE e.event_type = 'passed_chamber'
+                                       AND e.chamber <> b.chamber_of_origin) AS second_passed_date,
+           min(e.event_date) FILTER (WHERE e.milestone IN ('M3', 'M4'))      AS enrolled_date,
+           min(e.event_date) FILTER (WHERE e.event_type = 'continued_to_special_session')
+                                                                            AS special_date
+    FROM {{ ref('fact_bill_event') }} AS e
+    JOIN {{ ref('dim_bill') }} AS b USING (bill_key)
+    GROUP BY e.bill_key
+),
+
 -- [4b] What: per bill and entry day, the latest stay entered that day, with its exit and
 --     scheduled deadline. | Why: the "in a committee past its deadline" test of [5], by ASOF
 --     join on entry day. | Edge cases: one row per day, which the ASOF join needs.
@@ -146,6 +168,7 @@ candidates AS (
     FROM (SELECT * FROM prefile UNION ALL SELECT * FROM daily) AS c
     JOIN bills AS b USING (bill_key)
     LEFT JOIN origin_passed AS op ON op.bill_key = c.bill_key
+    LEFT JOIN enrollment_state AS en ON en.bill_key = c.bill_key
     ASOF LEFT JOIN stay_day AS st
       ON st.bill_key = c.bill_key AND c.snapshot_date >= st.entry_date
     ASOF LEFT JOIN terminal_state AS ts
@@ -157,6 +180,12 @@ candidates AS (
                        AND (st.exit_date IS NULL OR st.exit_date > c.snapshot_date)
                        AND st.stage_deadline <= c.snapshot_date, FALSE)
       AND NOT coalesce(ts.is_terminated, FALSE)
+      AND NOT coalesce(c.snapshot_date >= b.governor_action_deadline
+                       AND op.passed_date <= c.snapshot_date
+                       AND en.second_passed_date <= c.snapshot_date
+                       AND (en.enrolled_date IS NULL OR en.enrolled_date > c.snapshot_date)
+                       AND (en.special_date IS NULL OR en.special_date > c.snapshot_date
+                            OR b.special_session_adjournment IS NOT NULL), FALSE)
     QUALIFY row_number() OVER (PARTITION BY c.bill_key, c.snapshot_date
                                ORDER BY c.kind_rank
                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) = 1

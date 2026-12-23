@@ -159,7 +159,9 @@ subcommittee_incorporate AS (
 -- [8] What: the outcome before policy_enacted, with implicit deaths filled in.
 --     | Why: death is often implicit: a deadline passes with no action (invariant 2). A bill
 --       not passed by its own chamber dies at crossover; one passed there but not by both dies
---       at adjournment; a vetoed bill not overridden dies when the reconvened session ends.
+--       at adjournment, or, once both chambers passed it, at the governor's action deadline
+--       if it was never enrolled (D-57); a vetoed bill not overridden dies when the reconvened
+--       session ends.
 --       If the bill moved after that deadline, or was continued to a special session (2021,
 --       2022), the death is dated to the session's last chamber action (D-37). A veto issued on
 --       or after the reconvened session ends the bill on the veto date. | Edge cases: when the
@@ -206,6 +208,13 @@ outcome AS (
                 THEN coalesce(s.reconvened_return_deadline, s.final_outcomes_settled,
                               s.reconvened_date)
             WHEN p.reached_m3 THEN s.governor_action_deadline
+            -- passed both chambers but not yet enrolled: LIS records "Enrolled" in batches 6-16
+            -- days after adjournment (2016-2025; 2024's 16 is the longest), so adjournment cannot
+            -- date this death without knowing the enrollment never came (D-57, option b). The
+            -- fixed cut-off is the governor's action deadline: a bill not enrolled by then never
+            -- was in 2016-2025 (the 8-26 a session that never are failed in conference). Read
+            -- as of d, the bill stays open until then, as it does in the full build.
+            WHEN p.passed_origin AND p.passed_second THEN s.governor_action_deadline
             WHEN p.passed_origin THEN s.adjournment_date
             ELSE s.crossover_date
         END                                                         AS stage_deadline,
@@ -239,9 +248,14 @@ resolved AS (
             -- session's last chamber action (2022 HB1306 was never taken up again)
             -- (a bill that went on to be enrolled is past this branch's reach: it is dated by
             -- its stage deadline, e.g. a veto stands until the reconvened session, D-37)
+            -- A bill that had passed both chambers there is not dead before the enrollment
+            -- cut-off (D-57): 2021's enrollments came up to 8 days after Special Session I
+            -- ended on Mar 1, and dating their deaths at Mar 1 left training rows that only the
+            -- later enrollment justified (leakage audit; greatest skips the NULL otherwise).
             WHEN went_to_special_session AND NOT coalesce(reached_m3, FALSE)
                 THEN greatest(last_event_date,
-                              coalesce(special_session_adjournment, last_chamber_action_date))
+                              coalesce(special_session_adjournment, last_chamber_action_date),
+                              CASE WHEN passed_origin AND passed_second THEN stage_deadline END)
             WHEN last_event_date <= stage_deadline THEN stage_deadline
             WHEN last_event_date <= adjournment_date THEN adjournment_date
             ELSE greatest(last_event_date, last_chamber_action_date)
@@ -315,8 +329,12 @@ SELECT
     END                                                             AS death_stage,
     CASE WHEN NOT r.is_open
          THEN CASE WHEN r.explicit_class = 'enacted' THEN 1 ELSE 0 END END AS enacted,
+    -- coalesce: a bill that died at a deadline has no explicit class, and NULL = 'incorporated'
+    -- would make the whole test NULL when a subcommittee had named a survivor that is still
+    -- open (2024 HB132 as of 2024-03-16), so policy_enacted would be NULL for a failed bill
     CASE WHEN NOT r.is_open
-              AND NOT (r.explicit_class = 'incorporated' AND coalesce(sv.is_open, FALSE))
+              AND NOT (coalesce(r.explicit_class = 'incorporated', FALSE)
+                       AND coalesce(sv.is_open, FALSE))
          THEN CASE WHEN r.explicit_class = 'enacted'
                      OR (r.explicit_class = 'incorporated' AND sv.explicit_class = 'enacted')
                    THEN 1 ELSE 0 END END                            AS policy_enacted,

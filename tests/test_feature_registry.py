@@ -277,6 +277,15 @@ FORBIDDEN_IN_SQL_ALLOWED: dict[str, dict[str, tuple[int, str]]] = {
         "source": (1, "the overlap gate filter (include_legiscan_sessions), not a value"),
         "schedule_revised_on": (1, "passed through to the calendar macro, read nowhere else"),
         "revised_adjournment_date": (1, "passed through to the calendar macro, read nowhere else"),
+        "governor_action_deadline": (
+            2,
+            "the D-57 enrollment cut-off: passed through, then only compared with d (d >= it)",
+        ),
+        "special_session_adjournment": (
+            2,
+            "passed through, then only tested for NULL (is the special session's end known?), "
+            "inside the D-57 cut-off test, on days after the governor's deadline",
+        ),
     },
     "features/feat_bill_day.sql": {
         "source": (1, "the overlap gate filter, as in the spine"),

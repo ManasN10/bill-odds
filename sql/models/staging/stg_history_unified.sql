@@ -14,7 +14,7 @@
 --   * 2022: 47 bills were continued to 2022 Special Session I (20222); their outcome comes
 --     from the special-session record under the same number (D-27.4), merged the same way.
 --   * 2027: provisional events from hourly Bills.csv versions, after History's coverage.
---   * As-of replay (dbt var asof_date: replay tests, and the live build under D-50): rows dated after that day are dropped.
+--   * As-of replay (dbt var asof_date: replay tests, and the live build under D-50): rows dated after that day, and sessions not begun by it, are dropped.
 --   * Reviewed corrections: actions a source is missing, copied verbatim from the LIS website
 --     bill page with its URL (seed history_corrections, D-44). They go through the same
 --     action matcher and label rules as every other row.
@@ -123,6 +123,9 @@ FROM deduped
 {% if var('asof_date') %}
 -- As-of replay only (tests/test_leakage.py): the warehouse as it stood at the end of asof_date
 -- knows no action dated after it. event_seq is unchanged for the rows kept, because the order
--- is by date first.
+-- is by date first. Nor does it know a session that had not begun (dim_session drops those):
+-- an odd-year record repeats its carryovers' even-year actions, so without the second test an
+-- even-year replay kept 2025 rows dated in early 2024 for bills dim_bill does not list.
 WHERE event_date <= DATE '{{ var("asof_date") }}'
+  AND CAST(left(session_code, 4) AS INTEGER) <= {{ asof_session_year() }}
 {% endif %}

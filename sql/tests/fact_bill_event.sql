@@ -32,3 +32,14 @@ SELECT 'provisional event dated after it was seen', bill_key, CAST(event_seq AS 
 FROM {{ ref('fact_bill_event') }}
 WHERE is_provisional
   AND event_date > CAST(timezone('America/New_York', first_seen_utc) AS DATE)
+UNION ALL
+-- [5] a governor action (veto, amendments) comes after the bill's enrollment (M3) on or before
+--     that day. The D-57 enrollment cut-off treats a bill without M3 as not yet enrolled, so a
+--     source gap that lost an "Enrolled" row would call a bill awaiting the governor failed.
+SELECT 'governor action without an earlier enrollment', g.bill_key, CAST(g.event_seq AS VARCHAR)
+FROM {{ ref('fact_bill_event') }} AS g
+WHERE g.event_type IN ('vetoed', 'governor_amendments_returned', 'governor_amendments_received',
+                       'governor_amendments_adopted')
+  AND NOT EXISTS (SELECT 1 FROM {{ ref('fact_bill_event') }} AS e
+                  WHERE e.bill_key = g.bill_key AND e.milestone = 'M3'
+                    AND e.event_date <= g.event_date)
