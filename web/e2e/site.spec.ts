@@ -1,38 +1,66 @@
-// Smoke tests of the built site with the real published data (web/public/data/).
+// Smoke tests of the built site with the data in web/public/data/ (published, or a preview).
+// Screenshots go to screenshots/<page>-<phone|desktop>.png for review at 390 and 1280 px.
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-const index = JSON.parse(
-  readFileSync(path.join(__dirname, "../public/data/bills/index.json"), "utf8"),
-) as { bills: { bill_number: string; title_short: string; p_law: number | null }[] };
-const status = JSON.parse(
-  readFileSync(path.join(__dirname, "../public/data/status.json"), "utf8"),
-) as { generated_at_utc: string; stale_after_minutes: number };
-const openBill = index.bills.find((b) => b.p_law !== null)!;
-const decidedBill = index.bills.find((b) => b.p_law === null);
+const DATA = path.join(__dirname, "../public/data");
+const read = (f: string) => JSON.parse(readFileSync(path.join(DATA, f), "utf8"));
+type Row = { bill_number: string; title_short: string; p_law: number | null; status: string; patron_party: string | null };
+const index = read("bills/index.json") as { bills: Row[] };
+const status = read("status.json") as { generated_at_utc: string; stale_after_minutes: number };
+const meta = read("meta.json") as { preview: { note: string } | null };
+const openBill = index.bills.filter((b) => b.p_law !== null).sort((a, b) => b.p_law! - a.p_law!)[0];
+const decidedBill = index.bills.find((b) => b.p_law === null && b.status !== "awaiting_record");
+const withDrivers = readdirSync(path.join(DATA, "bills"))
+  .filter((f) => f !== "index.json")
+  .map((f) => read(`bills/${f}`))
+  .find((b) => b.drivers && b.drivers.up.length > 0);
 
-test("home lists bills and loads the full index for search", async ({ page }, info) => {
+test("home shows the session, the three lists and every bill", async ({ page }, info) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText(`${index.bills.length} bills`, { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Session calendar" })).toContainText("Crossover");
+  for (const heading of ["Biggest moves in 24 hours", /On a docket today/, "New this week"]) {
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  }
   // No accuracy claim before the scorecard exists (invariant 4).
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     "content",
     /^Probabilities that Virginia House and Senate bills/,
   );
-  await page.screenshot({ path: `screenshots/home-${info.project.name}.png`, fullPage: false });
+  await page.screenshot({ path: `screenshots/home-${info.project.name}.png` });
+  await page.screenshot({ path: `screenshots/home-full-${info.project.name}.png`, fullPage: true });
+});
 
-  // Search by number, typed loosely: "hb 0012" style input still finds the bill.
+test("a preview says so on every page", async ({ page }) => {
+  test.skip(!meta.preview, "published data, not a preview");
+  for (const url of ["/", `/bill/${openBill.bill_number}`]) {
+    await page.goto(url);
+    await expect(page.getByRole("note", { name: "Preview" })).toContainText("not live yet");
+  }
+});
+
+test("search finds bills by loose number, keyword and filter", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText(`${index.bills.length} bills`, { exact: true })).toBeVisible(); // full list loaded
+  const box = page.getByLabel("Search by number, title or patron");
   const n = openBill.bill_number;
-  await page.getByLabel("Search by number or title").fill(`${n.slice(0, 2).toLowerCase()} ${n.slice(2)}`);
-  await expect(page.getByRole("link", { name: n, exact: true })).toBeVisible();
+  await box.fill(`${n.slice(0, 2).toLowerCase()} ${n.slice(2)}`);
+  await expect(page.getByRole("table").getByRole("link", { name: n, exact: true })).toBeVisible();
 
-  // Filter by chamber: only that chamber's bills remain.
-  await page.getByLabel("Search by number or title").fill("");
+  const word = openBill.title_short.split(/[^A-Za-z]+/).find((w) => w.length > 5)!;
+  await box.fill(word.toLowerCase());
+  await expect(page.getByRole("table").getByRole("link", { name: n, exact: true })).toBeVisible();
+
+  await box.fill("zzzzqqq");
+  await expect(page.getByText("No bills match.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear search and filters" }).click();
+  await expect(box).toHaveValue("");
+
   await page.getByLabel("Chamber").selectOption("Senate");
-  // Poll until React settles: the search box is deferred (useDeferredValue), so for a moment the
-  // old search text and the new chamber can both apply and match nothing.
+  // Poll until React settles: the search box is deferred (useDeferredValue).
   const links = page.locator("tbody tr td:first-child a");
   await expect
     .poll(async () => {
@@ -45,9 +73,11 @@ test("home lists bills and loads the full index for search", async ({ page }, in
 test("bill page shows the forecast, never 0% or 100%", async ({ page }, info) => {
   await page.goto(`/bill/${openBill.bill_number}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(openBill.bill_number);
-  await expect(page.getByText("chance of becoming law")).toBeVisible();
+  await expect(page.getByText("chance of becoming law", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^About \d+ in \d+ bills in a position like this one become law\.$/)).toBeVisible();
   const pct = await page.locator("text=/^(<1|>99|\\d{1,2})%$/").first().textContent();
   expect(pct).not.toMatch(/^(0|100)%$/);
+  await expect(page.getByRole("heading", { name: "The path to becoming law" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Legislative Information System/ })).toHaveAttribute(
     "href",
     `https://lis.virginia.gov/bill-details/20271/${openBill.bill_number}`,
@@ -55,16 +85,74 @@ test("bill page shows the forecast, never 0% or 100%", async ({ page }, info) =>
   await page.screenshot({ path: `screenshots/bill-${info.project.name}.png`, fullPage: true });
 });
 
+test("a bill with drivers explains itself, with the day it is true for", async ({ page }) => {
+  test.skip(!withDrivers, "no drivers in this data (baseline)");
+  await page.goto(`/bill/${withDrivers.bill_number}`);
+  const card = page.getByRole("region", { name: "Why the model thinks this" });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText(withDrivers.drivers.up[0].text);
+  await expect(card).toContainText(/Factors as of \w{3} \d{1,2}, \d{4}\./);
+});
+
 test("a decided bill shows its outcome instead of a probability", async ({ page }) => {
   test.skip(!decidedBill, "no decided bills in the data");
   await page.goto(`/bill/${decidedBill!.bill_number}`);
-  await expect(page.getByText("chance of becoming law")).toHaveCount(0);
-  await expect(page.getByText(/Did not pass|Became law|Merged into|Continued to/)).toBeVisible();
+  await expect(page.getByText("chance of becoming law", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^(Did not pass|Became law|Merged into|Continued to)/)).toBeVisible();
 });
 
-test("an unknown bill number is a 404", async ({ page }) => {
+test("an unknown bill number is a 404", async ({ page }, info) => {
   const response = await page.goto("/bill/HB999999");
   expect(response?.status()).toBe(404);
+  await page.screenshot({ path: `screenshots/404-${info.project.name}.png` });
+});
+
+// Every bill-page state, from the preview-only states page.
+const STATES = [
+  "open",
+  "open-collapsed-drivers",
+  "open-baseline",
+  "open-carryover",
+  "awaiting-crossover",
+  "awaiting-governor",
+  "enacted",
+  "failed",
+  "incorporated",
+  "continued",
+];
+
+test.describe("bill page states", () => {
+  test.skip(!meta.preview, "the states page exists only in previews");
+  for (const state of STATES) {
+    test(state, async ({ page }, info) => {
+      await page.goto(`/preview/states/${state}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const forecast = page.getByRole("region", { name: "Forecast" });
+      if (state.startsWith("open")) {
+        await expect(forecast).toContainText("chance of becoming law");
+      } else {
+        await expect(forecast).not.toContainText("chance of becoming law");
+      }
+      if (state.startsWith("awaiting")) {
+        await expect(forecast).toContainText(/Awaiting/);
+        await expect(forecast).not.toContainText(/Did not pass/);
+      }
+      if (state === "awaiting-governor") await expect(forecast).toContainText("becomes law without a signature");
+      if (state === "open-collapsed-drivers") {
+        const details = page.locator("details[data-placement=collapsed_below]");
+        await expect(details).not.toHaveAttribute("open");
+        await details.locator("summary").click();
+        await expect(details).toContainText("Pushing the chance");
+      }
+      if (state === "open-baseline") await expect(page.getByText(/no step-by-step chances/)).toBeVisible();
+      await page.screenshot({ path: `screenshots/state-${state}-${info.project.name}.png`, fullPage: true });
+    });
+  }
+
+  test("the states page is not part of a published site", async () => {
+    // Guard in the page itself; this documents the rule next to the tests that use the page.
+    expect(meta.preview).not.toBeNull();
+  });
 });
 
 // Freshness (D-52): the age is computed in the browser, so these tests set the browser's clock.
