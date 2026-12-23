@@ -130,6 +130,26 @@ class Hearing(Contract):
     committee: Committee
 
 
+class BillEvent(Contract):
+    """A recorded action worth marking on the odds-over-time chart: filing, referrals,
+    subcommittee recommendations, milestones, governor actions and the end of the road."""
+
+    date: dt.date
+    kind: Literal["filed", "referred", "subcommittee", "committee", "floor", "enrolled",
+                  "governor", "law", "ended"]  # fmt: skip
+    text: str = Field(description="The LIS action text, as recorded.")
+
+
+class CommitteeRecord(Contract):
+    """The current committee's record in the last session of the same length, from
+    mart_committee_bi (computed once there; the site only formats it)."""
+
+    session_year: int
+    n_bills_referred: int = Field(ge=0)
+    kill_rate: float = Field(ge=0, le=1)
+    no_vote_death_rate: float = Field(ge=0, le=1)
+
+
 class TrajectoryPoint(Contract):
     date: dt.date
     p_law: Probability
@@ -187,6 +207,15 @@ class BillDetail(IndexRow):
     patrons: list[Patron]
     committee: Committee | None = Field(description="Committee holding the bill now, if any.")
     next_hearing: Hearing | None
+    committee_record: CommitteeRecord | None = Field(
+        description="Null without a current committee, or one with no comparable session."
+    )
+    companions: list[BillNumber] = Field(
+        description="Identical or companion bills of this session (dim_bill.companion_group_id)."
+    )
+    events: list[BillEvent] = Field(
+        max_length=60, description="Chart markers, oldest first, dated on or before the forecast."
+    )
     forecast_as_of: dt.date | None = Field(
         description="The day the forecast's features are true for (before day 1, a bill's "
         "latest weekly forecast day); null without a forecast."
@@ -243,6 +272,7 @@ class Site(Contract):
     """Public identity from config/site.yaml (D-16), so the website never hardcodes it."""
 
     name: str
+    url: str = Field(description="The site's public address, for links, the sitemap and previews.")
     owner_name: str
     contact_email: str
 

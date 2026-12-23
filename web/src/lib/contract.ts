@@ -76,6 +76,24 @@ export const billDetail = z.strictObject({
   ),
   committee: committee.nullable(),
   next_hearing: z.strictObject({ date: isoDate, committee }).nullable(),
+  committee_record: z
+    .strictObject({
+      session_year: z.int(),
+      n_bills_referred: z.int().min(0),
+      kill_rate: z.number().min(0).max(1),
+      no_vote_death_rate: z.number().min(0).max(1),
+    })
+    .nullable(),
+  companions: z.array(indexRow.shape.bill_number),
+  events: z
+    .array(
+      z.strictObject({
+        date: isoDate,
+        kind: z.enum(["filed", "referred", "subcommittee", "committee", "floor", "enrolled", "governor", "law", "ended"]),
+        text: z.string(),
+      }),
+    )
+    .max(60),
   forecast_as_of: isoDate.nullable(),
   // Conditional: p2 is the chance of passing the chamber once reported, and so on. A stage the
   // bill has cleared is null. Null for the baseline, which has no stages.
@@ -144,7 +162,7 @@ export const meta = z.strictObject({
     continued: count,
   }),
   preview: z.strictObject({ note: z.string(), as_of: isoDate }).nullable(),
-  site: z.strictObject({ name: z.string(), owner_name: z.string(), contact_email: z.string() }),
+  site: z.strictObject({ name: z.string(), url: z.string(), owner_name: z.string(), contact_email: z.string() }),
   attribution: z.string(),
   source_url: z.string(),
 });

@@ -169,9 +169,17 @@ def current_committees(
     con: duckdb.DuckDBPyConnection, session_code: str, as_of: dt.date
 ) -> dict[str, wc.Committee]:
     """The committee holding each bill on `as_of`: an open stay whose deadline has not passed."""
+    return {k: c for k, (c, _) in current_committee_keys(con, session_code, as_of).items()}
+
+
+def current_committee_keys(
+    con: duckdb.DuckDBPyConnection, session_code: str, as_of: dt.date
+) -> dict[str, tuple[wc.Committee, str]]:
+    """As current_committees, with each committee's family key (stable across sessions)."""
     rows = con.execute(
         """
-        SELECT s.bill_key, arg_max(c.committee_name, s.entry_seq), arg_max(c.chamber, s.entry_seq)
+        SELECT s.bill_key, arg_max(c.committee_name, s.entry_seq), arg_max(c.chamber, s.entry_seq),
+               arg_max(s.committee_family_key, s.entry_seq)
         FROM fact_committee_stay AS s
         JOIN dim_committee AS c USING (session_code, committee_family_key)
         WHERE s.session_code = ? AND s.entry_date <= ?
@@ -180,7 +188,99 @@ def current_committees(
         """,
         [session_code, as_of, as_of, as_of],
     ).fetchall()
-    return {k: wc.Committee(name=n, chamber=CHAMBERS[c]) for k, n, c in rows}
+    return {k: (wc.Committee(name=n, chamber=CHAMBERS[c]), f) for k, n, c, f in rows}
+
+
+def committee_records(
+    con: duckdb.DuckDBPyConnection, session_code: str
+) -> dict[str, wc.CommitteeRecord]:
+    """Each committee family's record in the latest earlier session of the same length (odd
+    years are short sessions, even years long ones), keyed by family. Read from the mart, never
+    recomputed: the site has one definition per number."""
+    rows = con.execute(
+        """
+        WITH cur AS (SELECT session_year FROM dim_session WHERE session_code = ?),
+        prior AS (
+            SELECT max(m.session_year) AS y FROM mart_committee_bi AS m, cur
+            WHERE m.session_year < cur.session_year AND m.session_year % 2 = cur.session_year % 2
+              AND NOT m.is_live_session
+        )
+        SELECT m.committee_family_key, m.session_year, m.n_bills_referred, m.kill_rate,
+               m.no_vote_death_rate
+        FROM mart_committee_bi AS m JOIN prior ON m.session_year = prior.y
+        WHERE m.n_bills_referred > 0
+        """,
+        [session_code],
+    ).fetchall()
+    return {
+        f: wc.CommitteeRecord(session_year=y, n_bills_referred=n, kill_rate=k,
+                              no_vote_death_rate=v)
+        for f, y, n, k, v in rows
+    }  # fmt: skip
+
+
+def companions(con: duckdb.DuckDBPyConnection, session_code: str) -> dict[str, list[str]]:
+    """The other in-scope bills of this session in the same companion group."""
+    out: dict[str, list[str]] = {}
+    for key, other in con.execute(
+        """
+        SELECT a.bill_key, b.bill_number
+        FROM dim_bill AS a JOIN dim_bill AS b
+          ON b.session_code = a.session_code AND b.companion_group_id = a.companion_group_id
+         AND b.bill_key <> a.bill_key
+        WHERE a.session_code = ? AND a.is_in_scope AND b.is_in_scope
+        ORDER BY a.bill_key, left(b.bill_number, 2), CAST(substr(b.bill_number, 3) AS INTEGER)
+        """,
+        [session_code],
+    ).fetchall():
+        out.setdefault(key, []).append(other)
+    return out
+
+
+# LIS event types -> chart marker kinds. Milestones and terminal events are mapped by their
+# own columns in bill_events; these are the other actions worth a marker.
+EVENT_MARKERS = {
+    "prefiled": "filed", "introduced": "filed", "referred": "referred", "rereferred": "referred",
+    "vetoed": "governor", "veto_received": "governor", "governor_amendments_received": "governor",
+    "governor_amendments_returned": "governor", "governor_amendments_adopted": "governor",
+    "veto_overridden": "governor",
+}  # fmt: skip
+MAX_EVENTS = 60
+
+
+def bill_events(
+    con: duckdb.DuckDBPyConnection, session_code: str, as_of: dt.date
+) -> dict[str, list[wc.BillEvent]]:
+    """Chart markers per bill: one per kind and day (the first that day), dated on or before
+    `as_of`, at most MAX_EVENTS (the latest kept)."""
+    rows = con.execute(
+        """
+        SELECT bill_key, event_date, event_type, milestone, terminal_class, raw_text
+        FROM fact_bill_event
+        WHERE session_code = ? AND event_date <= ?
+          AND (milestone IS NOT NULL OR terminal_class IS NOT NULL
+               OR event_type LIKE 'subcommittee%' OR list_contains(?, event_type))
+        ORDER BY bill_key, event_date, event_seq
+        """,
+        [session_code, as_of, list(EVENT_MARKERS)],
+    ).fetchall()
+    milestone_kind = {"M1": "committee", "M2": "floor", "M3": "enrolled", "M4": "law"}
+    out: dict[str, list[wc.BillEvent]] = {}
+    seen: set[tuple] = set()
+    for key, day, etype, milestone, terminal, text in rows:
+        if milestone:
+            kind = milestone_kind[milestone]
+        elif terminal:
+            kind = "ended"
+        elif etype.startswith("subcommittee"):
+            kind = "subcommittee"
+        else:
+            kind = EVENT_MARKERS[etype]
+        if (key, day, kind) in seen:
+            continue
+        seen.add((key, day, kind))
+        out.setdefault(key, []).append(wc.BillEvent(date=day, kind=kind, text=text))
+    return {k: v[-MAX_EVENTS:] for k, v in out.items()}
 
 
 def next_hearings(
@@ -392,7 +492,10 @@ def build_payloads(
     info = bill_rows(con, session_code, as_of)
     pats = patrons(con, session_code)
     sums = summaries(con, session_code)
-    comms = current_committees(con, session_code, as_of)
+    comms = current_committee_keys(con, session_code, as_of)
+    records = committee_records(con, session_code)
+    comps = companions(con, session_code)
+    events = bill_events(con, session_code, as_of)
     hearings = next_hearings(con, session_code, today)
     dates = session_dates(con, session_code)
     stuck = [s["bill_key"] for s in scores["scores"] if s["status"] == "past_deadline"]
@@ -436,6 +539,9 @@ def build_payloads(
                 incorporated_into=b["incorporated_into"],
             )
         forecast = p is not None
+        committee, family = (
+            comms.get(s["bill_key"], (None, None)) if status == "open" else (None, None)
+        )
         stage_p, drivers = s.get("stage_probabilities"), s.get("drivers")
         payloads[f"bills/{row.bill_number}.json"] = wc.BillDetail(
             **row.model_dump(),
@@ -446,8 +552,11 @@ def build_payloads(
             lis_url=f"https://lis.virginia.gov/bill-details/{session_code}/{row.bill_number}",
             summaries=sums.get(s["bill_key"], wc.Summaries(introduced=None, latest=None)),
             patrons=pats.get(s["bill_key"], []),
-            committee=comms.get(s["bill_key"]) if status == "open" else None,
+            committee=committee,
             next_hearing=hearings.get(s["bill_key"]) if status == "open" else None,
+            committee_record=records.get(family) if committee else None,
+            companions=comps.get(s["bill_key"], []),
+            events=events.get(s["bill_key"], []),
             forecast_as_of=s.get("forecast_as_of") if forecast else None,
             stage_probabilities=wc.StageProbabilities(**stage_p) if forecast and stage_p else None,
             trajectory=[wc.TrajectoryPoint(date=d, p_law=v) for d, v in s["trajectory"]],
@@ -516,6 +625,7 @@ def build_payloads(
         preview=preview,
         site=wc.Site(
             name=site["site"]["name"],
+            url=site["site"]["url"],
             owner_name=site["site"]["owner_name"],
             contact_email=site["site"]["contact_email"],
         ),

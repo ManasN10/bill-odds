@@ -165,10 +165,16 @@
         "owner_name": {
           "title": "Owner Name",
           "type": "string"
+        },
+        "url": {
+          "description": "The site's public address, for links, the sitemap and previews.",
+          "title": "Url",
+          "type": "string"
         }
       },
       "required": [
         "name",
+        "url",
         "owner_name",
         "contact_email"
       ],

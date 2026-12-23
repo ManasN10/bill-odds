@@ -40,6 +40,7 @@
   },
   "site": {
     "name": "Example Site",
+    "url": "https://example.org",
     "owner_name": "Example Owner",
     "contact_email": "owner@example.org"
   },

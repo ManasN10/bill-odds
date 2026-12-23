@@ -39,6 +39,22 @@
       "chamber": "House"
     }
   },
+  "committee_record": {
+    "session_year": 2025,
+    "n_bills_referred": 300,
+    "kill_rate": 0.12,
+    "no_vote_death_rate": 0.01
+  },
+  "companions": [
+    "SB5"
+  ],
+  "events": [
+    {
+      "date": "2027-01-12",
+      "kind": "filed",
+      "text": "Prefiled and ordered printed"
+    }
+  ],
   "forecast_as_of": "2027-01-12",
   "stage_probabilities": {
     "p1": null,

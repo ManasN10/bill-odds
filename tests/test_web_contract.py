@@ -162,3 +162,20 @@ def test_write_tree_swaps_in_a_complete_tree(payloads, tmp_path):
     written = {str(p.relative_to(target)) for p in target.rglob("*.json")}
     assert written == set(payloads)  # the old file is gone: the tree was replaced, not merged
     assert sorted(p.name for p in tmp_path.iterdir()) == ["data"]  # no staging leftovers
+
+
+def test_chart_markers_run_from_filing_to_law_in_order(warehouse):
+    """An enacted 2025 bill's markers: oldest first, one per kind and day, ending with the law,
+    and none after the day asked for."""
+    key, enacted_on = warehouse.execute(
+        """SELECT bill_key, resolution_date FROM label_bill_outcome
+           WHERE session_code = '20251' AND terminal_class = 'enacted'
+           ORDER BY bill_key LIMIT 1"""
+    ).fetchone()
+    events = publish.bill_events(warehouse, "20251", enacted_on)[key]
+    kinds = [e.kind for e in events]
+    assert kinds[0] in ("filed", "referred") and "law" in kinds
+    assert [e.date for e in events] == sorted(e.date for e in events)
+    assert len({(e.date, e.kind) for e in events}) == len(events)
+    earlier = publish.bill_events(warehouse, "20251", enacted_on - dt.timedelta(days=1))[key]
+    assert "law" not in [e.kind for e in earlier] and all(e.date < enacted_on for e in earlier)

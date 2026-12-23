@@ -28,6 +28,44 @@
       "title": "AwaitingRecord",
       "type": "object"
     },
+    "BillEvent": {
+      "additionalProperties": false,
+      "description": "A recorded action worth marking on the odds-over-time chart: filing, referrals,\nsubcommittee recommendations, milestones, governor actions and the end of the road.",
+      "properties": {
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "filed",
+            "referred",
+            "subcommittee",
+            "committee",
+            "floor",
+            "enrolled",
+            "governor",
+            "law",
+            "ended"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "description": "The LIS action text, as recorded.",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "date",
+        "kind",
+        "text"
+      ],
+      "title": "BillEvent",
+      "type": "object"
+    },
     "Committee": {
       "additionalProperties": false,
       "properties": {
@@ -49,6 +87,41 @@
         "chamber"
       ],
       "title": "Committee",
+      "type": "object"
+    },
+    "CommitteeRecord": {
+      "additionalProperties": false,
+      "description": "The current committee's record in the last session of the same length, from\nmart_committee_bi (computed once there; the site only formats it).",
+      "properties": {
+        "kill_rate": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Kill Rate",
+          "type": "number"
+        },
+        "n_bills_referred": {
+          "minimum": 0,
+          "title": "N Bills Referred",
+          "type": "integer"
+        },
+        "no_vote_death_rate": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "No Vote Death Rate",
+          "type": "number"
+        },
+        "session_year": {
+          "title": "Session Year",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "session_year",
+        "n_bills_referred",
+        "kill_rate",
+        "no_vote_death_rate"
+      ],
+      "title": "CommitteeRecord",
       "type": "object"
     },
     "Driver": {
@@ -397,6 +470,26 @@
       ],
       "description": "Committee holding the bill now, if any."
     },
+    "committee_record": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CommitteeRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null without a current committee, or one with no comparable session."
+    },
+    "companions": {
+      "description": "Identical or companion bills of this session (dim_bill.companion_group_id).",
+      "items": {
+        "pattern": "^(HB|SB)[1-9][0-9]*$",
+        "type": "string"
+      },
+      "title": "Companions",
+      "type": "array"
+    },
     "drivers": {
       "anyOf": [
         {
@@ -407,6 +500,15 @@
         }
       ],
       "description": "Null without a forecast or an explanation."
+    },
+    "events": {
+      "description": "Chart markers, oldest first, dated on or before the forecast.",
+      "items": {
+        "$ref": "#/$defs/BillEvent"
+      },
+      "maxItems": 60,
+      "title": "Events",
+      "type": "array"
     },
     "forecast_as_of": {
       "anyOf": [
@@ -631,6 +733,9 @@
     "patrons",
     "committee",
     "next_hearing",
+    "committee_record",
+    "companions",
+    "events",
     "forecast_as_of",
     "stage_probabilities",
     "trajectory",
