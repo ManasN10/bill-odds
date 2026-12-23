@@ -5,26 +5,26 @@
 <text x="160.0" y="312" text-anchor="middle">mean forecast</text>
 <text x="12" y="160.0" transform="rotate(-90 12 160.0)" text-anchor="middle">observed rate</text>
 <text x="160.0" y="20" text-anchor="middle">Staged model, adjournment_eve, folds 2019-2025</text>
-<line x1="60.2" y1="280.0" x2="60.2" y2="228.3" stroke="#555"/>
-<circle cx="60.2" cy="280.0" r="2.5" fill="#336"/>
-<line x1="80.4" y1="277.2" x2="80.4" y2="257.1" stroke="#555"/>
-<circle cx="80.4" cy="271.8" r="3.3" fill="#336"/>
-<line x1="99.1" y1="252.5" x2="99.1" y2="226.2" stroke="#555"/>
-<circle cx="99.1" cy="241.2" r="3.8" fill="#336"/>
-<line x1="123.6" y1="181.6" x2="123.6" y2="136.1" stroke="#555"/>
-<circle cx="123.6" cy="158.8" r="3.4" fill="#336"/>
-<line x1="148.1" y1="167.1" x2="148.1" y2="117.8" stroke="#555"/>
-<circle cx="148.1" cy="141.6" r="3.2" fill="#336"/>
+<line x1="59.0" y1="280.0" x2="59.0" y2="231.1" stroke="#555"/>
+<circle cx="59.0" cy="280.0" r="2.5" fill="#336"/>
+<line x1="80.2" y1="277.4" x2="80.2" y2="258.9" stroke="#555"/>
+<circle cx="80.2" cy="272.5" r="3.3" fill="#336"/>
+<line x1="99.1" y1="248.9" x2="99.1" y2="220.9" stroke="#555"/>
+<circle cx="99.1" cy="236.6" r="3.7" fill="#336"/>
+<line x1="123.1" y1="183.9" x2="123.1" y2="138.4" stroke="#555"/>
+<circle cx="123.1" cy="161.2" r="3.4" fill="#336"/>
+<line x1="147.7" y1="165.6" x2="147.7" y2="116.1" stroke="#555"/>
+<circle cx="147.7" cy="140.0" r="3.2" fill="#336"/>
 <line x1="172.1" y1="200.9" x2="172.1" y2="150.2" stroke="#555"/>
 <circle cx="172.1" cy="176.3" r="3.2" fill="#336"/>
-<line x1="196.7" y1="125.3" x2="196.7" y2="85.5" stroke="#555"/>
-<circle cx="196.7" cy="103.4" r="3.4" fill="#336"/>
-<line x1="221.1" y1="105.3" x2="221.1" y2="77.2" stroke="#555"/>
-<circle cx="221.1" cy="89.8" r="3.8" fill="#336"/>
-<line x1="246.0" y1="93.4" x2="246.0" y2="77.5" stroke="#555"/>
-<circle cx="246.0" cy="84.9" r="5.1" fill="#336"/>
-<line x1="274.6" y1="46.3" x2="274.6" y2="44.3" stroke="#555"/>
-<circle cx="274.6" cy="45.2" r="8.0" fill="#336"/>
+<line x1="196.4" y1="124.7" x2="196.4" y2="85.7" stroke="#555"/>
+<circle cx="196.4" cy="103.3" r="3.4" fill="#336"/>
+<line x1="220.8" y1="105.3" x2="220.8" y2="76.9" stroke="#555"/>
+<circle cx="220.8" cy="89.6" r="3.8" fill="#336"/>
+<line x1="246.1" y1="94.3" x2="246.1" y2="78.5" stroke="#555"/>
+<circle cx="246.1" cy="85.9" r="5.1" fill="#336"/>
+<line x1="274.6" y1="46.0" x2="274.6" y2="44.0" stroke="#555"/>
+<circle cx="274.6" cy="44.9" r="8.0" fill="#336"/>
 <text x="40" y="294" text-anchor="middle">0</text>
 <text x="34" y="284" text-anchor="end">0</text>
 <text x="160.0" y="294" text-anchor="middle">0.5</text>
