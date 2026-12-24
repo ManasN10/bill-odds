@@ -344,9 +344,12 @@ def _ci(samples: np.ndarray) -> list[float]:
     return [float(np.nanpercentile(samples, 2.5)), float(np.nanpercentile(samples, 97.5))]
 
 
-def score_checkpoint(table: pl.DataFrame, seed: int) -> tuple[dict, dict]:
+def score_checkpoint(
+    table: pl.DataFrame, seed: int, models: tuple[str, ...] = MODELS
+) -> tuple[dict, dict]:
     """Scores of every model on one fold's checkpoint rows (one row per open bill), with
-    bootstrap replicates kept for pooling across folds."""
+    bootstrap replicates kept for pooling across folds. `models` must include B1-B3; the live
+    scorecard (`model/scorecard.py`) grades the published forecast and the baselines only."""
     if table["bill_key"].n_unique() != table.height:
         raise ValueError("a checkpoint table must hold one row per bill")
     y = table["enacted"].to_numpy().astype(float)
@@ -356,7 +359,7 @@ def score_checkpoint(table: pl.DataFrame, seed: int) -> tuple[dict, dict]:
            "n_clusters": int(np.unique(clusters).size),
            "base_rate": float(y.mean()), "models": {}}  # fmt: skip
     reps: dict[str, dict[str, np.ndarray]] = {}
-    for m in MODELS:
+    for m in models:
         p = table[f"p_{m}"].to_numpy()
         res = {"brier": metrics.brier(p, y), "log_loss": metrics.log_loss(p, y),
                "auc": metrics.auc(p, y), "ece": metrics.ece(p, y),
@@ -366,7 +369,7 @@ def score_checkpoint(table: pl.DataFrame, seed: int) -> tuple[dict, dict]:
         for k in BOOT:
             res[f"{k}_ci"] = _ci(reps[m][k])
         out["models"][m] = res
-    for m in MODELS:
+    for m in models:
         res = out["models"][m]
         for ref in ("B1", "B2", "B3"):
             res[f"bss_{ref}"] = metrics.brier_skill(res["brier"], out["models"][ref]["brier"])
