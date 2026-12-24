@@ -28,9 +28,11 @@ import csv
 import datetime as dt
 import gzip
 import hashlib
+import html
 import io
 import json
 import logging
+import re
 import shutil
 from collections.abc import Callable
 from email.utils import parsedate_to_datetime
@@ -156,14 +158,24 @@ def patrons(con: duckdb.DuckDBPyConnection, session_code: str) -> dict[str, list
     return out
 
 
+def display_text(text: str) -> str:
+    """A summary as a reader should see it. LIS writes HTML entities into its summaries and the
+    warehouse keeps them as written (`&nbsp;` in 413 of 2026's 4,499 summaries), so the page
+    would show "&nbsp;" literally: decode them, turn no-break spaces into spaces, and collapse
+    runs of spaces. Display only; the warehouse value is unchanged."""
+    text = html.unescape(text).replace("\xa0", " ")
+    return re.sub(r"[ \t]+", " ", text).strip()
+
+
 def summaries(con: duckdb.DuckDBPyConnection, session_code: str) -> dict[str, wc.Summaries]:
     found: dict[str, dict[str, tuple[int, str]]] = {}
-    for key, stage, text in con.execute(
+    for key, stage, raw in con.execute(
         """SELECT bill_key, version_stage, summary_plain FROM fact_bill_version
            WHERE session_code = ? AND version_kind = 'summary' AND summary_plain IS NOT NULL
            ORDER BY bill_key, version_stage""",
         [session_code],
     ).fetchall():
+        text = display_text(raw)
         rank = SUMMARY_ORDER.get(stage, 3)
         d = found.setdefault(key, {})
         if stage == "introduced":
