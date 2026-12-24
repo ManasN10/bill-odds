@@ -224,8 +224,12 @@ def bill_differences(tree: Path, con: duckdb.DuckDBPyConnection) -> list[str]:
     """Two promises a bill page makes. (1) The stage chances multiply to the headline chance:
     P(law) = P1 x P2 x P3 x P4, each conditional on clearing the stage before it, which the
     stage funnel tells readers. (2) The committee record beside the committee (its past rates)
-    equals that committee's row in mart_committee_bi, found through committees.json by chamber
-    and name, since a bill page names its committee but not its family key."""
+    equals that committee's row in mart_committee_bi. A bill page names its committee but not
+    its family key, so the name is mapped to the family through the session's own committees
+    (dim_committee), then committees.json. committees.json lists a family under its family name,
+    which a committee renamed since can differ from (2025-2027 House "Labor and Commerce" is
+    family "Commerce and Labor"); mapping through it alone stopped every publish once such a
+    committee held a bill (found by the 2025 session replay, D-67)."""
     mart = {
         (f, y): (n, k, v)
         for f, y, n, k, v in con.execute(
@@ -235,6 +239,16 @@ def bill_differences(tree: Path, con: duckdb.DuckDBPyConnection) -> list[str]:
     }
     family = {(c["chamber"], c["name"]): c["family_key"]
               for c in _load(tree, "committees.json")["committees"]}  # fmt: skip
+    session = _load(tree, "meta.json")["session_code"]
+    chambers = {"H": "House", "S": "Senate"}  # as model/publish.py CHAMBERS
+    family |= {
+        (chambers[c], n): f
+        for c, n, f in con.execute(
+            "SELECT chamber, committee_name, committee_family_key FROM dim_committee "
+            "WHERE session_code = ?",
+            [session],
+        ).fetchall()
+    }
     out = []
     for f in sorted((tree / "bills").glob("*.json")):
         if f.name == "index.json":

@@ -296,3 +296,15 @@ def test_the_published_tree_carries_the_digest_of_its_forecast_day(payloads):
     digests = [k for k in payloads if k.startswith("digest/")]
     status: wc.Status = payloads["status.json"]  # type: ignore[assignment]
     assert digests == [f"digest/{status.data_through_date}.json"]
+
+
+def test_every_calendar_date_of_every_session_has_a_site_label():
+    """A date key without a label stopped the site build for 2025 in the session replay
+    (D-67); a key added to the 2027 calendar later must not do the same."""
+    import yaml
+
+    from model import publish
+
+    sessions = yaml.safe_load((publish.REPO_ROOT / "config" / "session_calendar.yaml").read_text())
+    keys = {k for s in sessions["sessions"].values() for k in (s.get("dates") or {})}
+    assert keys - set(publish.CALENDAR_LABELS) == set()

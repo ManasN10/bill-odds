@@ -71,6 +71,11 @@ CALENDAR_LABELS = {
     "adjournment_sine_die": "Scheduled adjournment",
     "governor_action_deadline": "Governor's action deadline",
     "reconvened_session": "Reconvened session",
+    "reconvened_return_deadline": "Governor's deadline after the reconvened session",
+    "revised_adjournment": "Revised adjournment",
+    "scheduled_adjournment": "Scheduled adjournment",
+    "schedule_revised_on": "Session schedule revised",
+    "special_session_adjournment": "Special session adjournment",
     "final_outcomes_settled": "Final outcomes settled",
     "laws_effective": "New laws take effect",
 }

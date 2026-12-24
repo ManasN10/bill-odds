@@ -158,3 +158,20 @@ def test_stage_chances_that_do_not_multiply_to_p_law_stop_the_publish(
     with pytest.raises(reconcile.ReconciliationError, match=f"bill {b.bill_number}: stage chances"):
         _publish(broken, warehouse, target)
     assert [p.name for p in target.iterdir()] == ["last_good.json"]
+
+
+def test_a_bill_in_a_renamed_committee_reconciles(payloads, warehouse, tmp_path):
+    """House "Labor and Commerce" is family "Commerce and Labor": committees.json lists the
+    family name, the bill page the session's name. The 2025 replay stopped on exactly this
+    (D-67); in 2027 it would hold every publish once a bill is referred there."""
+    session = live_session_code()
+    rec = publish.committee_records(warehouse, session)["H:Commerce and Labor"]
+    rel = next(k for k, v in payloads.items()
+               if k.startswith("bills/") and k != "bills/index.json"
+               and getattr(v, "committee_record", None) is not None)  # fmt: skip
+    b = payloads[rel]
+    moved = b.model_copy(update={
+        "committee": wc.Committee(name="Labor and Commerce", chamber="House"),
+        "committee_record": rec,
+    })  # fmt: skip
+    _publish({**payloads, rel: moved}, warehouse, _live_tree(tmp_path))  # no error
