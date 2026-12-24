@@ -22,8 +22,13 @@ ROOT = REPO / "data" / "_local" / "test_pipeline_score"
 
 
 @pytest.mark.slow
-def test_rehearsal_scores_reconciles_and_matches_the_snapshot(warehouse):
+def test_rehearsal_scores_reconciles_and_matches_the_snapshot(warehouse, monkeypatch):
     pytest.importorskip("lightgbm")
+    # The second run claims a session day on today's date. Which stale limit a tree carries
+    # also depends on whether tomorrow is a session day (tests/test_score_stale.py checks that
+    # against the calendar); here hourly runs are taken to follow, so the test does not depend
+    # on the date it runs.
+    monkeypatch.setattr(ps, "hourly_until_tomorrow", lambda code, now, session_day: session_day)
     if ROOT.exists():
         shutil.rmtree(ROOT)
     audit_dir, out = ROOT / "audit", ROOT / "run"
