@@ -9,7 +9,8 @@
 --          chief_patron_people_id, chief_patron_name (from the newest Bills.csv or final
 --          LegiScan dataset: current-state, and a successor can replace the filing patron);
 --          in an as-of build every LIS field here comes from the newest Bills.csv fetched by
---          the end of the as-of day, Eastern (D-66, macro undated_version_filter);
+--          the end of the as-of day that lists the bill, Eastern (D-66, D-67, macro
+--          undated_version_filter);
 --          first_event_date and first_event_type (for the live session they move when History
 --          backfills); source (identifies the era, D-29). Known on the filing date and safe:
 --          introduction_date, is_prefiled, is_carryover, chief_patron_id (the filing chief
@@ -35,7 +36,8 @@ WITH lis_bills AS (
         'lis'                                                      AS source
     FROM {{ lis_bronze('bills') }}
     -- the newest version, or in an as-of build the newest fetched by the end of the day (D-66)
-    QUALIFY {{ undated_version_filter('fetched_at_utc') }}
+    QUALIFY {{ undated_version_filter('fetched_at_utc',
+                                      asof_partition='session_code, trim(bill_id)') }}
 ),
 
 -- [2] What: LegiScan bills (2016-2022); 20212 rows are filed under 20211.

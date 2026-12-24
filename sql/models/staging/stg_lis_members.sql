@@ -15,7 +15,8 @@ WITH roster AS (
            'members' AS listed_in
     FROM {{ source('bronze', 'members') }}
     -- the newest version, or in an as-of build the newest fetched by the end of the day (D-66)
-    QUALIFY {{ undated_version_filter('fetched_at_utc') }}
+    QUALIFY {{ undated_version_filter('fetched_at_utc',
+                                      asof_partition='session_code, trim(member_id)') }}
 ),
 
 -- [1b] What: patrons in Sponsors.csv who are missing from that session's Members.csv.
@@ -28,7 +29,8 @@ sponsor_only AS (
     WHERE regexp_matches(trim(s.member_id), '^[HS][0-9]{4}$')
       AND NOT EXISTS (SELECT 1 FROM roster AS r
                       WHERE r.session_code = s.session_code AND r.member_id = trim(s.member_id))
-    QUALIFY {{ undated_version_filter('s.fetched_at_utc', 's.session_code') }}  -- D-66
+    QUALIFY {{ undated_version_filter('s.fetched_at_utc', 's.session_code',
+                                      asof_partition='s.session_code, trim(s.member_id)') }}
 ),
 -- [2] What: roster and sponsor-only members together. | Why: one list per session.
 --     | Edge cases: listed_in says which file the member came from.

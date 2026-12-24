@@ -41,7 +41,8 @@ WITH lis AS (
     FROM {{ lis_bronze('sponsors') }} AS s
     LEFT JOIN {{ ref('dim_member_crosswalk') }} AS x ON x.member_id = trim(s.member_id)
     -- the newest version, or in an as-of build the newest fetched by the end of the day (D-66)
-    QUALIFY {{ undated_version_filter('s.fetched_at_utc', 's.session_code') }}
+    QUALIFY {{ undated_version_filter('s.fetched_at_utc', 's.session_code',
+                                      asof_partition='s.session_code, trim(s.bill_number)') }}
 ),
 
 -- [2] What: LegiScan sponsors. | Why: the only patron list for 2016-2022. | Edge cases: 20212
@@ -79,7 +80,9 @@ lis_bills AS (
                 THEN left(trim(patron_id), 1) || lpad(substr(trim(patron_id), 2), 4, '0') END
                                                                    AS member_id
     FROM {{ lis_bronze('bills') }}
-    QUALIFY {{ undated_version_filter('fetched_at_utc') }}  -- D-66, as in [1]
+    -- D-66, as in [1]
+    QUALIFY {{ undated_version_filter('fetched_at_utc',
+                                      asof_partition='session_code, trim(bill_id)') }}
 ),
 -- [3b] What: those Bills.csv chief patrons as patron rows, for bills Sponsors.csv has no
 --     chief patron for. | Why: see [3]. | Edge cases: patron_order 0 sorts them first.
