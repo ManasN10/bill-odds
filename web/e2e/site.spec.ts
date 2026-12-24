@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const DATA = path.join(__dirname, "../public/data");
-const STATIC_PAGES = ["/committees", "/legislators", "/scorecard", "/methodology", "/download", "/about", "/privacy"];
+const STATIC_PAGES = ["/committees", "/legislators", "/scorecard", "/methodology", "/download", "/about", "/privacy", "/status"];
 const read = (f: string) => JSON.parse(readFileSync(path.join(DATA, f), "utf8"));
 type Row = { bill_number: string; title_short: string; p_law: number | null; status: string; patron_party: string | null };
 const index = read("bills/index.json") as { bills: Row[] };
@@ -215,6 +215,18 @@ test("a data issue can be reported by email until the form's endpoint exists", a
     "href",
     new RegExp(`^mailto:.+subject=Data%20issue%3A%20${openBill.bill_number}&body=The%20chief`),
   );
+});
+
+test("the status page shows the run's own numbers, and says what is not measured yet", async ({ page }, info) => {
+  const status = read("status.json");
+  const meta = read("meta.json");
+  await page.goto("/status");
+  await expect(page.getByRole("heading", { name: "Pipeline status", level: 1 })).toBeVisible();
+  await expect(page.getByRole("table", { name: /Each LIS file/ }).locator("tbody tr")).toHaveCount(status.lis_files.length);
+  if (meta.preview) await expect(page.getByRole("heading", { name: "No live run has published yet" })).toBeVisible();
+  if (!status.pipeline_lag) await expect(page.getByText("Not measured yet.")).toBeVisible();
+  else await expect(page.getByText(`over ${status.pipeline_lag.n_deploys}`)).toBeVisible();
+  await page.screenshot({ path: `screenshots/status-${info.project.name}.png`, fullPage: true });
 });
 
 test("with alerts off, the endpoints store nothing and the link pages say so", async ({ page, request }) => {

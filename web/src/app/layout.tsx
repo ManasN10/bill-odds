@@ -129,6 +129,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <Link className="underline" href="/privacy">
                 Privacy
               </Link>
+              <Link className="underline" href="/status">
+                Status
+              </Link>
             </p>
           </div>
         </footer>
