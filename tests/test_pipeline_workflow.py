@@ -166,3 +166,19 @@ def test_a_daily_run_with_nothing_new_still_counts_as_the_days_run(wf):
     assert "Daily run done (nothing new to deploy)" in names
     mark = wf["jobs"]["deploy"]["steps"][-1]["run"]
     assert "mark-daily" in mark and "deploy_gate mark" in mark
+
+
+def test_the_movers_draft_can_never_fail_a_run_and_leaves_only_with_a_publish(wf):
+    """D-66: the movers step is best-effort, and its drafts (which quote forecasts) are kept as
+    an artifact only by a publishing run, never by a rehearsal."""
+    steps = {s.get("name"): s for s in wf["jobs"]["run"]["steps"]}
+    draft = steps["Movers draft (never fails the run)"]
+    assert draft["continue-on-error"] is True and draft["timeout-minutes"] <= 10
+    assert "|| echo" in draft["run"] and "secrets." not in yaml.safe_dump(draft)
+    keep = steps["Keep the movers draft"]
+    assert keep["continue-on-error"] is True
+    assert "steps.mode.outputs.mode == 'publish'" in keep["if"]
+    names = step_names(wf["jobs"]["run"])
+    assert names.index("Audit-log snapshot (local; never pushed from this job)") < names.index(
+        "Movers draft (never fails the run)"
+    )
