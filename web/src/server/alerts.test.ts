@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Digest } from "@/lib/contract";
-import { type Deps, LIMITS, allow, confirm, reportError, reserve, sendDigest, subscribe, unsubscribe } from "./alerts";
+import { type Deps, LIMITS, allow, confirm, ipBucket, reportError, reserve, sendDigest, subscribe, unsubscribe } from "./alerts";
 import type { Db } from "./db";
 import { FakePostHog, FakeResend, testDb } from "./testing/fakes";
 
@@ -78,6 +78,10 @@ describe("sign-up, confirmation, digest and one-click unsubscribe", () => {
 
     expect(await confirm(deps(), confirmToken())).toBe("confirmed");
     expect(ph.events).toEqual([{ event: "follow_confirmed", distinctId: "anon-123", properties: { variant: "test", n_follows: 2 } }]);
+    // the visitor id has done its one job: no link from the address to usage statistics is kept
+    expect(await db.query("SELECT analytics_distinct_id, experiment_variant FROM subscribers")).toEqual([
+      { analytics_distinct_id: null, experiment_variant: "test" },
+    ]);
 
     const r = await sendDigest(deps());
     expect(r).toMatchObject({ status: 200, body: { ok: true, date: "2027-01-12", sent: 1 } });
@@ -284,6 +288,36 @@ describe("stale data and the daily cap", () => {
     expect(mail.calls).toHaveLength(0);
     clock = new Date("2027-01-13T00:00:01Z"); // a new day, a new cap
     expect((await signup()).status).toBe(200);
+  });
+
+  it("lets confirmations use only part of the day's cap, so sign-ups cannot block the digest", async () => {
+    const d = deps();
+    expect(await reserve(d, "confirm-filler", LIMITS.confirmationsPerDay - 1)).toBe(true);
+    expect((await signup()).status).toBe(200); // the last confirmation of the day
+    expect(await signup("other@example.org")).toEqual({ status: 503, body: { ok: false, reason: "busy" } });
+    // the digest still has the rest of the cap
+    expect(await reserve(d, "digest-2027-01-12-1", LIMITS.dailyCap - LIMITS.confirmationsPerDay)).toBe(true);
+  });
+
+  it("deletes a sign-up never confirmed a week after its link expired, with its follows", async () => {
+    await signup(ADDRESS, ["HB1"]);
+    await signup("kept@example.org", ["SB2"]);
+    await confirm(deps(), confirmToken()); // the last email: kept@example.org's confirmation
+    clock = new Date(clock.getTime() + (LIMITS.confirmHours + 6 * 24) * 3600_000); // 6 days after expiry
+    await signup("third@example.org", ["HB3"], {}, "198.51.100.1"); // a sign-up prunes
+    expect(await db.query("SELECT count(*)::int AS n FROM subscribers")).toEqual([{ n: 3 }]);
+    clock = new Date(clock.getTime() + 2 * 24 * 3600_000); // 8 days after the first link expired
+    await signup("fourth@example.org", ["HB4"], {}, "198.51.100.2");
+    const left = await db.query<{ email: string }>("SELECT email FROM subscribers ORDER BY email");
+    expect(left.map((r) => r.email)).toEqual(["fourth@example.org", "kept@example.org", "third@example.org"]);
+    expect(await db.query("SELECT key FROM follows ORDER BY key")).toEqual([{ key: "HB3" }, { key: "HB4" }, { key: "SB2" }]);
+  });
+
+  it("counts an IPv6 /64 as one client", () => {
+    expect(ipBucket("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
+    expect(ipBucket("2001:DB8:1:2:bbbb:cccc:dddd:eeee")).toBe("2001:db8:1:2::/64");
+    expect(ipBucket("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(ipBucket("203.0.113.7")).toBe("203.0.113.7");
   });
 
   it("sends a deferred batch the next day even when the next day has its own digest", async () => {

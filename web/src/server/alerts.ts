@@ -22,6 +22,10 @@ export const LIMITS = {
   maxFollows: 50,
   confirmHours: 48,
   dailyCap: 100, // Resend's free tier, confirmations included (D-15)
+  // Confirmations may use only part of the day's cap, so sign-ups (a stranger's included) can
+  // never use up what the digest needs: before this, ten sign-ups an hour from one address for
+  // ten hours stopped every follower's digest that day (the launch audit, D-67).
+  confirmationsPerDay: 40,
   warnAt: 80,
   batchSize: 25, // Resend takes up to 100 a call; smaller batches use the last of a day's cap
 } as const;
@@ -77,6 +81,16 @@ export async function allow(q: Queryable, bucket: string, windowSeconds: number,
   return r.hits <= limit;
 }
 
+const CONFIRM_KEY = "confirm-"; // the Idempotency-Key prefix of every confirmation email
+
+// The rate-limit bucket of a client address: the address itself for IPv4, its /64 for IPv6, so
+// one connection's many IPv6 addresses count as one client.
+export function ipBucket(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const head = ip.split("::")[0].split(":");
+  return (head.length >= 4 ? head.slice(0, 4) : [...head, ...Array(4 - head.length).fill("0")]).join(":").toLowerCase() + "::/64";
+}
+
 // Reserve n emails of today's cap under an Idempotency-Key. A key reserved before (a retry) is
 // not counted again. The table lock makes two runs at once see each other's reservations.
 export async function reserve(d: Deps, key: string, n: number): Promise<boolean> {
@@ -89,6 +103,13 @@ export async function reserve(d: Deps, key: string, n: number): Promise<boolean>
       [day],
     );
     if (total + n > LIMITS.dailyCap) return { ok: false, total };
+    if (key.startsWith(CONFIRM_KEY)) {
+      const [{ confirms }] = await q.query<{ confirms: number }>(
+        "SELECT coalesce(sum(n), 0)::int AS confirms FROM email_volume WHERE day = $1 AND starts_with(key, $2)",
+        [day, CONFIRM_KEY],
+      );
+      if (confirms + n > LIMITS.confirmationsPerDay) return { ok: false, total };
+    }
     await q.query("INSERT INTO email_volume (day, key, n) VALUES ($1, $2, $3)", [day, key, n]);
     return { ok: true, total: total + n };
   });
@@ -127,7 +148,7 @@ export async function subscribe(d: Deps, body: unknown, ip: string): Promise<Res
   const now = d.now();
   const salt = d.config.hashSalt;
   await pruneRateLimits(d.db, now);
-  if (!(await allow(d.db, `subscribe:ip:${saltedHash(salt, "ip", ip)}`, 3600, LIMITS.subscribePerIpHour, now))) {
+  if (!(await allow(d.db, `subscribe:ip:${saltedHash(salt, "ip", ipBucket(ip))}`, 3600, LIMITS.subscribePerIpHour, now))) {
     log(d, "subscribe_rate_limited", { by: "ip" });
     return { status: 429, body: { ok: false, reason: "rate_limited" } };
   }
@@ -181,7 +202,7 @@ export async function subscribe(d: Deps, body: unknown, ip: string): Promise<Res
     }
     return { id, nonce };
   });
-  const sendKey = `confirm-${sub.id}-${tokenHash.slice(0, 16)}`;
+  const sendKey = `${CONFIRM_KEY}${sub.id}-${tokenHash.slice(0, 16)}`;
   if (!(await reserve(d, sendKey, 1))) return { status: 503, body: { ok: false, reason: "busy" } };
   const mail = confirmationEmail(email, {
     confirmUrl: `${d.config.siteUrl}/confirm?token=${token}`,
@@ -214,8 +235,10 @@ export async function confirm(d: Deps, token: unknown): Promise<ConfirmState> {
     if (new Date(s.expires).getTime() < now.getTime()) return { state: "expired" as const };
     // A used link stops working: the hash is cleared in the same transaction.
     await q.query(
+      // the visitor id is read once, for the follow_confirmed event below, then dropped, so the
+      // database never keeps a link from an address to its usage statistics (the launch audit)
       `UPDATE subscribers SET status = 'active', confirmed_at = coalesce(confirmed_at, $2),
-         confirm_token_hash = NULL, confirm_expires_at = NULL WHERE id = $1`,
+         confirm_token_hash = NULL, confirm_expires_at = NULL, analytics_distinct_id = NULL WHERE id = $1`,
       [s.id, now.toISOString()],
     );
     await q.query("UPDATE follows SET confirmed_at = $2 WHERE subscriber_id = $1 AND confirmed_at IS NULL", [s.id, now.toISOString()]);
@@ -245,7 +268,7 @@ export async function unsubscribe(d: Deps, token: unknown): Promise<void> {
   const found = await d.db.transaction(async (q) => {
     const rows = await q.query<{ id: string }>(
       `UPDATE subscribers SET status = 'unsubscribed', unsubscribed_at = coalesce(unsubscribed_at, $2),
-         confirm_token_hash = NULL, confirm_expires_at = NULL
+         confirm_token_hash = NULL, confirm_expires_at = NULL, analytics_distinct_id = NULL
        WHERE unsubscribe_token_hash = $1 RETURNING id::text`,
       [sha256(token), now],
     );
@@ -263,7 +286,14 @@ export async function unsubscribe(d: Deps, token: unknown): Promise<void> {
 // sign-up and by the daily digest run.
 async function pruneRateLimits(db: Db, now: Date): Promise<void> {
   await db.query("DELETE FROM rate_limits WHERE window_start < $1", [new Date(now.getTime() - 2 * 86400_000).toISOString()]);
+  // A sign-up never confirmed is deleted a week after its link expired, with its follows (the
+  // tables cascade): the address may be a stranger's, typed by someone else (the launch audit).
+  await db.query("DELETE FROM subscribers WHERE status = 'pending' AND confirm_expires_at < $1", [
+    new Date(now.getTime() - UNCONFIRMED_DAYS * 86400_000).toISOString(),
+  ]);
 }
+
+const UNCONFIRMED_DAYS = 7;
 
 const PENDING_DAYS = 3;
 

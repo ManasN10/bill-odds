@@ -71,10 +71,12 @@ export default async function PrivacyPage() {
           </li>
           <li>
             If usage statistics are on when you sign up: the random visitor id they use and which version of the bill page you saw,
-            so confirmations can be counted by version. Never your email address.
+            so confirmations can be counted by version. The visitor id is deleted as soon as you confirm (or unsubscribe); the
+            version is kept, so unsubscribes can be counted by version too. Never your email address.
           </li>
           <li>
-            Nothing is sent until you press the button in the confirmation email. Every email has a one-click unsubscribe link.
+            Nothing is sent until you press the button in the confirmation email. A sign-up that is never confirmed is deleted a
+            week after its link expires. Every email has a one-click unsubscribe link.
             Unsubscribing deletes the bills you followed and keeps the address only marked unsubscribed, so nothing more is sent to
             it. To have it deleted entirely, write to {contact}.
           </li>
