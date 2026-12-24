@@ -52,6 +52,29 @@ jobs:
           uv run --frozen python scripts/ci_empty_bronze.py
           uv run --frozen python -m ingest.build_warehouse --exclude tag:needs_data
 
+  audit-log:
+    # The published snapshots only ever grow (invariant 5). Branch protection forbids force
+    # pushes; this re-checks the hash chain and that no commit edited or deleted a file.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --frozen
+      - name: Verify the audit-log branch
+        run: |
+          if ! git ls-remote --exit-code --heads origin audit-log > /dev/null; then
+            echo "::notice::no audit-log branch yet; nothing to verify"
+            exit 0
+          fi
+          git fetch --no-tags origin audit-log
+          git worktree add --detach "$RUNNER_TEMP/audit" FETCH_HEAD
+          uv run --frozen python -m pipeline.audit verify --audit-dir "$RUNNER_TEMP/audit" --git
+
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
