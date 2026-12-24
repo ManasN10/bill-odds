@@ -186,6 +186,7 @@ export const meta = z.strictObject({
     continued: count,
   }),
   preview: z.strictObject({ note: z.string(), as_of: isoDate }).nullable(),
+  data_notice: z.string().nullable(),
   download: z.strictObject({
     path: z.string(),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),

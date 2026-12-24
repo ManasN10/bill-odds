@@ -232,6 +232,18 @@
     "counts": {
       "$ref": "#/$defs/Counts"
     },
+    "data_notice": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Shown on every page when the forecasts rest on provisional data: Bills.csv set the as-of day because History.csv was not current yet (D-58 option B; the text is the owner's, config/site.yaml). Null otherwise.",
+      "title": "Data Notice"
+    },
     "data_through_date": {
       "description": "Last day the event history covers (D-50).",
       "format": "date",
@@ -311,6 +323,7 @@
     "session_clock",
     "counts",
     "preview",
+    "data_notice",
     "download",
     "site",
     "attribution",

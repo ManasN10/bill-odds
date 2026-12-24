@@ -38,6 +38,7 @@
     "note": "Example preview note.",
     "as_of": "2027-01-12"
   },
+  "data_notice": null,
   "download": {
     "path": "downloads/bill_odds_2027_forecasts.csv",
     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",

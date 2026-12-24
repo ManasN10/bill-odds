@@ -674,6 +674,11 @@ def download_path(session_code: str) -> str:
 
 
 # ---------------------------------------------------------------- building
+def bills_only_notice(path: Path = SITE_YAML) -> str:
+    """The owner's label for forecasts whose as-of day Bills.csv set (D-58 option B, D-60)."""
+    return yaml.safe_load(path.read_text())["publish"]["bills_only_notice"]
+
+
 def bill_sort_key(number: str) -> tuple[str, int]:
     """HB2 before HB10: chamber prefix, then the number as a number."""
     return number[:2], int(number[2:])
@@ -685,8 +690,10 @@ def build_payloads(
     now: dt.datetime,
     run_started: dt.datetime,
     preview: wc.Preview | None = None,
+    data_notice: str | None = None,
 ) -> dict[str, wc.Contract]:
-    """Every file of the site's data tree, as {relative path: model}.
+    """Every file of the site's data tree, as {relative path: model}. `data_notice` is the
+    D-58 option B label (`bills_only_notice` in config/site.yaml) when Bills.csv set the day.
 
     `scores["scores"]` holds one entry per bill: bill_key, status, current_stage, p_law and
     trajectory. A staged model adds stage_probabilities ({"p1".."p4"}), drivers ({"up", "down"},
@@ -858,6 +865,7 @@ def build_payloads(
         session_clock=session_clock(dates, today),
         counts=wc.Counts(bills=len(rows), **counts),
         preview=preview,
+        data_notice=data_notice,
         download=wc.Download(
             path=download_path(session_code),
             sha256=hashlib.sha256(csv_text.encode()).hexdigest(),

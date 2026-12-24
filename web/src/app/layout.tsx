@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
 import { StaleNotice } from "@/components/Freshness";
+import { DataNotice } from "@/components/DataNotice";
 import { PreviewBanner } from "@/components/PreviewBanner";
 import { getMeta, getStatus } from "@/lib/data";
 import "./globals.css";
@@ -83,6 +84,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           </nav>
         </header>
         {meta.preview && <PreviewBanner note={meta.preview.note} />}
+        {meta.data_notice && <DataNotice text={meta.data_notice} />}
         <StaleNotice
           generatedAtUtc={status.generated_at_utc}
           staleAfterMinutes={status.stale_after_minutes}

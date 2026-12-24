@@ -32,6 +32,10 @@ sessions:
       final_outcomes_settled:   {date: 2027-05-07, status: estimated, basis: "governor gets 30 more days on bills returned from the reconvened session"}
       laws_effective:           {date: 2027-07-01, status: official, basis: "default effective date for regular-session acts"}
     update_on: 2027-01-13   # replace estimates with the 2027 procedural resolution adopted on day 1
+    # Pipeline dates decided by the owner (D-58, D-60), not legislative dates: kept outside
+    # `dates` so the site's calendar and the warehouse never show them.
+    pipeline:
+      bills_only_asof_until: {date: 2027-01-15, status: official, source: "owner, D-60: D-58 option B may set the as-of day through this date, never after"}
 
   "20261":
     year: 2026

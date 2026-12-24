@@ -419,6 +419,7 @@ def build(seed: int = 0) -> dict[str, wc.Contract]:
         session_clock=pub.session_clock(dates, TODAY),
         counts=wc.Counts(bills=len(rows), **counts),
         preview=wc.Preview(note=NOTE, as_of=TODAY),
+        data_notice=site["publish"]["bills_only_notice"],  # so the browser tests see it
         download=wc.Download(
             path=pub.download_path(SESSION),
             sha256=hashlib.sha256(text).hexdigest(),

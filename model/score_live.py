@@ -476,6 +476,7 @@ def write_candidate_web(
     as_of: date,
     now: dt.datetime,
     target: Path = LIVE_WEB,
+    data_notice: str | None = None,
 ) -> None:
     """The web data tree for the candidate (contract v2), in data/_local, marked as a preview.
 
@@ -505,7 +506,8 @@ def write_candidate_web(
                "scores": scores}  # fmt: skip
     preview = wc.Preview(note=PREVIEW_NOTE.format(as_of=f"{as_of:%b} {as_of.day}, {as_of.year}"),
                          as_of=as_of)  # fmt: skip
-    payloads = publish.build_payloads(con, payload, now, now, preview=preview)
+    payloads = publish.build_payloads(con, payload, now, now, preview=preview,
+                                      data_notice=data_notice)  # fmt: skip
     # The reconciliation compares the site with the snapshot this run writes next, value for
     # value as the snapshot file stores it (_fmt, 6 decimals).
     snap_p = {r["bill_key"].split(":", 1)[1]: _fmt(r["p_law"]) for r in snapshot}
@@ -521,12 +523,20 @@ def run_candidate(override: date | None, dry_run: bool, now: dt.datetime | None 
     now = now or dt.datetime.now(dt.UTC).replace(microsecond=0)
     session_code = live_session_code()
     try:
-        a = asof_rule.resolve(session_code, now, override=override, dry_run=dry_run)
+        a = asof_rule.resolve(session_code, now, override=override, dry_run=dry_run,
+                              bills_only=True)  # fmt: skip
     except asof_rule.AsOfError as e:
         log.error("event=refused reason=%s", e)
         return 2
     log.info("event=as_of %s", " ".join(f"{k}={v}" for k, v in a.to_json().items()))
     db = build_live_warehouse(a)
+    if a.source == "bills":  # option B's last guard needs the built warehouse (D-58)
+        with duckdb.connect(str(db), read_only=True) as con:
+            try:
+                asof_rule.check_bills_only(con, session_code)
+            except asof_rule.AsOfError as e:
+                log.error("event=refused reason=%s", e)
+                return 2
     chain, key = candidate_chain()
     sha = _git("rev-parse", "HEAD")
     dirty = bool(_git("status", "--porcelain"))
@@ -543,7 +553,11 @@ def run_candidate(override: date | None, dry_run: bool, now: dt.datetime | None 
         snaps, web = ((OVERRIDE_DIR / "snapshots", OVERRIDE_DIR / "web" / "data") if a.override
                       else (LIVE_SNAPSHOTS, LIVE_WEB))  # fmt: skip
         # The web tree first: it validates every payload, so a failure leaves no snapshot.
-        write_candidate_web(con, snapshot, details, session_code, model_version, a.as_of, now, web)
+        from model import publish
+
+        notice = publish.bills_only_notice() if a.source == "bills" else None
+        write_candidate_web(con, snapshot, details, session_code, model_version, a.as_of, now, web,
+                            data_notice=notice)  # fmt: skip
         out = write_candidate_snapshot(snapshot, details, meta, now, snaps)
     n_open = sum(r["p_law"] is not None for r in snapshot)
     log.info("event=candidate_scored as_of=%s override=%s bills=%d scored=%d "

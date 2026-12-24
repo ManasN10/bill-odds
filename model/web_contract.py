@@ -309,6 +309,11 @@ class Meta(Contract):
     session_clock: SessionClock
     counts: Counts
     preview: Preview | None = Field(description="Null for published forecasts.")
+    data_notice: str | None = Field(
+        description="Shown on every page when the forecasts rest on provisional data: Bills.csv "
+        "set the as-of day because History.csv was not current yet (D-58 option B; the text is "
+        "the owner's, config/site.yaml). Null otherwise."
+    )
     download: Download = Field(description="The forecasts CSV of this run (D-09 columns).")
     site: Site
     attribution: str

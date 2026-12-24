@@ -10,7 +10,7 @@ const read = (f: string) => JSON.parse(readFileSync(path.join(DATA, f), "utf8"))
 type Row = { bill_number: string; title_short: string; p_law: number | null; status: string; patron_party: string | null };
 const index = read("bills/index.json") as { bills: Row[] };
 const status = read("status.json") as { generated_at_utc: string; stale_after_minutes: number };
-const meta = read("meta.json") as { preview: { note: string } | null };
+const meta = read("meta.json") as { preview: { note: string } | null; data_notice: string | null };
 const openBill = index.bills.filter((b) => b.p_law !== null).sort((a, b) => b.p_law! - a.p_law!)[0];
 const decidedBill = index.bills.find((b) => b.p_law === null && b.status !== "awaiting_record");
 const withDrivers = readdirSync(path.join(DATA, "bills"))
@@ -55,6 +55,14 @@ test("a preview says so on every page", async ({ page }) => {
   for (const url of ["/", `/bill/${openBill.bill_number}`]) {
     await page.goto(url);
     await expect(page.getByRole("note", { name: "Preview" })).toContainText("not live yet");
+  }
+});
+
+test("forecasts from the hourly bill file carry the owner's notice on every page", async ({ page }) => {
+  test.skip(!meta.data_notice, "the as-of day came from the history file");
+  for (const url of ["/", `/bill/${openBill.bill_number}`, "/methodology"]) {
+    await page.goto(url);
+    await expect(page.getByRole("note", { name: "Data notice" })).toHaveText(meta.data_notice!);
   }
 });
 

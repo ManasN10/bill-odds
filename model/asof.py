@@ -22,6 +22,17 @@ forecast only once History.csv was regenerated after d was over (D-50 option b).
   without Last-Modified, or, without an override, a covered day more than
   `history_max_lag_days` before today (Eastern).
 
+**Option B before History is regenerated (D-58, owner; built in Phase 5).** When History is
+too old, `bills_only=True` lets a fresh Bills.csv set the as-of day, as long as History has
+nothing to add: before the session, the open bills are new prefiled bills History does not
+list yet, and their provisional events (Bills.csv, hourly) are all there is.
+- Guards: only through `pipeline.bills_only_asof_until` in config/session_calendar.yaml (Jan 15,
+  2027, owner); Bills.csv's loaded version must have a Last-Modified, covered by the same 6 PM
+  rule, no more than `history_max_lag_days` old; and once the warehouse is built,
+  `check_bills_only` refuses if History lists any bill that is open. Any refusal is option A:
+  no new forecasts, the last good ones stay with the stale notice (invariant 9).
+- The result says `source="bills"`; the site labels such forecasts (owner, D-60).
+
 **The override.** `--as-of` scores as of another day for a dry-run review. It never makes a
 publishable forecast: the manifest records it, and `publishable` is false. History's coverage
 still decides which provisional events are dropped (`history_cover_date`), because History
@@ -42,6 +53,8 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_JSONL = REPO_ROOT / "data" / "raw" / "_manifest.jsonl"
 BRONZE_HISTORY = REPO_ROOT / "data" / "warehouse" / "bronze" / "history"
+BRONZE_BILLS = REPO_ROOT / "data" / "warehouse" / "bronze" / "bills"
+CALENDAR_YAML = REPO_ROOT / "config" / "session_calendar.yaml"
 SITE_YAML = REPO_ROOT / "config" / "site.yaml"
 EASTERN = ZoneInfo("America/New_York")
 
@@ -58,6 +71,8 @@ class AsOf:
     override: bool
     publishable: bool
     lag_days: int  # today (Eastern) minus history_cover_date
+    source: str = "history"  # "history" (D-50), "bills" (D-58 option B) or "override"
+    bills_last_modified_utc: str | None = None  # set when Bills.csv set the day
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -98,27 +113,79 @@ def loaded_history_sha(session_code: str, bronze: Path = BRONZE_HISTORY) -> str:
     return rows[0][0]
 
 
-def history_last_modified(
-    session_code: str, sha256: str, path: Path = MANIFEST_JSONL
-) -> dt.datetime:
-    """Last-Modified, in UTC, of the first successful fetch of the History file with this
-    SHA-256: the regeneration time of the file the warehouse holds."""
-    first = None
+def first_fetches(file: str, session_code: str, path: Path = MANIFEST_JSONL) -> dict[str, dict]:
+    """SHA-256 -> the first successful (200) fetch of that version of an LIS file."""
+    first: dict[str, dict] = {}
     if path.exists():
         for line in path.read_text().splitlines():
             r = json.loads(line)
-            ours = (r.get("file") == "History" and r.get("session_code") == session_code
-                    and r.get("status") == 200 and r.get("sha256") == sha256)  # fmt: skip
-            if ours and (first is None or r["fetched_at_utc"] < first["fetched_at_utc"]):
-                first = r
+            ours = (r.get("file") == file and r.get("session_code") == session_code
+                    and r.get("status") == 200 and r.get("sha256"))  # fmt: skip
+            seen = first.get(r.get("sha256"))
+            if ours and (seen is None or r["fetched_at_utc"] < seen["fetched_at_utc"]):
+                first[r["sha256"]] = r
+    return first
+
+
+def file_last_modified(
+    file: str, session_code: str, sha256: str, path: Path = MANIFEST_JSONL
+) -> dt.datetime:
+    """Last-Modified, in UTC, of the first successful fetch of the `file` version with this
+    SHA-256: when LIS wrote the version the warehouse holds."""
+    first = first_fetches(file, session_code, path).get(sha256)
     if first is None:
-        raise AsOfError(f"no successful History.csv fetch of {session_code} with the SHA-256 the "
+        raise AsOfError(f"no successful {file}.csv fetch of {session_code} with the SHA-256 the "
                         f"warehouse holds ({sha256[:12]}) in {path}")  # fmt: skip
     if not first.get("last_modified"):
-        raise AsOfError(f"the History.csv fetch for {session_code} ({first['fetched_at_utc']}) "
+        raise AsOfError(f"the {file}.csv fetch for {session_code} ({first['fetched_at_utc']}) "
                         "has no Last-Modified; the fetch time is not used instead, so live "
                         "scoring stops")  # fmt: skip
     return parsedate_to_datetime(first["last_modified"]).astimezone(dt.UTC)
+
+
+def history_last_modified(
+    session_code: str, sha256: str, path: Path = MANIFEST_JSONL
+) -> dt.datetime:
+    """Last-Modified of the History file the warehouse holds (see `file_last_modified`)."""
+    return file_last_modified("History", session_code, sha256, path)
+
+
+def loaded_bills_sha(session_code: str, bronze: Path = BRONZE_BILLS) -> str:
+    """SHA-256 of the latest Bills.csv version in bronze (the one provisional events end at)."""
+    try:
+        return loaded_history_sha(session_code, bronze)
+    except AsOfError as exc:
+        raise AsOfError(str(exc).replace("History.csv", "Bills.csv")) from None
+
+
+def calendar_dates(session_code: str, path: Path = CALENDAR_YAML) -> dict:
+    """The session's legislative dates and its pipeline dates (session_calendar.yaml)."""
+    sess = yaml.safe_load(path.read_text())["sessions"][session_code]
+
+    def day(v: dict) -> dt.date:
+        return v.get("date") or dt.datetime.fromisoformat(str(v["datetime"])).date()
+
+    out = {k: day(v) for k, v in (sess.get("dates") or {}).items()}
+    out |= {k: day(v) for k, v in (sess.get("pipeline") or {}).items()}
+    return out
+
+
+def check_bills_only(con, session_code: str) -> None:
+    """Option B's last guard, on the built as-of warehouse: History must list none of the bills
+    that are open, so Bills.csv's provisional events are all there is to know about them."""
+    listed = con.execute(
+        """SELECT count(*) FROM label_bill_outcome AS o
+           JOIN dim_bill AS b USING (bill_key)
+           WHERE b.session_code = ? AND o.terminal_class = 'open'
+             AND b.bill_number IN (SELECT DISTINCT bill_number FROM stg_lis_history
+                                   WHERE session_code = ?)""",
+        [session_code, session_code],
+    ).fetchone()[0]
+    if listed:
+        raise AsOfError(
+            f"History.csv lists {listed} open bills of {session_code}: Bills.csv alone cannot "
+            "set the as-of day (D-58 option B); forecasts hold"
+        )
 
 
 def resolve(
@@ -127,12 +194,15 @@ def resolve(
     *,
     override: dt.date | None = None,
     dry_run: bool = False,
+    bills_only: bool = False,
     manifest: Path = MANIFEST_JSONL,
     site_yaml: Path = SITE_YAML,
+    calendar_yaml: Path = CALENDAR_YAML,
     history_sha: str | None = None,
+    bills_sha: str | None = None,
 ) -> AsOf:
     """The as-of date for a run at `now_utc`, by the rule or (dry run only) an override.
-    `history_sha` is the loaded History file's SHA-256 (default: read from bronze)."""
+    `history_sha` / `bills_sha` are the loaded files' SHA-256 (default: read from bronze);"""
     complete_hour, max_lag = freshness_config(site_yaml)
     sha = history_sha or loaded_history_sha(session_code)
     last_modified = history_last_modified(session_code, sha, manifest)
@@ -146,9 +216,28 @@ def resolve(
         if override > today:
             raise AsOfError(f"--as-of {override} is after today ({today}, Eastern)")
         return AsOf(override, min(cover, override), stamp, override=True, publishable=False,
-                    lag_days=lag)  # fmt: skip
-    if lag > max_lag:
-        raise AsOfError(f"History.csv for {session_code} covers {cover} (Last-Modified {stamp}), "
-                        f"{lag} days before today ({today}); the limit is {max_lag} "
-                        "(config/site.yaml history_max_lag_days)")  # fmt: skip
-    return AsOf(cover, cover, stamp, override=False, publishable=True, lag_days=lag)
+                    lag_days=lag, source="override")  # fmt: skip
+    dates = calendar_dates(session_code, calendar_yaml)
+    if lag <= max_lag:
+        return AsOf(cover, cover, stamp, override=False, publishable=True, lag_days=lag)
+    stale = (f"History.csv for {session_code} covers {cover} (Last-Modified {stamp}), {lag} days "
+             f"before today ({today}); the limit is {max_lag} (config/site.yaml "
+             "history_max_lag_days)")  # fmt: skip
+    if not bills_only:
+        raise AsOfError(stale)
+    until = dates.get("bills_only_asof_until")
+    if until is None or today > until:
+        raise AsOfError(f"{stale}; option B (D-58) ended {until}, so forecasts hold")
+    try:
+        bsha = bills_sha or loaded_bills_sha(session_code)
+        blm = file_last_modified("Bills", session_code, bsha, manifest)
+    except AsOfError as exc:
+        raise AsOfError(f"{stale}; option B (D-58) refused: {exc}") from None
+    bcover = covered_date(blm, complete_hour)
+    blag = (today - bcover).days
+    bstamp = blm.strftime("%Y-%m-%dT%H:%M:%SZ")
+    if blag > max_lag:
+        raise AsOfError(f"{stale}; option B (D-58) refused: Bills.csv covers {bcover} "
+                        f"(Last-Modified {bstamp}), {blag} days old")  # fmt: skip
+    return AsOf(bcover, cover, stamp, override=False, publishable=True, lag_days=lag,
+                source="bills", bills_last_modified_utc=bstamp)  # fmt: skip

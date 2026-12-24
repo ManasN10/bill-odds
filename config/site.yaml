@@ -17,6 +17,9 @@ publish:
   # runs daily until the session (D-51), so a day plus two hours of slack; Phase 5 tightens it
   # for hourly runs.
   stale_after_minutes: 1560
+  # Shown on every page while Bills.csv sets the as-of day because History.csv is not current
+  # yet (D-58 option B; wording decided by the owner, D-60).
+  bills_only_notice: "Based on hourly bill updates. The state's full history file is not current yet, so some actions may be missing."
   # The day History.csv covers (D-50, amended 2026-12-22): a regeneration at or after this hour,
   # Eastern time, covers that whole day; an earlier one covers only the day before.
   history_day_complete_hour_et: 18

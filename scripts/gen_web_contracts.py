@@ -230,6 +230,7 @@ def examples() -> dict[str, wc.Contract]:
                 bills=3, open=1, awaiting_record=1, enacted=1, failed=0, incorporated=0, continued=0
             ),
             preview=wc.Preview(note="Example preview note.", as_of=day),
+            data_notice=None,
             download=wc.Download(
                 path="downloads/bill_odds_2027_forecasts.csv", sha256="0" * 64, bytes=1024, rows=3
             ),
