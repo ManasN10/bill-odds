@@ -35,6 +35,7 @@ from pathlib import Path
 import duckdb
 
 from model import web_contract as wc
+from model.calibrate import CLIP
 
 MAX_SHOWN = 20  # differences listed in the error; the count says how many there were
 
@@ -256,7 +257,12 @@ def bill_differences(tree: Path, con: duckdb.DuckDBPyConnection) -> list[str]:
         b = json.loads(f.read_text())
         stages = b.get("stage_probabilities")
         if stages is not None and b["p_law"] is not None:
-            product = math.prod(v for v in stages.values() if v is not None)
+            # Each stage and the product are clipped to the published range [0.005, 0.995]
+            # (model/calibrate.py), so a bill with several unlikely stages has a product below
+            # the floor and P(law) at it. Compared unclipped, every such bill stopped the
+            # publish after crossover (2025 session replay, D-67).
+            product = min(max(math.prod(v for v in stages.values() if v is not None), CLIP[0]),
+                          CLIP[1])  # fmt: skip
             if abs(product - b["p_law"]) > 1e-9:
                 out.append(f"bill {b['bill_number']}: stage chances multiply to {product:.6f}, "
                            f"not p_law {b['p_law']:.6f}")  # fmt: skip

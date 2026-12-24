@@ -175,3 +175,27 @@ def test_a_bill_in_a_renamed_committee_reconciles(payloads, warehouse, tmp_path)
         "committee_record": rec,
     })  # fmt: skip
     _publish({**payloads, rel: moved}, warehouse, _live_tree(tmp_path))  # no error
+
+
+def test_stage_chances_below_the_published_floor_reconcile_with_p_law_at_the_floor(
+    payloads, warehouse, tmp_path
+):
+    """Three unlikely stages multiply to 0.0004; P(law) is published at the 0.005 floor. The
+    2025 replay stopped on 393 such bills the day before crossover (D-67)."""
+    target = tmp_path / "data"
+    publish.write_tree(payloads, target, check=lambda t: None)
+    page = next(
+        p
+        for p in sorted((target / "bills").glob("*.json"))
+        if p.name != "index.json" and json.loads(p.read_text())["p_law"] is not None
+    )
+    b = json.loads(page.read_text())
+    b["p_law"] = 0.005
+    b["stage_probabilities"] = {"p1": 0.02, "p2": 0.2, "p3": 0.1, "p4": None}
+    page.write_text(json.dumps(b))
+    assert reconcile.bill_differences(target, warehouse) == []
+    b["p_law"] = 0.006  # off the clipped product: still caught
+    page.write_text(json.dumps(b))
+    assert reconcile.bill_differences(target, warehouse) == [
+        f"bill {b['bill_number']}: stage chances multiply to 0.005000, not p_law 0.006000"
+    ]
