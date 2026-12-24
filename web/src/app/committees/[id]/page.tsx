@@ -51,6 +51,7 @@ function SeasonRow({ s }: { s: CommitteeSeason }) {
       <td className="hidden whitespace-nowrap py-2 pr-3 md:table-cell">
         {rateWithCount(s.friction_rate, s.n_reported_amended, s.n_reported, "reports")}
       </td>
+      <td className="hidden whitespace-nowrap py-2 pr-3 lg:table-cell">{s.median_days_to_first_action ?? "—"}</td>
     </tr>
   );
 }
@@ -105,10 +106,10 @@ export default async function CommitteePage({ params }: PageProps<"/committees/[
           <h2 id="last-heading" className="text-lg font-semibold">
             In {s.session_year}, the last short session
           </h2>
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
             <Stat label="Bills referred" value={String(s.n_bills_referred)} />
             <Stat
-              label="Killed here"
+              label="Stopped in committee"
               value={s.kill_rate === null ? "—" : sharePercent(s.kill_rate)}
               detail={`${s.n_killed} of ${s.n_bills_referred} bills`}
             />
@@ -122,11 +123,16 @@ export default async function CommitteePage({ params }: PageProps<"/committees/[
               value={s.friction_rate === null ? "—" : sharePercent(s.friction_rate)}
               detail={`${s.n_reported_amended} of ${s.n_reported} reported`}
             />
+            <Stat
+              label="Median days to first action"
+              value={s.median_days_to_first_action === null ? "—" : String(s.median_days_to_first_action)}
+              detail="referrals that were acted on"
+            />
           </dl>
           <ul className="num list-disc space-y-1 pl-5 text-sm text-slate-700">
             {s.n_killed > 0 && (
               <li>
-                Kills that followed a subcommittee recommendation:{" "}
+                Bills stopped after a subcommittee recommendation:{" "}
                 {rateWithCount(s.subcommittee_kill_share, s.n_killed_in_subcommittee, s.n_killed)}.
               </li>
             )}
@@ -160,13 +166,16 @@ export default async function CommitteePage({ params }: PageProps<"/committees/[
                     Bills
                   </th>
                   <th scope="col" className="py-2 pr-3 font-medium">
-                    Killed
+                    Stopped in committee
                   </th>
                   <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">
                     No recorded vote
                   </th>
                   <th scope="col" className="hidden py-2 pr-3 font-medium md:table-cell">
                     Amended when reported
+                  </th>
+                  <th scope="col" className="hidden py-2 pr-3 font-medium lg:table-cell">
+                    Median days
                   </th>
                 </tr>
               </thead>

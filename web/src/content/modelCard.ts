@@ -5,6 +5,10 @@
 export const PRE_D57_NOTE =
   "The 2026 result belongs to the model as it was trained on 2026-12-22, before a fix to how training rows treat a bill that passed both chambers but whose enrollment LIS had not yet recorded (decision D-57). The fix changed 150 of 1,019,122 training rows and no final outcome. The backtest was rerun after the fix with the same configuration; the 2026 test was not rerun, because a one-time test is run once.";
 
+// Model card §2.1, "What was seen of 2026 before the test" (owner, 2026-12-23: disclose it).
+export const SEEN_2026 =
+  "What was seen of 2026 before the test: aggregate 2026 outcomes (how many bills passed, were enacted and were vetoed) were seen in early data checks. No model, baseline or tuning step read 2026 before the test, no modeling choice cited 2026 outcomes, and the governor-stage model was chosen on the 2019-2025 backtest sessions only.";
+
 export const BACKTEST_OPTIMISM =
   "These scores are somewhat optimistic: the model's configuration was chosen on these same seven sessions, and the baselines were not tuned. The one-time 2026 test is the unbiased estimate.";
 

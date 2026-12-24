@@ -6,18 +6,17 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Legislators } from "@/lib/contract";
-import { formatChange, rateWithCount } from "@/lib/format";
+import { rateWithCount, sharePercent } from "@/lib/format";
 import { type Direction, sortRows, splitRanked } from "@/lib/sortTable";
 
 type Row = Legislators["members"][number];
-type Key = "name" | "now" | "filed" | "law" | "vs" | "bipartisan" | "les";
+type Key = "name" | "now" | "filed" | "law" | "bipartisan" | "les";
 
 const VALUE: Record<Key, (r: Row) => number | string | null> = {
   name: (r) => r.name,
   now: (r) => r.n_bills_now,
   filed: (r) => r.comparison?.n_bills ?? null,
   law: (r) => r.comparison?.rate_m4 ?? null,
-  vs: (r) => r.comparison?.rate_m4_vs_chamber ?? null,
   bipartisan: (r) => r.comparison?.bipartisan_copatron_index ?? null,
   les: (r) => r.comparison?.les_score ?? null,
 };
@@ -27,7 +26,6 @@ const RANKS: Record<Key, boolean> = {
   now: false,
   filed: false,
   law: true,
-  vs: true,
   bipartisan: true,
   les: true,
 };
@@ -89,9 +87,9 @@ function MemberRow({ r, year }: { r: Row; year: number | null }) {
       <td className="hidden whitespace-nowrap py-2.5 pr-3 sm:table-cell">{r.n_bills_now}</td>
       <td className="whitespace-nowrap py-2.5 pr-3">{c ? rateWithCount(c.rate_m4, c.n_m4, c.n_bills) : `did not serve in ${year}`}</td>
       <td className="hidden whitespace-nowrap py-2.5 pr-3 md:table-cell">
-        {c && c.rate_m4_vs_chamber !== null && c.chamber_median_rate_m4 !== null
-          ? formatChange(c.rate_m4_vs_chamber)
-          : "—"}
+        {c && c.chamber_median_rate_m4 !== null ? sharePercent(c.chamber_median_rate_m4) : "—"}
+        {" / "}
+        {c && c.party_median_rate_m4 !== null && c.party ? `${sharePercent(c.party_median_rate_m4)} (${c.party})` : "—"}
       </td>
       <td className="hidden whitespace-nowrap py-2.5 pr-3 lg:table-cell">
         {c ? rateWithCount(c.bipartisan_copatron_index, c.n_bills_bipartisan, c.n_bills) : "—"}
@@ -128,7 +126,10 @@ export function LegislatorTable({ data }: { data: Legislators }) {
         <Header k="name" label="Member" sort={sort} onSort={onSort} />
         <Header k="now" label="Bills now" sort={sort} onSort={onSort} className="hidden sm:table-cell" />
         <Header k="law" label={`Became law, ${year}`} sort={sort} onSort={onSort} />
-        <Header k="vs" label="Vs. chamber median" sort={sort} onSort={onSort} className="hidden md:table-cell" />
+        {/* Medians are the same for every member of a group, so this column does not sort. */}
+        <th scope="col" className="hidden py-2 pr-3 font-medium uppercase tracking-wide md:table-cell">
+          Median: chamber / party
+        </th>
         <Header
           k="bipartisan"
           label="Bipartisan co-patrons"

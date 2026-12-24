@@ -7,6 +7,7 @@ import {
   TESTING_SENTENCE,
   TRAINING_SENTENCE,
 } from "@/content/methodology";
+import { SEEN_2026 } from "@/content/modelCard";
 import { getMeta } from "@/lib/data";
 
 export const metadata: Metadata = {
@@ -91,6 +92,7 @@ export default async function MethodologyPage() {
           shows both, labeled, with the weak spots. The {meta.session_year} forecasts will be graded by rules fixed before the
           session.
         </p>
+        <p>{SEEN_2026}</p>
       </Section>
 
       <Section id="not-used" title="What it does not use">

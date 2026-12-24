@@ -119,6 +119,18 @@
           "title": "N M4",
           "type": "integer"
         },
+        "n_party_members_with_bills": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "N Party Members With Bills"
+        },
         "party": {
           "anyOf": [
             {
@@ -134,6 +146,58 @@
             }
           ],
           "title": "Party"
+        },
+        "party_median_rate_m1": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party Median Rate M1"
+        },
+        "party_median_rate_m2": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party Median Rate M2"
+        },
+        "party_median_rate_m3": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party Median Rate M3"
+        },
+        "party_median_rate_m4": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party Median Rate M4"
         },
         "rate_m1": {
           "anyOf": [
@@ -265,6 +329,11 @@
         "rate_m2_vs_chamber",
         "rate_m3_vs_chamber",
         "rate_m4_vs_chamber",
+        "party_median_rate_m1",
+        "party_median_rate_m2",
+        "party_median_rate_m3",
+        "party_median_rate_m4",
+        "n_party_members_with_bills",
         "n_bills_bipartisan",
         "bipartisan_copatron_index",
         "les_score"

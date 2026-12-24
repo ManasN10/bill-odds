@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CHECKPOINT_LABEL, fixed, interval, pct1, signed } from "@/components/scorecard/format";
 import { ScorecardExplorer } from "@/components/scorecard/ScorecardExplorer";
-import { BACKTEST_OPTIMISM, PRE_D57_NOTE, WEAK_SPOTS } from "@/content/modelCard";
+import { BACKTEST_OPTIMISM, PRE_D57_NOTE, SEEN_2026, WEAK_SPOTS } from "@/content/modelCard";
 import { INTERVAL_SENTENCE } from "@/content/methodology";
 import { getMeta, getScorecard } from "@/lib/data";
 import { formatDate } from "@/lib/format";
@@ -90,6 +90,7 @@ export default async function ScorecardPage() {
         <p className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
           <span className="font-semibold">Note.</span> {PRE_D57_NOTE}
         </p>
+        <p className="max-w-3xl text-sm text-slate-700">{SEEN_2026}</p>
         <details className="max-w-3xl text-sm text-slate-700">
           <summary className="cursor-pointer font-medium text-slate-900">What these scores mean</summary>
           <dl className="mt-2 space-y-2">

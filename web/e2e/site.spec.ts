@@ -295,6 +295,7 @@ test("the site's menu reaches committees and legislators, and no topic pages", a
 
 test("committees: a chart after the text, and a sortable table with counts beside rates", async ({ page }, info) => {
   await page.goto("/committees");
+  await expect(page.getByText(/\bkill/i)).toHaveCount(0); // "stopped in committee", never "killed"
   await expect(page.getByRole("heading", { level: 1, name: "Committees" })).toBeVisible();
   await expect(page.getByRole("img", { name: /Scatter plot of \d+ committees/ }).locator("svg").first()).toBeVisible();
   const table = page.getByRole("table");
@@ -308,8 +309,8 @@ test("committees: a chart after the text, and a sortable table with counts besid
     `${share(s.kill_rate!)} (${s.n_killed} of ${s.n_bills_referred})`,
   );
   // Sorting by "Killed" puts the highest kill rate first.
-  await table.getByRole("button", { name: /Killed/ }).click();
-  await expect(table.getByRole("columnheader", { name: /Killed/ })).toHaveAttribute("aria-sort", "descending");
+  await table.getByRole("button", { name: /Stopped in committee/ }).click();
+  await expect(table.getByRole("columnheader", { name: /Stopped in committee/ })).toHaveAttribute("aria-sort", "descending");
   const top = [...committees.committees].sort((a, b) => (b.comparison?.kill_rate ?? -1) - (a.comparison?.kill_rate ?? -1))[0];
   await expect(table.locator("tbody tr").first()).toContainText(top.name);
   await page.screenshot({ path: `screenshots/committees-${info.project.name}.png`, fullPage: true });
@@ -329,6 +330,10 @@ test("legislators: members with fewer than 10 bills are never ranked", async ({ 
   await page.goto("/legislators");
   const table = page.getByRole("table");
   await expect(table.locator("tbody tr")).toHaveCount(legislators.members.length);
+  // Sorted by name by default, with the note that rates are not a measure of skill.
+  const byName = [...legislators.members].sort((a, b) => a.name.localeCompare(b.name));
+  await expect(table.locator("tbody tr").first()).toContainText(byName[0].name);
+  await expect(page.getByText(/majority party usually pass more often, so these rates are not a measure of skill/)).toBeVisible();
   await table.getByRole("button", { name: /Became law/ }).click();
   const min = legislators.min_bills_to_rank;
   const ranked = legislators.members.filter((m) => (m.comparison?.n_bills ?? 0) >= min);
@@ -356,6 +361,11 @@ test("a member page shows every rate with its bill count", async ({ page }, info
   const s = m.comparison!;
   await expect(page.getByRole("row", { name: /Became law/ }).first()).toContainText(`(${s.n_m4} of ${s.n_bills})`);
   await expect(page.getByText(/simplified version of the Legislative Effectiveness Score/)).toBeVisible();
+  const detail = read(`legislators/${m.id}.json`) as { party: string | null; comparison: { party_median_rate_m4: number | null } };
+  if (detail.party && detail.comparison.party_median_rate_m4 !== null) {
+    await expect(page.getByRole("columnheader", { name: `${detail.party} median` })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Became law/ }).first()).toContainText(share(detail.comparison.party_median_rate_m4));
+  }
   await page.screenshot({ path: `screenshots/legislator-${info.project.name}.png`, fullPage: true });
   // A member with too few bills gets the rates but no comparison.
   const few = legislators.members.find((x) => x.comparison && x.comparison.n_bills > 0 && x.comparison.n_bills < legislators.min_bills_to_rank);
@@ -379,6 +389,7 @@ test("scorecard: the 2026 test as logged, the pre-fix note, a chart and its tabl
   }
   await expect(page.getByText(/before a fix to how training rows treat/)).toBeVisible();
   await expect(page.getByText(/somewhat optimistic/)).toBeVisible();
+  await expect(page.getByText(/aggregate 2026 outcomes .* were seen in early data checks/)).toBeVisible();
   await expect(page.getByRole("img", { name: /Reliability diagram/ }).locator("svg").first()).toBeVisible();
   // Changing the checkpoint changes every view.
   await page.getByText("At filing", { exact: true }).first().click();
@@ -393,6 +404,7 @@ test("methodology explains the machine learning and says no AI summaries are sho
   await page.goto("/methodology");
   await expect(page.getByRole("heading", { name: "How machine learning is used" })).toBeVisible();
   await expect(page.getByText("No AI-written summaries are shown yet.")).toBeVisible();
+  await expect(page.getByText(/aggregate 2026 outcomes .* were seen in early data checks/)).toBeVisible();
   await expect(page.getByText(/patterns the model learned from past sessions, not causes/)).toBeVisible();
   await page.screenshot({ path: `screenshots/methodology-${info.project.name}.png`, fullPage: true });
 });
@@ -411,6 +423,7 @@ test("download: the file, its checksum, and a dictionary matching its header", a
   const dictionary = await page.getByRole("table", { name: /Columns of the forecasts file/ }).locator("tbody th").allTextContents();
   expect(dictionary).toEqual(header);
   await page.screenshot({ path: `screenshots/download-${info.project.name}.png`, fullPage: true });
+  await expect(page.getByText(/does not cover bill titles, patron names or any other text from the Legislative Information System/)).toBeVisible();
 });
 
 test("about and privacy are reachable from every page's footer", async ({ page }, info) => {

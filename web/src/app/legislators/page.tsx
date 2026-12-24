@@ -21,6 +21,10 @@ export default async function LegislatorsPage() {
           because a few bills say little. These are descriptions of past sessions, not grades, and not part of the
           forecast.
         </p>
+        <p className="max-w-3xl rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800">
+          Bills from the majority party usually pass more often, so these rates are not a measure of skill. Each member is shown beside the median member of their chamber and the median member of their own
+          party in that chamber.
+        </p>
       </header>
       <LegislatorTable data={data} />
       <dl className="grid max-w-3xl gap-x-6 gap-y-2 text-sm text-slate-700 sm:grid-cols-2">
@@ -29,8 +33,11 @@ export default async function LegislatorsPage() {
           <dd>Bills the member filed as chief patron that received a chapter in the Acts of Assembly.</dd>
         </div>
         <div>
-          <dt className="font-medium text-slate-900">Vs. chamber median</dt>
-          <dd>The difference, in percentage points, from the median member of the same chamber that session.</dd>
+          <dt className="font-medium text-slate-900">Median: chamber / party</dt>
+          <dd>
+            The share of bills that became law for the middle member of the chamber, and for the middle member of the
+            member&apos;s own party in that chamber, counting members who filed at least one bill that session.
+          </dd>
         </div>
         <div>
           <dt className="font-medium text-slate-900">Bipartisan co-patrons</dt>

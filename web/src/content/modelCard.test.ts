@@ -14,6 +14,7 @@ function texts(): string[] {
   return [
     quoted.PRE_D57_NOTE,
     quoted.BACKTEST_OPTIMISM,
+    quoted.SEEN_2026,
     ...quoted.WEAK_SPOTS.flatMap((w) => [w.title, w.text]),
     ...METHOD_FACTS,
   ];

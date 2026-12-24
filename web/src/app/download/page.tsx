@@ -89,6 +89,15 @@ export default async function DownloadPage() {
           , with history before 2023 from LegiScan (CC BY 4.0). If you use them, please credit &ldquo;{meta.site.name}&rdquo; and the
           Virginia Legislative Information System, and give the date of the file. The raw LIS files are not redistributed here.
         </p>
+        <p>
+          <span className="font-medium">License.</span> The forecasts and the fields {meta.site.name} derives (p_law, tier,
+          p_law_change_24h, status, stage, stage_label and the other columns {meta.site.name} computes) are licensed under{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/" className="underline underline-offset-2">
+            Creative Commons Attribution 4.0 (CC BY 4.0)
+          </a>
+          . The license does not cover bill titles, patron names or any other text from the Legislative Information System:
+          those come from LIS, under its own terms, and {meta.site.name} cannot license them to you.
+        </p>
         <p className="text-sm text-slate-700">
           Each file is made by the same run that updates the site, and a check confirms that every chance in it equals the chance shown
           on the site before either is published.

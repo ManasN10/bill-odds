@@ -18,6 +18,11 @@
 --                              / n_bills. NULL when n_bills = 0.
 --   chamber_median_rate_m*     the median of rate_m* over members of the same chamber and
 --                              session with at least one bill; *_vs_chamber is the difference.
+--   party_median_rate_m*       the same median over members of the same chamber, session and
+--                              party with at least one bill (owner, 2026-12-23): majority-party
+--                              bills usually pass more often, so a member is shown beside their
+--                              own party too. n_party_members_with_bills is how many members it
+--                              rests on. NULL when the member has no party.
 --   bipartisan_copatron_index  bills with at least one co-patron or chief co-patron of the other
 --                              party / n_bills. Co-patron lists are the final lists (RECON:
 --                              current-only), which is valid for describing a closed session
@@ -132,6 +137,21 @@ medians AS (
     FROM rated
     WHERE n_bills > 0
     GROUP BY session_code, chamber
+),
+
+-- [3c] What: the same medians within each party of the chamber.
+--     | Why: majority-party bills usually pass more often, so a member's rate is also shown
+--       beside the median member of their own party in that chamber. | Edge cases: members with
+--       no bills or no party are left out; a party with one member who filed is its own median
+--       (n_party_members_with_bills says so).
+party_medians AS (
+    SELECT session_code, chamber, party,
+        median(rate_m1) AS pmed_m1, median(rate_m2) AS pmed_m2,
+        median(rate_m3) AS pmed_m3, median(rate_m4) AS pmed_m4,
+        count(*)        AS n_party_with_bills
+    FROM rated
+    WHERE n_bills > 0 AND party IS NOT NULL
+    GROUP BY session_code, chamber, party
 )
 
 SELECT
@@ -154,6 +174,11 @@ SELECT
     r.rate_m2 - md.med_m2 AS rate_m2_vs_chamber,
     r.rate_m3 - md.med_m3 AS rate_m3_vs_chamber,
     r.rate_m4 - md.med_m4 AS rate_m4_vs_chamber,
+    CAST(pm.pmed_m1 AS DOUBLE) AS party_median_rate_m1,
+    CAST(pm.pmed_m2 AS DOUBLE) AS party_median_rate_m2,
+    CAST(pm.pmed_m3 AS DOUBLE) AS party_median_rate_m3,
+    CAST(pm.pmed_m4 AS DOUBLE) AS party_median_rate_m4,
+    CAST(pm.n_party_with_bills AS BIGINT)                                        AS n_party_members_with_bills,
     CAST(r.n_bipartisan AS BIGINT)                                               AS n_bills_bipartisan,
     CASE WHEN r.n_bills > 0 THEN CAST(r.n_bipartisan AS DOUBLE) / r.n_bills END  AS bipartisan_copatron_index,
     CAST(r.n_chamber_members AS DOUBLE)
@@ -167,3 +192,4 @@ SELECT
 FROM rated AS r
 JOIN {{ ref('dim_session') }} AS s USING (session_code)
 LEFT JOIN medians AS md USING (session_code, chamber)
+LEFT JOIN party_medians AS pm USING (session_code, chamber, party)

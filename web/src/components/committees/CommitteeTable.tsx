@@ -2,9 +2,9 @@
 // Every committee, sortable by any column. Rates come from mart_committee_bi as stored and are
 // shown with their counts. The table renders sorted by name on the server, so it reads the same
 // before the script loads; the sort buttons only reorder it.
-// Median days to first action is in the data but not shown: for the money committees most stays
-// have no first-action date in the warehouse though the bills were reported (D-59, owner
-// question), so the median rests on an odd subset until that is checked.
+// Median days to first action leaves out stays that never had an action: bills left in
+// committee, and the empty same-day stay LIS writes when a report and a rereferral are recorded
+// as two rows (D-59). The count of those empty stays is not shown.
 import Link from "next/link";
 import { useState } from "react";
 import type { Committees } from "@/lib/contract";
@@ -12,7 +12,7 @@ import { rateWithCount } from "@/lib/format";
 import { type Direction, sortRows } from "@/lib/sortTable";
 
 type Row = Committees["committees"][number];
-type Key = "name" | "referred" | "kill" | "noVote" | "amended" | "open";
+type Key = "name" | "referred" | "kill" | "noVote" | "amended" | "days" | "open";
 
 const VALUE: Record<Key, (r: Row) => number | string | null> = {
   name: (r) => `${r.chamber} ${r.name}`,
@@ -20,6 +20,7 @@ const VALUE: Record<Key, (r: Row) => number | string | null> = {
   kill: (r) => r.comparison?.kill_rate ?? null,
   noVote: (r) => r.comparison?.no_vote_death_rate ?? null,
   amended: (r) => r.comparison?.friction_rate ?? null,
+  days: (r) => r.comparison?.median_days_to_first_action ?? null,
   open: (r) => r.now?.n_open_now ?? null,
 };
 
@@ -74,9 +75,10 @@ export function CommitteeTable({ data }: { data: Committees }) {
           <tr>
             <Header k="name" label="Committee" sort={sort} onSort={onSort} />
             <Header k="referred" label={`Bills ${year}`} sort={sort} onSort={onSort} className="hidden sm:table-cell" />
-            <Header k="kill" label="Killed" sort={sort} onSort={onSort} />
+            <Header k="kill" label="Stopped in committee" sort={sort} onSort={onSort} />
             <Header k="noVote" label="No recorded vote" sort={sort} onSort={onSort} className="hidden md:table-cell" />
-            <Header k="amended" label="Amended when reported" sort={sort} onSort={onSort} className="hidden lg:table-cell" />
+            <Header k="amended" label="Amended when reported" sort={sort} onSort={onSort} className="hidden xl:table-cell" />
+            <Header k="days" label="Median days to first action" sort={sort} onSort={onSort} className="hidden lg:table-cell" />
             <Header k="open" label="In committee now" sort={sort} onSort={onSort} className="hidden sm:table-cell" />
           </tr>
         </thead>
@@ -100,8 +102,11 @@ export function CommitteeTable({ data }: { data: Committees }) {
                 <td className="hidden whitespace-nowrap py-2.5 pr-3 md:table-cell">
                   {c ? rateWithCount(c.no_vote_death_rate, c.n_no_vote_deaths, c.n_bills_referred) : "—"}
                 </td>
-                <td className="hidden whitespace-nowrap py-2.5 pr-3 lg:table-cell">
+                <td className="hidden whitespace-nowrap py-2.5 pr-3 xl:table-cell">
                   {c ? rateWithCount(c.friction_rate, c.n_reported_amended, c.n_reported, "reports") : "—"}
+                </td>
+                <td className="hidden whitespace-nowrap py-2.5 pr-3 lg:table-cell">
+                  {c?.median_days_to_first_action != null ? c.median_days_to_first_action : "—"}
                 </td>
                 <td className="hidden whitespace-nowrap py-2.5 pr-3 sm:table-cell">{r.now ? r.now.n_open_now : "none yet"}</td>
               </tr>

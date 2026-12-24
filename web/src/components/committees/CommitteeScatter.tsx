@@ -1,6 +1,6 @@
 "use client";
 // Where bills die, committee by committee, in the comparison session: x is the share of referred
-// bills a committee killed, y the share that died there with no recorded vote, and the dot's
+// bills that stopped in a committee, y the share that died there with no recorded vote, and the dot's
 // area is the number of bills referred. One ink for every dot (identity is the label, not a
 // color), and House and Senate side by side as two panels on one shared scale, so the chambers
 // are compared without a color that could read as a party. The sortable table below is the
@@ -66,7 +66,7 @@ export function CommitteeScatter({ committees, label }: { committees: Committees
         ...(narrow ? { fy: { axis: null, padding: 0.12 } } : { fx: { axis: null, padding: 0.08 } }),
         x: {
           domain: [0, maxX],
-          label: "Killed in committee →",
+          label: "Stopped in committee →",
           tickFormat: pct,
           ticks: 4,
           grid: true,
@@ -121,7 +121,7 @@ export function CommitteeScatter({ committees, label }: { committees: Committees
               y: "noVote",
               ...(narrow ? { fy: "chamber" } : { fx: "chamber" }),
               title: (p: Point) =>
-                `${p.chamber} ${p.name}\n${p.referred} bills referred\nKilled: ${rateWithCount(p.kill, p.killed, p.referred)}\nNo recorded vote: ${rateWithCount(p.noVote, p.noVoteDeaths, p.referred)}`,
+                `${p.chamber} ${p.name}\n${p.referred} bills referred\nStopped in committee: ${rateWithCount(p.kill, p.killed, p.referred)}\nNo recorded vote: ${rateWithCount(p.noVote, p.noVoteDeaths, p.referred)}`,
               maxRadius: 24,
             }),
           ),

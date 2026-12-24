@@ -36,6 +36,7 @@ function milestone(s: MemberSeason, k: 1 | 2 | 3 | 4) {
     n: s[`n_m${k}`],
     rate: s[`rate_m${k}`],
     median: s[`chamber_median_rate_m${k}`],
+    party: s[`party_median_rate_m${k}`],
     vs: s[`rate_m${k}_vs_chamber`],
   };
 }
@@ -46,7 +47,8 @@ function Funnel({ s, min }: { s: MemberSeason; min: number }) {
     <div className="space-y-2">
       <table className="num w-full max-w-2xl border-collapse text-left text-sm">
         <caption className="sr-only">
-          What happened to the {s.n_bills} bills filed in {s.session_year}, beside the chamber median.
+          What happened to the {s.n_bills} bills filed in {s.session_year}, beside the chamber median and the median member
+          of the same party in the chamber.
         </caption>
         <thead className="border-b border-slate-300 text-xs uppercase tracking-wide text-slate-600">
           <tr>
@@ -59,9 +61,14 @@ function Funnel({ s, min }: { s: MemberSeason; min: number }) {
             <th scope="col" className="py-2 pr-3 font-medium">
               Chamber median
             </th>
+            {s.party && (
+              <th scope="col" className="py-2 pr-3 font-medium">
+                {s.party} median
+              </th>
+            )}
             {compare && (
               <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">
-                Difference
+                Vs. chamber
               </th>
             )}
           </tr>
@@ -76,6 +83,9 @@ function Funnel({ s, min }: { s: MemberSeason; min: number }) {
                 </th>
                 <td className="whitespace-nowrap py-2 pr-3">{rateWithCount(m.rate, m.n, s.n_bills)}</td>
                 <td className="whitespace-nowrap py-2 pr-3">{m.median === null ? "—" : sharePercent(m.median)}</td>
+                {s.party && (
+                  <td className="whitespace-nowrap py-2 pr-3">{m.party === null ? "—" : sharePercent(m.party)}</td>
+                )}
                 {compare && (
                   <td className="hidden whitespace-nowrap py-2 pr-3 sm:table-cell">{m.vs === null ? "—" : formatChange(m.vs)}</td>
                 )}
@@ -84,6 +94,16 @@ function Funnel({ s, min }: { s: MemberSeason; min: number }) {
           })}
         </tbody>
       </table>
+      <p className="text-sm text-slate-700">
+        Bills from the majority party usually pass more often, so these rates are not a measure of skill.
+        {s.party && s.n_party_members_with_bills !== null && (
+          <>
+            {" "}
+            The {s.party} median is the middle {s.party} member of the {s.chamber} that session, out of{" "}
+            {s.n_party_members_with_bills} who filed at least one bill.
+          </>
+        )}
+      </p>
       {!compare && (
         <p className="text-sm text-slate-700">
           With {s.n_bills} {s.n_bills === 1 ? "bill" : "bills"} that session, fewer than {min}, the rates are shown but
@@ -179,6 +199,9 @@ export default async function MemberPage({ params }: PageProps<"/legislators/[id
                   <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">
                     Chamber median
                   </th>
+                  <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">
+                    Party median
+                  </th>
                   <th scope="col" className="hidden py-2 pr-3 font-medium md:table-cell">
                     Effectiveness
                   </th>
@@ -194,6 +217,9 @@ export default async function MemberPage({ params }: PageProps<"/legislators/[id
                     <td className="whitespace-nowrap py-2 pr-3">{rateWithCount(x.rate_m4, x.n_m4, x.n_bills)}</td>
                     <td className="hidden whitespace-nowrap py-2 pr-3 sm:table-cell">
                       {x.chamber_median_rate_m4 === null ? "—" : sharePercent(x.chamber_median_rate_m4)}
+                    </td>
+                    <td className="hidden whitespace-nowrap py-2 pr-3 sm:table-cell">
+                      {x.party_median_rate_m4 === null || !x.party ? "—" : `${sharePercent(x.party_median_rate_m4)} (${x.party})`}
                     </td>
                     <td className="hidden whitespace-nowrap py-2 pr-3 md:table-cell">
                       {x.les_score === null ? "—" : x.les_score.toFixed(2)}

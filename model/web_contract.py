@@ -484,6 +484,11 @@ class MemberSeason(Contract):
     rate_m2_vs_chamber: Change | None
     rate_m3_vs_chamber: Change | None
     rate_m4_vs_chamber: Change | None
+    party_median_rate_m1: Rate | None
+    party_median_rate_m2: Rate | None
+    party_median_rate_m3: Rate | None
+    party_median_rate_m4: Rate | None
+    n_party_members_with_bills: int | None = Field(ge=0)
     n_bills_bipartisan: int = Field(ge=0)
     bipartisan_copatron_index: Rate | None
     les_score: float | None = Field(ge=0)

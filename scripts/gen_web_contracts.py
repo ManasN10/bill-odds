@@ -123,7 +123,9 @@ def examples() -> dict[str, wc.Contract]:
         n_m4=6, rate_m1=0.75, rate_m2=0.6667, rate_m3=0.5833, rate_m4=0.5,
         chamber_median_rate_m1=0.7, chamber_median_rate_m2=0.6, chamber_median_rate_m3=0.5,
         chamber_median_rate_m4=0.4, rate_m1_vs_chamber=0.05, rate_m2_vs_chamber=0.0667,
-        rate_m3_vs_chamber=0.0833, rate_m4_vs_chamber=0.1, n_bills_bipartisan=3,
+        rate_m3_vs_chamber=0.0833, rate_m4_vs_chamber=0.1, party_median_rate_m1=0.72,
+        party_median_rate_m2=0.62, party_median_rate_m3=0.52, party_median_rate_m4=0.42,
+        n_party_members_with_bills=40, n_bills_bipartisan=3,
         bipartisan_copatron_index=0.25, les_score=1.2,
     )  # fmt: skip
     member = wc.MemberSummary(

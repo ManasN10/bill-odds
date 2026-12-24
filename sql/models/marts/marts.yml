@@ -71,6 +71,11 @@ models:
       - {name: rate_m2_vs_chamber, data_type: double, description: "rate_m2 minus the chamber median."}
       - {name: rate_m3_vs_chamber, data_type: double, description: "rate_m3 minus the chamber median."}
       - {name: rate_m4_vs_chamber, data_type: double, description: "rate_m4 minus the chamber median."}
+      - {name: party_median_rate_m1, data_type: double, description: "Median rate_m1 over members of the same chamber, session and party with at least one bill; NULL without a party."}
+      - {name: party_median_rate_m2, data_type: double, description: "Median rate_m2 over members of the same chamber, session and party with at least one bill."}
+      - {name: party_median_rate_m3, data_type: double, description: "Median rate_m3 over members of the same chamber, session and party with at least one bill."}
+      - {name: party_median_rate_m4, data_type: double, description: "Median rate_m4 over members of the same chamber, session and party with at least one bill."}
+      - {name: n_party_members_with_bills, data_type: bigint, description: "Members of the same chamber, session and party with at least one bill: what the party medians rest on."}
       - {name: n_bills_bipartisan, data_type: bigint, description: "Bills with a co-patron of another party."}
       - {name: bipartisan_copatron_index, data_type: double, description: "n_bills_bipartisan / n_bills."}
       - {name: les_score, data_type: double, description: "Simplified legislative effectiveness score after Volden and Wiseman; chamber mean 1."}

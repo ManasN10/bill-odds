@@ -28,13 +28,13 @@ export default async function CommitteesPage() {
           Where bills died in {year}
         </h2>
         <p className="max-w-3xl text-sm text-slate-700">
-          Each dot is a committee; a bigger dot had more bills. Further right, it killed a larger share of them; higher
+          Each dot is a committee; a bigger dot had more bills. Further right, a larger share of them stopped in committee; higher
           up, more of those bills died without a recorded vote, for example by being left in committee at the deadline.
           The table below has the same numbers.
         </p>
         <CommitteeScatter
           committees={data.committees}
-          label={`Scatter plot of ${data.committees.length} committees: share of bills killed against share that died with no recorded vote, ${year}.`}
+          label={`Scatter plot of ${data.committees.length} committees: share of bills stopped in committee against share that died with no recorded vote, ${year}.`}
         />
       </section>
 
@@ -45,7 +45,7 @@ export default async function CommitteesPage() {
         <CommitteeTable data={data} />
         <dl className="grid max-w-3xl gap-x-6 gap-y-2 text-sm text-slate-700 sm:grid-cols-2">
           <div>
-            <dt className="font-medium text-slate-900">Killed</dt>
+            <dt className="font-medium text-slate-900">Stopped in committee</dt>
             <dd>
               Bills whose last stop was this committee and that failed there, by a vote to pass by indefinitely or
               table, or by being left at the deadline. Withdrawn and incorporated bills are counted separately.
@@ -53,7 +53,14 @@ export default async function CommitteesPage() {
           </div>
           <div>
             <dt className="font-medium text-slate-900">No recorded vote</dt>
-            <dd>Killed with no roll-call tally in the committee or its subcommittees. A voice vote is not recorded.</dd>
+            <dd>Stopped in committee with no roll-call tally in the committee or its subcommittees. A voice vote is not recorded.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-slate-900">Median days to first action</dt>
+            <dd>
+              Median days from referral (or day 1) to the first subcommittee or committee decision, over the referrals that were
+              acted on.
+            </dd>
           </div>
           <div>
             <dt className="font-medium text-slate-900">Amended when reported</dt>
