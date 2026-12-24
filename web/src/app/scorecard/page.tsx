@@ -37,8 +37,8 @@ export default async function ScorecardPage() {
       <header className="space-y-3">
         <h1 className="text-2xl font-semibold tracking-tight">Scorecard</h1>
         <p className="max-w-3xl text-lg text-slate-800">
-          Before any {meta.session_year} forecast, the model was tested once on the {t.session_year} session, which no part of it had
-          seen. {allBeat ? "It beat the best simple baseline at all four checkpoints." : "Results by checkpoint are below."} This page
+          Before any {meta.session_year} forecast, the model was tested once on the {t.session_year} session, which no model, baseline or
+          tuning step had read. {allBeat ? "It beat the best simple baseline at all four checkpoints." : "Results by checkpoint are below."} This page
           also shows where it is weak.
         </p>
         <p className="max-w-3xl text-sm text-slate-700">
@@ -244,7 +244,7 @@ export default async function ScorecardPage() {
             Scores: Brier score with its decomposition, Brier skill against Baseline 3, log loss, AUC, expected calibration error and
             a reliability diagram with Wilson intervals, each with bootstrap intervals over companion bills.
           </li>
-          <li>Also shown: whether a bill or an identical one became law, the result without incorporated bills, and carried-over bills.</li>
+          <li>Also shown: whether a bill, or the bill it was incorporated into, became law, the result without incorporated bills, and carried-over bills.</li>
           <li>At crossover, an interim scorecard of the steps already decided (clearing the first committee, passing the first chamber), so early deaths do not skew it.</li>
           <li>The final scorecard after the governor&apos;s last actions. Any later change to the model ships as a new version, scored separately.</li>
         </ul>

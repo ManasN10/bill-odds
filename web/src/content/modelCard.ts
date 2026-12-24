@@ -7,7 +7,7 @@ export const PRE_D57_NOTE =
 
 // Model card §2.1, "What was seen of 2026 before the test" (owner, 2026-12-23: disclose it).
 export const SEEN_2026 =
-  "What was seen of 2026 before the test: aggregate 2026 outcomes (how many bills passed, were enacted and were vetoed) were seen in early data checks. No model, baseline or tuning step read 2026 before the test, no modeling choice cited 2026 outcomes, and the governor-stage model was chosen on the 2019-2025 backtest sessions only.";
+  "What was seen of 2026 before the test: aggregate 2026 outcomes (how many bills passed, were enacted and were vetoed) were seen in early data checks. No model, baseline or tuning step read 2026 before the test, and the governor-stage model was chosen on the 2019-2025 backtest sessions only. One exception is on record: two rules that decide which days a bill counts as open in the training data were prompted by 2026 cases (16 of 21 reopened 2026 bills were enacted). Neither rule reads an outcome or was tuned on one, and both were fixed before the test ran, but the test is not untouched by design.";
 
 export const BACKTEST_OPTIMISM =
   "These scores are somewhat optimistic: the model's configuration was chosen on these same seven sessions, and the baselines were not tuned. The one-time 2026 test is the unbiased estimate.";

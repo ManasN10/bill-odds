@@ -154,8 +154,9 @@ export default async function MethodologyPage() {
 
       <Section id="neutral" title="Neutrality">
         <p>
-          One method for every bill. Party enters the model only as facts about the patron (majority or minority, same party as the
-          governor or not), and the site shows party as a letter, never as a color.
+          One method for every bill. Party enters the model as facts about the patron: the patron&apos;s party, whether it holds the
+          majority, and whether it is the governor&apos;s. The model can therefore learn a difference between the parties&apos; bills that
+          majority status does not explain. The site shows party as a letter, never as a color.
         </p>
       </Section>
 

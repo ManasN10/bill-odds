@@ -73,8 +73,9 @@ Each checkpoint grades **only the bills still open on that day**, on the primary
   decomposition (reliability, resolution, uncertainty).
 - **Brier skill score** against Baseline 3: 1 − Brier(model) / Brier(B3).
 - **Log loss** of the published P(enacted). Each stage probability is clipped to [0.005, 0.995]
-  before they are multiplied, so the published P(enacted) can be smaller than 0.005. The metric
-  clips only at 1e-15, to keep the logarithm finite.
+  before they are multiplied, and the product is clipped to the same range, so the published
+  P(enacted) is never below 0.005 or above 0.995. The metric clips only at 1e-15, to keep the
+  logarithm finite.
 - **AUC** (how well the forecasts rank enacted bills above the others).
 - **Calibration.** Reliability in 10 equal-width bins of the forecast ([0, 0.1), …, [0.9, 1.0]),
   each with its observed rate and a 95% Wilson interval, and the expected calibration error
