@@ -8,7 +8,8 @@
 import Link from "next/link";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { BillIndex, IndexRow } from "@/lib/contract";
-import { buildSearch, type Filters, matchRows, NO_FILTERS } from "@/lib/search";
+import { track } from "@/lib/analytics";
+import { buildSearch, type Filters, matchRows, NO_FILTERS, queryType } from "@/lib/search";
 import { byChance, byNumber, normalizeNumber, PAGE_SIZE } from "@/lib/sort";
 import { ForecastCell } from "./Forecast";
 
@@ -81,7 +82,17 @@ export function BillTable({ firstRows, total, stages, children }: Props) {
   const setFilter = <K extends keyof Filters>(key: K) => (v: string) => {
     setFilters((f) => ({ ...f, [key]: v as Filters[K] }));
     setShown(PAGE_SIZE);
+    track("bill_filter_used", { facet: key });
   };
+
+  // A search is counted once the reader pauses for 1.5 seconds: its kind and how many bills it
+  // found, never the words typed.
+  useEffect(() => {
+    const q = deferredQuery.trim();
+    if (!q) return;
+    const t = window.setTimeout(() => track("bill_search_used", { query_type: queryType(q, matches), results_count: matches.length }), 1_500);
+    return () => window.clearTimeout(t);
+  }, [deferredQuery, matches]);
   const filtered = deferredQuery.trim() !== "" || Object.values(filters).some((v) => v !== "all");
 
   return (
@@ -130,7 +141,15 @@ export function BillTable({ firstRows, total, stages, children }: Props) {
             <option value="awaiting_record">Awaiting official record</option>
             <option value="decided">Decided</option>
           </Select>
-          <Select id="bill-sort" label="Sort by" value={sort} onChange={(v) => setSort(v as Sort)}>
+          <Select
+            id="bill-sort"
+            label="Sort by"
+            value={sort}
+            onChange={(v) => {
+              setSort(v as Sort);
+              track("bill_filter_used", { facet: "sort" });
+            }}
+          >
             <option value="p_law">Chance of becoming law</option>
             <option value="number">Bill number</option>
             {isKeyword && <option value="best">Best match</option>}

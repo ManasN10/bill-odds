@@ -29,9 +29,9 @@ function List({ title, items, direction }: { title: string; items: Drivers["up"]
   );
 }
 
-function Body({ drivers, asOf }: { drivers: Drivers; asOf: string | null }) {
+function Body({ drivers, asOf, placement }: { drivers: Drivers; asOf: string | null; placement: DriversPlacement }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-why-body={placement}>
       <List title="Pushing the chance up" items={drivers.up} direction="up" />
       <List title="Pushing the chance down" items={drivers.down} direction="down" />
       <p className="max-w-prose text-sm text-slate-600">
@@ -55,7 +55,7 @@ export function DriversCard({ bill, placement }: { bill: BillDetail; placement: 
       <details className="rounded-lg border border-slate-200 p-4" data-placement={placement}>
         <summary className="cursor-pointer text-lg font-semibold">{heading}</summary>
         <div className="mt-4">
-          <Body drivers={bill.drivers} asOf={bill.forecast_as_of} />
+          <Body drivers={bill.drivers} asOf={bill.forecast_as_of} placement={placement} />
         </div>
       </details>
     );
@@ -65,7 +65,7 @@ export function DriversCard({ bill, placement }: { bill: BillDetail; placement: 
       <h2 id="drivers-heading" className="mb-4 text-lg font-semibold">
         {heading}
       </h2>
-      <Body drivers={bill.drivers} asOf={bill.forecast_as_of} />
+      <Body drivers={bill.drivers} asOf={bill.forecast_as_of} placement={placement} />
     </section>
   );
 }

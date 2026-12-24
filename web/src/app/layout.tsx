@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
+import { Analytics } from "@/components/Analytics";
 import { StaleNotice } from "@/components/Freshness";
 import { DataNotice } from "@/components/DataNotice";
 import { PreviewBanner } from "@/components/PreviewBanner";
+import { EXPERIMENT_ON, POSTHOG_KEY } from "@/lib/analytics";
 import { getMeta, getStatus } from "@/lib/data";
+import { headScript } from "@/lib/experiment";
 import "./globals.css";
 
 // Variable fonts from the @fontsource-variable packages (OFL), copied into the build: no font
@@ -54,8 +57,15 @@ const NAV = [
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [meta, status] = await Promise.all([getMeta(), getStatus()]);
   return (
-    <html lang="en" className={`${inter.variable} ${mono.variable}`}>
+    <html lang="en" className={`${inter.variable} ${mono.variable}`} suppressHydrationWarning={EXPERIMENT_ON}>
+      {POSTHOG_KEY && (
+        <head>
+          {/* Runs before the first paint (lib/experiment.ts); only with analytics built in. */}
+          <script dangerouslySetInnerHTML={{ __html: headScript(EXPERIMENT_ON) }} />
+        </head>
+      )}
       <body className="flex min-h-screen flex-col">
+        <Analytics />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:bg-white focus:p-2"

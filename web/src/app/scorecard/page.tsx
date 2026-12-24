@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TrackView } from "@/components/Tracked";
 import Link from "next/link";
 import { CHECKPOINT_LABEL, fixed, interval, pct1, signed } from "@/components/scorecard/format";
 import { ScorecardExplorer } from "@/components/scorecard/ScorecardExplorer";
@@ -32,6 +33,7 @@ export default async function ScorecardPage() {
   const allBeat = t.checkpoints.every((c) => c.verdict === "beats B3");
   return (
     <div className="space-y-10">
+      <TrackView event="scorecard_viewed" />
       <header className="space-y-3">
         <h1 className="text-2xl font-semibold tracking-tight">Scorecard</h1>
         <p className="max-w-3xl text-lg text-slate-800">

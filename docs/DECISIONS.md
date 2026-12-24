@@ -1130,3 +1130,31 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
   - The database holds the address once and never a token or an IP.
   - Tokens appear only in the emails' own links.
   - A test pins the stored columns to the ones the privacy page lists, so a new column fails it until the page is updated.
+
+### D-64 Analytics and the why-card experiment as built — 2026-12-24 (off until the owner sets a PostHog key)
+- **Built:**
+  - `web/src/lib/analytics.ts`: the typed event map and the only caller of PostHog.
+  - `web/src/lib/experiment.ts`: assignment and the `<head>` script.
+  - `web/src/components/Analytics.tsx`, `bill/BillTracking.tsx` and `Tracked.tsx`.
+  - The `/ingest` rewrites in `next.config.ts`, which exist only in a build with a key.
+  - `model/experiment.py`: power, the sample-ratio check, the Beta-Binomial decision, and the readout from a PostHog export.
+  - `docs/EXPERIMENT_PLAN.md`.
+  - The events are those of the plan, plus `bill_dwell_10s` and `web_vital_lcp`, which the bounce and LCP guardrails need.
+- **Off:** without `NEXT_PUBLIC_POSTHOG_KEY`, posthog-js is never loaded, `track()` does nothing, there is no `/ingest` route and no `<head>` script, and the privacy page says there are no analytics. The experiment also needs `NEXT_PUBLIC_EXPERIMENT_WHY_CARD=on`. Until then every visitor gets the open card, as before.
+- **Local assignment instead of PostHog's flag evaluation:** the variant is FNV-1a of the visitor's random id, set on `<html>` by an inline `<head>` script before the first paint. Both placements are in the HTML and CSS shows one.
+  - PostHog's flags would need a network call or a server-side bootstrap. A static page can't bootstrap, and the network call would make the layout shift or keep the card hidden while it waited.
+  - Exposure is still PostHog's `$feature_flag_called` event, carrying the local variant, so PostHog's experiment view can read it.
+  - `advanced_disable_flags` is on, so nothing else can assign a variant.
+  - Reversible: switch to PostHog flags and bootstrap them if the site ever renders per request.
+- **Privacy settings:**
+  - Autocapture, session replay, heatmaps, surveys, web experiments and remote scripts are all off.
+  - `person_profiles: identified_only`, and visitors are never identified.
+  - Every URL property is cut to its path in `before_send`.
+  - Search queries are reported by kind only.
+  - Do Not Track and Global Privacy Control turn everything off, including the visitor id.
+  - PostHog's "Discard client IP data" project setting is an owner step: the client cannot drop the IP PostHog sees at ingestion.
+- **Tests:**
+  - vitest: the split is 50.0% ± 1.5% over 20,000 ids; the `<head>` script agrees with the code; Do Not Track and blocked storage leave the default; URLs are stripped; both placements render with the experiment on and one without.
+  - `tests/test_experiment.py`: the power table matches D-14 (1,471 per arm for 5% → 7.5%, and 11.2%, 9.6% and 8.1% at 300, 500 and 1,000). A known effect is shipped. A broken split voids the result. With no effect, the rule shipped 6.2% of 1,000 simulated null tests, about the one-sided 5% it implies; at these sizes the loss limit barely binds.
+  - `web/e2e/experiment.spec.ts`, against a build with a dummy key and the experiment on, with every `/ingest` request answered locally: each variant shows one placement from the first paint, with layout shift under 0.01. Do Not Track sends nothing and stores nothing. A typed search is sent without its words.
+  - The e2e test hides the headless browser's bot markers (`webdriver` and the brand list) from posthog-js; the site's own bot filter stays on.

@@ -2,6 +2,7 @@
 // Follow a bill by email (D-15). While alerts are switched off, submitting says plainly that
 // nothing was sent or stored (lib/submit.ts); switched on, it starts the double opt-in.
 import { useState } from "react";
+import { currentVariant, track, visitorId } from "@/lib/analytics";
 import { type SubmitResult, submitFollow } from "@/lib/submit";
 import { Honeypot } from "../Honeypot";
 import { Modal } from "../Modal";
@@ -23,13 +24,17 @@ export function FollowButton({ billNumber }: { billNumber: string }) {
       title={`Follow ${billNumber}`}
       trigger={<>Follow</>}
       triggerClassName="rounded border border-slate-900 bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
+      onOpen={() => track("follow_cta_clicked", { bill_number: billNumber, variant: currentVariant() })}
     >
         <form
           className="relative space-y-3"
           noValidate
           onSubmit={async (e) => {
             e.preventDefault();
-            const r = await submitFollow({ email, billNumber, website });
+            const variant = currentVariant();
+            // Only a valid-looking address counts as a submission; the address itself is never sent to analytics.
+            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) track("follow_form_submitted", { bill_number: billNumber, variant });
+            const r = await submitFollow({ email, billNumber, website, distinctId: visitorId() ?? undefined, variant: variant ?? undefined });
             setMessage(r.ok ? "Check your inbox and press the button in our email to confirm." : MESSAGE[r.reason]);
           }}
         >

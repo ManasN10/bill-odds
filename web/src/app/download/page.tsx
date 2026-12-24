@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getMeta } from "@/lib/data";
+import { TrackedDownload } from "@/components/Tracked";
 import { COLUMNS } from "@/content/download";
 import { formatTimestamp } from "@/lib/format";
 
@@ -26,9 +27,9 @@ export default async function DownloadPage() {
           {meta.session_year} forecasts
         </h2>
         <p>
-          <a href={href} download className="inline-block rounded bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700">
+          <TrackedDownload href={href} download className="inline-block rounded bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700">
             Download {file}
-          </a>
+          </TrackedDownload>
         </p>
         <dl className="num grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-slate-600">Bills</dt>

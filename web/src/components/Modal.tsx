@@ -8,18 +8,24 @@ export function Modal({
   title,
   children,
   triggerClassName,
+  onOpen,
 }: {
   trigger: React.ReactNode;
   title: string;
   children: React.ReactNode;
   triggerClassName: string;
+  onOpen?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const close = () => ref.current?.close();
   const id = `dialog-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`;
   return (
     <>
-      <button type="button" className={triggerClassName} aria-haspopup="dialog" onClick={() => ref.current?.showModal()}>
+      <button type="button" className={triggerClassName} aria-haspopup="dialog" onClick={() => {
+          ref.current?.showModal();
+          onOpen?.();
+        }}
+      >
         {trigger}
       </button>
       <dialog

@@ -57,3 +57,14 @@ export function matchRows(
   const scores = new Map(search.search(q).map((h) => [h.id as string, h.score]));
   return filtered.filter((r) => scores.has(r.bill_number)).map((row) => ({ row, score: scores.get(row.bill_number)! }));
 }
+
+// What kind of search a query was, for analytics (lib/analytics.ts): a bill number, a patron's
+// name (the query is part of a matching bill's chief patron), or keywords. The query itself is
+// never sent.
+export function queryType(query: string, results: IndexRow[]): "bill_number" | "patron" | "keyword" {
+  const q = query.trim();
+  if (NUMBER_QUERY.test(normalizeNumber(q))) return "bill_number";
+  const lower = q.toLowerCase();
+  if (results.some((r) => r.patron_name?.toLowerCase().includes(lower))) return "patron";
+  return "keyword";
+}

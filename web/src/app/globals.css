@@ -29,3 +29,15 @@ body {
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-slate-900;
 }
+
+/* Experiment exp-why-card-position-v1 (D-14): the <head> script sets data-why-card before the
+   first paint. Without it, the open card shows and the collapsed copy is hidden. */
+.why-control {
+  display: none;
+}
+html[data-why-card="control"] .why-control {
+  display: block;
+}
+html[data-why-card="control"] .why-test {
+  display: none;
+}

@@ -1,5 +1,5 @@
-// Feature flags whose values come from the Phase 5 experiment (PostHog). Until then each flag
-// has a fixed default, and both variants are built and tested.
+// Placements the why-card experiment chooses between (D-14, D-64). The experiment assigns them
+// in lib/experiment.ts; while it is off, the default below is what every visitor gets.
 //
 // drivers placement: where "Why the model thinks this" sits on a bill page.
 //   card_below_forecast: an open card right under the forecast (the default).

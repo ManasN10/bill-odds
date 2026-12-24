@@ -12,6 +12,8 @@ export const metadata: Metadata = {
 // web/db/migrations/001_alerts.sql (D-15, invariant 8).
 const ALERTS_ON = process.env.NEXT_PUBLIC_ALERTS === "on";
 const REPORTS_ON = process.env.NEXT_PUBLIC_ERROR_REPORTS === "on";
+const ANALYTICS_ON = Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY);
+const EXPERIMENT_ON = ANALYTICS_ON && process.env.NEXT_PUBLIC_EXPERIMENT_WHY_CARD === "on";
 
 export default async function PrivacyPage() {
   const meta = await getMeta();
@@ -24,7 +26,11 @@ export default async function PrivacyPage() {
           Today
         </h2>
         <ul className="list-disc space-y-1 pl-5">
-          <li>No accounts, no cookies, no advertising and no analytics.</li>
+          <li>
+            {ANALYTICS_ON
+              ? "No accounts, no cookies and no advertising. Anonymous usage statistics are on, as described below."
+              : "No accounts, no cookies, no advertising and no analytics."}
+          </li>
           <li>Fonts and charts are served from this site, so reading a page sends nothing to a third party.</li>
           {ALERTS_ON ? (
             <li>Email alerts are on. What they store is listed below.</li>
@@ -86,12 +92,37 @@ export default async function PrivacyPage() {
       </section>
       <section aria-labelledby="stats-heading" className="space-y-2">
         <h2 id="stats-heading" className="text-lg font-semibold">
-          If usage statistics are added
+          {ANALYTICS_ON ? "Usage statistics" : "If usage statistics are added"}
         </h2>
-        <p>
-          They would count page views and clicks without your email address, anything you type into a form, or your IP address. This
-          page will say so before they start.
-        </p>
+        {ANALYTICS_ON ? (
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              Your browser keeps a random visitor id in its local storage. It is not a cookie and says nothing about you; clearing
+              site data removes it.
+            </li>
+            <li>
+              Under that id we count page views and a few actions: searches (only their kind and number of results, never the
+              words), filters, bill page views, time on a bill page, opening the follow form, the CSV download, and page speed.
+            </li>
+            <li>
+              Never your email address, anything you type into a form, or your IP address. Addresses in the page links are cut to
+              their path, and the statistics service is set to discard IP addresses. Statistics go through this site, not straight
+              to the service (PostHog).
+            </li>
+            {EXPERIMENT_ON && (
+              <li>
+                We are testing where the &ldquo;Why the model thinks this&rdquo; section sits on bill pages: half of visitors see it
+                open under the forecast, half see it collapsed lower down. Both see the same explanation.
+              </li>
+            )}
+            <li>With Do Not Track or Global Privacy Control set in your browser, nothing is stored or sent.</li>
+          </ul>
+        ) : (
+          <p>
+            They would count page views and clicks without your email address, anything you type into a form, or your IP address.
+            This page will say so before they start.
+          </p>
+        )}
       </section>
       <p>
         Questions:{" "}

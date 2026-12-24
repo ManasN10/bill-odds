@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TrackView } from "@/components/Tracked";
 import Link from "next/link";
 import {
   CLIP_SENTENCE,
@@ -33,6 +34,7 @@ export default async function MethodologyPage() {
   const meta = await getMeta();
   return (
     <div className="max-w-3xl space-y-8 text-slate-800">
+      <TrackView event="methodology_viewed" />
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">Methodology</h1>
         <p className="text-lg">
