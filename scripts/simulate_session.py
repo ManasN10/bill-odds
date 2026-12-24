@@ -399,6 +399,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--plan", action="store_true", help="print the default days and stop")
     ap.add_argument("--faults", action="store_true", help="run the injected faults instead")
     ap.add_argument("--compare", action="store_true", help="compare and grade the audit log")
+    ap.add_argument("--resume", action="store_true",
+                    help="keep the audit log; run only the days not done")  # fmt: skip
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s level=%(levelname)s %(message)s")
     days = ([dt.date.fromisoformat(x) for x in args.days.split(",")] if args.days
@@ -419,8 +421,14 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, indent=1, default=str))
         return 0
     chain = fit_chain()
-    new_audit_dir(audit_dir)
     results = []
+    if args.resume and (SIM / "result.json").exists():
+        # a stopped replay goes on from its first unfinished day, on the same audit log
+        results = [r for r in json.loads((SIM / "result.json").read_text()) if r.get("rc") == 0]
+        done = {r["day"] for r in results}
+        days = [d for d in days if str(d) not in done]
+    else:
+        new_audit_dir(audit_dir)
     for day in days:
         t = time.monotonic()
         res = run_day(day, chain, audit_dir)
