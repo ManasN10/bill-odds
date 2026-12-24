@@ -108,6 +108,8 @@ def checkpoint_forecasts(snaps: pl.DataFrame, checkpoint: str, day: dt.date | No
             .first()
         )
         return first.with_columns(pl.col("as_of").alias("standing_from"))
+    if day is None:  # a fixed checkpoint whose day is not known yet has no graded forecast
+        return s.clear().with_columns(pl.col("as_of").alias("standing_from"))
     s = s.filter(pl.col("as_of") <= day)
     standing = s.group_by("model_version").agg(pl.col("as_of").max().alias("standing_from"))
     return s.join(standing, on="model_version").filter(pl.col("as_of") == pl.col("standing_from"))
@@ -346,21 +348,22 @@ def checkpoint_days(dates: dict[str, dt.date]) -> dict[str, dt.date]:
     }
 
 
-def live_baselines(con, snaps: pl.DataFrame, days: dict[str, dt.date]) -> pl.DataFrame:
-    """B1-B3 at each checkpoint for the graded bills: fitted on the production training
-    sessions (as the frozen model), applied to each bill's features on its checkpoint day
-    from the warehouse. Not run before 2027 outcomes exist."""
+def live_baselines(
+    con, snaps: pl.DataFrame, days: dict[str, dt.date], year: int = SESSION_YEAR
+) -> pl.DataFrame:
+    """B1-B3 at each checkpoint for the graded bills: fitted on the production training sessions
+    (the frozen model's, D-18), applied to each bill's row on the day its graded forecast stands
+    for, read as live scoring reads it (`splits.live_frame`). The baselines' cells (stage,
+    patron's party position, government) do not change between the as-of and the full build."""
     from model import baselines, splits
-    from model import matrix as mx
 
-    train = mx.add_congestion(splits.production_frame(con))
-    feats = [f.name for f in mx.active_features()]
+    train = splits.production_frame(con, baselines.FEATURES)
     parts = []
     for c in CHECKPOINTS:
         fc = checkpoint_forecasts(snaps, c, days.get(c))
         for day in sorted(fc["as_of"].unique()):
             keys = fc.filter(pl.col("as_of") == day)["bill_key"].implode()
-            rows = mx.add_congestion(splits.live_frame(con, SESSION_YEAR, day, feats))
+            rows = splits.live_frame(con, year, day, baselines.FEATURES)
             rows = rows.filter((pl.col("snapshot_date") == day) & pl.col("bill_key").is_in(keys))
             out = rows.select("bill_key")
             for b in baselines.BASELINES:

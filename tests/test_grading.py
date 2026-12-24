@@ -334,3 +334,42 @@ def test_a_missing_baseline_stops_the_grade():
     base = baselines().filter(pl.col("bill_key") != BILLS[0])
     with pytest.raises(ValueError, match="no baseline forecast"):
         gr.final(frame(season()), outcomes(), base, DAYS)
+
+
+@pytest.mark.skipif(not WAREHOUSE.exists(), reason="needs the local warehouse")
+def test_live_baselines_give_every_graded_2027_bill_all_three_baselines():
+    """The grading CLI's baselines run end to end on the real warehouse: each graded bill of a
+    checkpoint gets B1-B3 from its own live row of that day, as probabilities."""
+    import duckdb
+
+    with duckdb.connect(str(WAREHOUSE), read_only=True) as con:
+        day = con.execute(
+            "SELECT max(snapshot_date) FROM feat_bill_day WHERE bill_key LIKE '20271:%'"
+        ).fetchall()[0][0]
+        keys = [
+            r[0]
+            for r in con.sql(
+                "SELECT bill_key FROM feat_bill_day WHERE bill_key LIKE '20271:%' "
+                "AND snapshot_date = $d ORDER BY bill_key LIMIT 10",
+                params={"d": day},
+            ).fetchall()
+        ]
+        snaps = pl.DataFrame(
+            {
+                "bill_key": keys,
+                "model_version": "v-test",
+                "as_of": [day] * len(keys),
+                "generated_at_utc": "2027-01-12T23:00:00Z",
+                "status": "open",
+                "current_stage": [0] * len(keys),
+                "p_law": [0.5] * len(keys),
+            }
+        )
+        out = gr.live_baselines(con, snaps, {"launch": day})
+    assert keys
+    for c in ("at_filing", "launch"):
+        rows = out.filter(pl.col("checkpoint") == c)
+        assert sorted(rows["bill_key"]) == sorted(keys)
+        for b in ("p_B1", "p_B2", "p_B3"):
+            assert rows[b].is_between(0, 1, closed="none").all()
+    assert out.filter(pl.col("checkpoint") == "crossover_eve").is_empty()
