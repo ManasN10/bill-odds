@@ -3,6 +3,7 @@
     python -m model.train search --kind linear              # the logistic grid, all stages
     python -m model.train search --kind tree --stage 1      # the LightGBM search for P1
     python -m model.train select                            # pick per stage, write the report
+    python -m model.train --final --version v1.0.0          # the freeze (model/frozen.py)
 
 **Two model types per stage** (docs/MODEL_CARD.md §1):
 - **A, L2 logistic regression** on the `LinearEncoder` design (standardized numbers with
@@ -35,6 +36,7 @@ import hashlib
 import itertools
 import json
 import logging
+import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -604,8 +606,24 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--stage", type=int, action="append", help="default: all four")
     s.add_argument("--n", type=int, default=30, help="tree configurations per stage")
     sub.add_parser("select")
+    f = sub.add_parser("final", help="fit on 2016-2026 and freeze (model/frozen.py)")
+    f.add_argument("--version", required=True, help="vMAJOR.MINOR.PATCH, e.g. v1.0.0")
+    f.add_argument("--out", type=Path, help="default: model/artifacts/frozen/<version>")
+    f.add_argument("--allow-dirty", action="store_true",
+                   help="trial freeze, uncommitted tree; refused in the frozen folder")  # fmt: skip
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["--final"]:  # the spelling in the owner's instructions
+        argv[0] = "final"
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if args.cmd == "final":
+        from model import frozen
+
+        out = args.out or frozen.folder(args.version)
+        with duckdb.connect(str(DB_PATH), read_only=True) as con:
+            frozen.freeze(out, args.version, con, allow_dirty=args.allow_dirty)
+        print(json.dumps(frozen.verify_parity(out), indent=1, sort_keys=True))
+        return 0
     with duckdb.connect(str(DB_PATH), read_only=True) as con:
         frame = load_frame(con)
     if args.cmd == "select":
