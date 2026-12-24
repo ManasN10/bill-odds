@@ -33,6 +33,11 @@ list yet, and their provisional events (Bills.csv, hourly) are all there is.
   no new forecasts, the last good ones stay with the stale notice (invariant 9).
 - The result says `source="bills"`; the site labels such forecasts (owner, D-60).
 
+**Late floor sessions (D-50 open risk, owner).** On crossover day and the last days before
+adjournment, a floor session can run past History's regeneration. If Bills.csv shows an action
+dated the covered day in a version written after History's Last-Modified, History lacks it and
+the rule would drop its provisional copy, so the covered day goes back one (`late_floor=True`).
+
 **The override.** `--as-of` scores as of another day for a dry-run review. It never makes a
 publishable forecast: the manifest records it, and `publishable` is false. History's coverage
 still decides which provisional events are dropped (`history_cover_date`), because History
@@ -73,6 +78,7 @@ class AsOf:
     lag_days: int  # today (Eastern) minus history_cover_date
     source: str = "history"  # "history" (D-50), "bills" (D-58 option B) or "override"
     bills_last_modified_utc: str | None = None  # set when Bills.csv set the day
+    late_floor: bool = False  # the covered day went back one (late floor session guard)
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -170,6 +176,53 @@ def calendar_dates(session_code: str, path: Path = CALENDAR_YAML) -> dict:
     return out
 
 
+LATE_FLOOR_DAYS_BEFORE_ADJOURNMENT = 3  # owner: "the last 3 days before adjournment"
+
+
+def late_floor_days(dates: dict) -> set[dt.date]:
+    """Crossover day, and adjournment day with the 3 days before it (a superset of either
+    reading of "the last 3 days": the guard only ever moves the day back on evidence)."""
+    out = {dates["crossover"]} if "crossover" in dates else set()
+    if "adjournment_sine_die" in dates:
+        end = dates["adjournment_sine_die"]
+        out |= {end - dt.timedelta(days=k) for k in range(LATE_FLOOR_DAYS_BEFORE_ADJOURNMENT + 1)}
+    return out
+
+
+def late_actions(
+    session_code: str, day: dt.date, after_utc: dt.datetime, *,
+    manifest: Path = MANIFEST_JSONL, bronze: Path = BRONZE_BILLS,
+) -> int:  # fmt: skip
+    """Actions dated `day` whose first Bills.csv version was written after `after_utc` (that
+    version's Last-Modified; its fetch time when the header is missing, which is later, so the
+    guard errs toward going back)."""
+    import duckdb
+
+    parts = bronze / f"session_code={session_code}"
+    if not any(parts.glob("*.parquet")):
+        return 0
+    lm = {sha: parsedate_to_datetime(r["last_modified"]).astimezone(dt.UTC)
+          for sha, r in first_fetches("Bills", session_code, manifest).items()
+          if r.get("last_modified")}  # fmt: skip
+    markers = ("house", "senate", "conference", "governor")
+    union = " UNION ALL ".join(
+        f"SELECT trim(bill_id) AS b, '{m}' AS m, last_{m}_action_date AS d, "
+        f"trim(last_{m}_action) AS t, source_sha256, fetched_at_utc "
+        f"FROM read_parquet('{parts}/*.parquet')"
+        for m in markers
+    )  # fmt: skip
+    rows = duckdb.sql(
+        f"SELECT b, m, t, source_sha256, fetched_at_utc FROM ({union}) "
+        f"WHERE d = DATE '{day}' AND nullif(t, '') IS NOT NULL"
+    ).fetchall()
+    first: dict[tuple, dt.datetime] = {}
+    for b, m, t, sha, fetched in rows:
+        written = lm.get(sha, fetched.astimezone(dt.UTC))
+        key = (b, m, t)
+        first[key] = min(first.get(key, written), written)
+    return sum(t > after_utc for t in first.values())
+
+
 def check_bills_only(con, session_code: str) -> None:
     """Option B's last guard, on the built as-of warehouse: History must list none of the bills
     that are open, so Bills.csv's provisional events are all there is to know about them."""
@@ -200,9 +253,11 @@ def resolve(
     calendar_yaml: Path = CALENDAR_YAML,
     history_sha: str | None = None,
     bills_sha: str | None = None,
+    late=None,
 ) -> AsOf:
     """The as-of date for a run at `now_utc`, by the rule or (dry run only) an override.
-    `history_sha` / `bills_sha` are the loaded files' SHA-256 (default: read from bronze);"""
+    `history_sha` / `bills_sha` are the loaded files' SHA-256 (default: read from bronze);
+    `late(day, after_utc)` counts late actions (default: `late_actions` on bronze)."""
     complete_hour, max_lag = freshness_config(site_yaml)
     sha = history_sha or loaded_history_sha(session_code)
     last_modified = history_last_modified(session_code, sha, manifest)
@@ -219,6 +274,13 @@ def resolve(
                     lag_days=lag, source="override")  # fmt: skip
     dates = calendar_dates(session_code, calendar_yaml)
     if lag <= max_lag:
+        if cover in late_floor_days(dates):
+            late = late or (lambda d, t: late_actions(session_code, d, t, manifest=manifest))
+            n = late(cover, last_modified)
+            if n:
+                back = cover - dt.timedelta(days=1)
+                return AsOf(back, back, stamp, override=False, publishable=True,
+                            lag_days=(today - back).days, late_floor=True)  # fmt: skip
         return AsOf(cover, cover, stamp, override=False, publishable=True, lag_days=lag)
     stale = (f"History.csv for {session_code} covers {cover} (Last-Modified {stamp}), {lag} days "
              f"before today ({today}); the limit is {max_lag} (config/site.yaml "

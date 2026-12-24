@@ -1,5 +1,5 @@
 """The as-of rule's Phase 5 additions: D-58 option B (Bills.csv sets the day before History is
-regenerated), with its refusals.
+regenerated) and the late floor session guard (D-50 open risk), with their refusals.
 
 Every refusal must fall back to option A (hold): an AsOfError, never a guessed date.
 """
@@ -114,6 +114,82 @@ def test_option_b_holds_when_history_lists_an_open_bill():
     asof.check_bills_only(_warehouse(open_in_history=False), "20271")  # a resolved carryover
     with pytest.raises(asof.AsOfError, match="lists 1 open bills"):
         asof.check_bills_only(_warehouse(open_in_history=True), "20271")
+
+
+# ---------------------------------------------------------------- late floor sessions
+CROSSOVER = dt.date(2027, 2, 9)  # estimated, config/session_calendar.yaml
+
+
+def _history(lm: str) -> dict:
+    return {**STALE_HISTORY, "last_modified": lm}
+
+
+def test_late_floor_guard_moves_crossover_day_back_one_on_a_late_action(tmp_path):
+    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"))  # 9 PM Feb 9
+    calls = []
+
+    def late(day, after):
+        calls.append((day, after))
+        return 3
+
+    a = asof.resolve("20271", at(2027, 2, 10, 12), late=late, **kw)
+    assert calls == [(CROSSOVER, dt.datetime(2027, 2, 10, 2, 0, tzinfo=UTC))]
+    assert (a.as_of, a.history_cover_date, a.late_floor) == (CROSSOVER - dt.timedelta(1),) * 2 + (
+        True,
+    )
+
+
+def test_late_floor_guard_keeps_the_day_without_a_late_action(tmp_path):
+    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"))
+    a = asof.resolve("20271", at(2027, 2, 10, 12), late=lambda d, t: 0, **kw)
+    assert a.as_of == CROSSOVER and not a.late_floor
+
+
+def test_late_floor_guard_is_not_consulted_on_an_ordinary_day(tmp_path):
+    kw = setup(tmp_path, _history("Wed, 03 Feb 2027 02:00:00 GMT"))
+
+    def late(day, after):
+        raise AssertionError("not a guard day")
+
+    assert asof.resolve("20271", at(2027, 2, 3, 12), late=late, **kw).as_of == dt.date(2027, 2, 2)
+
+
+def test_late_floor_days_are_crossover_and_the_end_of_the_session():
+    days = asof.late_floor_days(asof.calendar_dates("20271"))
+    assert days == {CROSSOVER, *(dt.date(2027, 2, d) for d in (24, 25, 26, 27))}
+
+
+def _bills_part(folder: Path, name: str, sha: str, fetched: str, rows: list[tuple]) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    values = ", ".join(f"('{b}', DATE '{d}', '{t}')" for b, d, t in rows)
+    duckdb.sql(
+        f"COPY (SELECT bill_id, d AS last_house_action_date, t AS last_house_action, "
+        "NULL::DATE AS last_senate_action_date, NULL::VARCHAR AS last_senate_action, "
+        "NULL::DATE AS last_conference_action_date, NULL::VARCHAR AS last_conference_action, "
+        "NULL::DATE AS last_governor_action_date, NULL::VARCHAR AS last_governor_action, "
+        f"'{sha}' AS source_sha256, TIMESTAMPTZ '{fetched}' AS fetched_at_utc "
+        f"FROM (VALUES {values}) v(bill_id, d, t)) TO '{folder / name}.parquet' (FORMAT parquet)"
+    )
+
+
+def test_late_actions_counts_actions_first_written_after_history(tmp_path):
+    bronze = tmp_path / "bills"
+    parts = bronze / "session_code=20271"
+    day = "2027-02-09"
+    # v1 written 8:45 PM (before History's 9 PM), v2 written 11:00 PM; v3 has no Last-Modified
+    _bills_part(parts, "v1", "1" * 64, "2027-02-10 02:17:00+00", [("HB1", day, "Passed House")])
+    _bills_part(parts, "v2", "2" * 64, "2027-02-10 04:17:00+00",
+                [("HB1", day, "Passed House"), ("HB2", day, "Passed House")])  # fmt: skip
+    _bills_part(parts, "v3", "3" * 64, "2027-02-10 05:17:00+00", [("HB3", day, "Defeated")])
+    manifest = tmp_path / "m.jsonl"
+    recs = [bills("Wed, 10 Feb 2027 01:45:00 GMT", "2027-02-10T02:17:00Z", "1" * 64),
+            bills("Wed, 10 Feb 2027 04:00:00 GMT", "2027-02-10T04:17:00Z", "2" * 64),
+            bills(None, "2027-02-10T05:17:00Z", "3" * 64)]  # fmt: skip
+    manifest.write_text("".join(json.dumps({"session_code": "20271", "status": 200, **r}) + "\n"
+                                for r in recs))  # fmt: skip
+    history_lm = dt.datetime(2027, 2, 10, 2, 0, tzinfo=UTC)
+    n = asof.late_actions("20271", CROSSOVER, history_lm, manifest=manifest, bronze=bronze)
+    assert n == 2  # HB2 (written 11 PM) and HB3 (fetch time, header missing); not HB1
 
 
 # ---------------------------------------------------------------- clock changes
