@@ -198,7 +198,7 @@ def run(
             con,
             payload,
             now,
-            now,
+            stage_clock.run_started(marks, now),
             preview=None,
             data_notice=notice,
             stale_after_minutes=stale_after(session_day),

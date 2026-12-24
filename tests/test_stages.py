@@ -98,3 +98,14 @@ def monitors_run(run_dir, now):
         "held": (run_dir / "held.json").exists(),
         "run_seconds": monitors.run_seconds(run_dir / "stages.txt", now),
     }
+
+
+def test_the_run_starts_at_its_first_mark_not_at_the_scoring_step():
+    """With `now` passed as both times, every live status page said "Run time: not recorded"
+    (the launch audit, D-67)."""
+    now = dt.datetime(2027, 1, 14, 11, 30, tzinfo=dt.UTC)
+    first = dt.datetime(2027, 1, 14, 11, 17, 5, tzinfo=dt.UTC).timestamp()
+    marks = [("bronze", first + 60), ("restore", first)]
+    assert stages.run_started(marks, now) == dt.datetime(2027, 1, 14, 11, 17, 5, tzinfo=dt.UTC)
+    assert stages.run_started([], now) == now
+    assert stages.run_started([("x", now.timestamp() + 99)], now) == now  # a clock never runs back

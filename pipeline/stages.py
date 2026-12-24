@@ -25,6 +25,16 @@ EASTERN = ZoneInfo("America/New_York")
 HISTORY_DAYS = 7
 
 
+def run_started(marks: list[tuple[str, float]], now: dt.datetime) -> dt.datetime:
+    """When the run began: its first mark (the workflow's first step), else `now`. The status
+    page's run time is the time from there to the site build; passing `now` for both, as the
+    scoring step once did, made every live run read 0 seconds, "not recorded" (the launch
+    audit, D-67)."""
+    if not marks:
+        return now
+    return min(now, dt.datetime.fromtimestamp(int(min(t for _, t in marks)), dt.UTC))
+
+
 def read_marks(path: Path) -> list[tuple[str, float]]:
     """(stage, start in unix seconds) in file order; a malformed line is skipped, since a
     clock must never fail a run."""
