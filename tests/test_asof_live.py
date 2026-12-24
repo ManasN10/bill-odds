@@ -185,7 +185,8 @@ def test_late_floor_guard_is_not_consulted_on_an_ordinary_day(tmp_path):
 
 def test_late_floor_days_are_crossover_and_the_end_of_the_session():
     days = asof.late_floor_days(asof.calendar_dates("20271"))
-    assert days == {CROSSOVER, *(dt.date(2027, 2, d) for d in (24, 25, 26, 27))}
+    eve = CROSSOVER - dt.timedelta(days=1)  # the crossover_eve checkpoint's day (D-67)
+    assert days == {eve, CROSSOVER, *(dt.date(2027, 2, d) for d in (24, 25, 26, 27))}
 
 
 def _bills_part(folder: Path, name: str, sha: str, fetched: str, rows: list[tuple]) -> None:

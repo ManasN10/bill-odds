@@ -193,9 +193,14 @@ LATE_FLOOR_SETTLE_HOUR_ET = 6
 
 
 def late_floor_days(dates: dict) -> set[dt.date]:
-    """Crossover day, and adjournment day with the 3 days before it (a superset of either
-    reading of "the last 3 days": the guard only ever moves the day back on evidence)."""
-    out = {dates["crossover"]} if "crossover" in dates else set()
+    """The day before crossover and crossover day, and adjournment day with the 3 days before
+    it (a superset of either reading of "the last 3 days": the guard only ever moves the day
+    back on evidence). The day before crossover is the forecast graded as crossover_eve, and
+    the floor works late into that night too, so it is guarded like adjournment_eve (the
+    launch audit, D-67)."""
+    out = set()
+    if "crossover" in dates:
+        out |= {dates["crossover"] - dt.timedelta(days=1), dates["crossover"]}
     if "adjournment_sine_die" in dates:
         end = dates["adjournment_sine_die"]
         out |= {end - dt.timedelta(days=k) for k in range(LATE_FLOOR_DAYS_BEFORE_ADJOURNMENT + 1)}
