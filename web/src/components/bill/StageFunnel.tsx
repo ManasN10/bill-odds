@@ -1,7 +1,9 @@
 // The four steps to becoming law, with the model's chance of clearing each one. The chances are
 // conditional: each assumes the bill got through the steps before it, which is why they are
 // often high late in the path even when the overall chance is low. The overall chance is their
-// product (the hero's number).
+// product (the hero's number), kept within 0.5% and 99.5% like every published chance, so a
+// long shot whose steps multiply to less than 0.5% is shown at the floor; the sentence below
+// says so rather than claim a product the reader cannot reproduce.
 import type { BillDetail } from "@/lib/contract";
 import { formatPercent } from "@/lib/format";
 
@@ -18,9 +20,17 @@ function steps(chamber: BillDetail["chamber"]): Step[] {
   ];
 }
 
+const FLOOR = 0.005; // model/calibrate.py CLIP
+
+/** The product of the chances still ahead, as the model multiplies them. */
+export function stageProduct(probs: NonNullable<BillDetail["stage_probabilities"]>): number {
+  return [probs.p1, probs.p2, probs.p3, probs.p4].reduce<number>((acc, p) => (p === null ? acc : acc * p), 1);
+}
+
 export function StageFunnel({ bill }: { bill: BillDetail }) {
   const probs = bill.stage_probabilities;
   const resolved = bill.p_law === null;
+  const atFloor = probs !== null && !resolved && stageProduct(probs) < FLOOR;
   return (
     <section aria-labelledby="funnel-heading" className="space-y-3">
       <h2 id="funnel-heading" className="text-lg font-semibold">
@@ -65,8 +75,10 @@ export function StageFunnel({ bill }: { bill: BillDetail }) {
       </ol>
       {probs && !resolved ? (
         <p className="max-w-prose text-sm text-slate-600">
-          Each step&rsquo;s chance assumes the bill clears the steps before it. Multiplied together they give the overall
-          chance of {formatPercent(bill.p_law!)}.
+          Each step&rsquo;s chance assumes the bill clears the steps before it.{" "}
+          {atFloor
+            ? `Multiplied together they give less than 0.5%; the site shows any chance that low as ${formatPercent(bill.p_law!)}.`
+            : `Multiplied together they give the overall chance of ${formatPercent(bill.p_law!)}.`}
         </p>
       ) : (
         !resolved && (
