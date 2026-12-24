@@ -4,7 +4,8 @@
 
 Writes, and never publishes:
 - `RUN/scores.json`: the run record (mode, as-of rule, model version, the frozen manifest's
-  hash, inputs, package versions) and one row per bill, the snapshot's content;
+  hash, inputs, package versions, the late actions the build left out, D-66) and one row per
+  bill, the snapshot's content;
 - `RUN/web/data/`: the site's whole data tree, validated against the contract and reconciled
   value for value with those rows (model/reconcile.py), so the site can only show what the
   snapshot will record;
@@ -113,6 +114,26 @@ def check_not_backward(as_of: dt.date, audit_dir: Path) -> None:
         )
 
 
+LATE_ACTIONS_LISTED = 200  # the count is always whole; the list stops here
+
+
+def late_record(session_code: str, a: asof_rule.AsOf, *, late_rows=None) -> dict:
+    """The provisional actions dated the day History covers but first written after History
+    (D-66): the build left them out, because History is trusted for that day. Logged in every
+    run record so the owner can decide after the first session week whether the late floor
+    should cover more days. Under option B History's day is long past, so the list is empty."""
+    late_rows = late_rows or asof_rule.late_action_rows
+    after = dt.datetime.fromisoformat(a.history_last_modified_utc.replace("Z", "+00:00"))
+    rows = late_rows(session_code, a.history_cover_date, after)
+    return {
+        "day": str(a.history_cover_date),
+        "history_last_modified_utc": a.history_last_modified_utc,
+        "late_floor": a.late_floor,
+        "count": len(rows),
+        "actions": rows[:LATE_ACTIONS_LISTED],
+    }
+
+
 def run(
     mode: str,
     audit_dir: Path,
@@ -194,17 +215,19 @@ def run(
         "mode": mode,
         "generated_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "manifest": manifest,
+        "late_actions": late_record(session_code, a),
         "scores": rows,
     }
     (out / "scores.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
     log.info(
-        "event=scored mode=%s model=%s as_of=%s source=%s bills=%d forecasts=%d",
+        "event=scored mode=%s model=%s as_of=%s source=%s bills=%d forecasts=%d late_actions=%d",
         mode,
         model_version,
         a.as_of,
         a.source,
         len(rows),
         sum(r["p_law"] is not None for r in rows),
+        record["late_actions"]["count"],
     )
     return 0
 

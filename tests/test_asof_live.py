@@ -227,6 +227,12 @@ def test_late_actions_counts_actions_first_written_after_history(tmp_path):
     history_lm = dt.datetime(2027, 2, 10, 2, 0, tzinfo=UTC)
     n = asof.late_actions("20271", CROSSOVER, history_lm, manifest=manifest, bronze=bronze)
     assert n == 2  # HB2 (written 11 PM) and HB3 (fetch time, header missing); not HB1
+    # The run record's list (D-66): the same two, with when each was first written.
+    rows = asof.late_action_rows("20271", CROSSOVER, history_lm, manifest=manifest, bronze=bronze)
+    assert [(r["bill_number"], r["action"], r["first_written_utc"]) for r in rows] == [
+        ("HB2", "Passed House", "2027-02-10T04:00:00Z"),
+        ("HB3", "Defeated", "2027-02-10T05:17:00Z"),
+    ]
 
 
 # ---------------------------------------------------------------- clock changes

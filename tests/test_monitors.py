@@ -283,3 +283,68 @@ def test_option_b_exempts_history_through_its_last_day_even_without_scores():
     assert not monitors.option_b_active("20271", jan16, None)
     bills_run = {"manifest": {"as_of_rule": {"source": "bills"}}}
     assert monitors.option_b_active("20271", jan16, bills_run)
+
+
+# ---------------------------------------------------------------- late actions (D-66)
+class _Store(dict):
+    def list_keys(self):
+        return set(self)
+
+    def get(self, k):
+        return self[k]
+
+    def put_new(self, k, v):
+        return self.setdefault(k, v) is v
+
+
+def test_the_late_actions_reach_the_bucket_run_record(tmp_path, monkeypatch):
+    """scores.json -> findings.json (run job) -> the bucket's run record (report job)."""
+    from pipeline import score
+
+    a = monitors_asof()
+    late = score.late_record(
+        "20271",
+        a,
+        late_rows=lambda s, d, t: [
+            {"bill_number": "HB2", "chamber": "house", "action": "Passed House",
+             "first_written_utc": "2027-01-21T02:30:00Z"}
+        ],
+    )  # fmt: skip
+    assert (late["day"], late["count"], late["late_floor"]) == ("2027-01-20", 1, False)
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    (run_dir / "scores.json").write_text(
+        json.dumps({"manifest": {"as_of": "2027-01-20", "as_of_rule": a.to_json()},
+                    "late_actions": late, "scores": []})
+    )  # fmt: skip
+    monkeypatch.setattr(monitors, "latest_fetches", lambda session: FETCHES)
+    store = _Store()
+    no_db = str(tmp_path / "no.duckdb")
+    assert monitors.main(["findings", "--run-dir", str(run_dir), "--db", no_db],
+                         store=store, now=NOON_JAN20) == 0  # fmt: skip
+    found = json.loads((run_dir / "findings.json").read_text())
+    assert found["_late_actions"] == late
+    assert monitors.main(["record", "--run-dir", str(run_dir), "--kind", "run"],
+                         store=store, now=NOON_JAN20) == 0  # fmt: skip
+    (record,) = monitors.store_records(store, monitors.RUNS_PREFIX)
+    assert record["late_actions"]["actions"][0]["bill_number"] == "HB2"
+
+
+def test_a_run_without_late_actions_records_an_empty_list():
+    from pipeline import score
+
+    late = score.late_record("20271", monitors_asof(), late_rows=lambda s, d, t: [])
+    assert late["count"] == 0 and late["actions"] == []
+
+
+def monitors_asof():
+    from model import asof
+
+    return asof.AsOf(
+        dt.date(2027, 1, 20),
+        dt.date(2027, 1, 20),
+        "2027-01-21T00:30:00Z",
+        override=False,
+        publishable=True,
+        lag_days=0,
+    )

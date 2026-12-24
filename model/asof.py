@@ -213,11 +213,29 @@ def late_actions(
     """Actions dated `day` whose first Bills.csv version was written after `after_utc` (that
     version's Last-Modified; its fetch time when the header is missing, which is later, so the
     guard errs toward going back)."""
+    return len(late_action_rows(session_code, day, after_utc, manifest=manifest, bronze=bronze))
+
+
+def late_action_rows(
+    session_code: str,
+    day: dt.date,
+    after_utc: dt.datetime,
+    *,
+    manifest: Path = MANIFEST_JSONL,
+    bronze: Path = BRONZE_BILLS,
+) -> list[dict]:
+    """The actions `late_actions` counts, one dict each (bill, chamber marker, action text,
+    when its first Bills.csv version was written), in a fixed order.
+
+    Every run record lists them for the day History covers (D-66): History written at or after
+    6 PM covers the day, so the build drops that day's provisional copies, and an action
+    entered after History was written is in neither. Whether to widen the late floor is decided
+    from these lists after the first session week."""
     import duckdb
 
     parts = bronze / f"session_code={session_code}"
     if not any(parts.glob("*.parquet")):
-        return 0
+        return []
     lm = {
         sha: parsedate_to_datetime(r["last_modified"]).astimezone(dt.UTC)
         for sha, r in first_fetches("Bills", session_code, manifest).items()
@@ -241,7 +259,16 @@ def late_actions(
         written = lm.get(sha, fetched.astimezone(dt.UTC))
         key = (b, m, t)
         first[key] = min(first.get(key, written), written)
-    return sum(t > after_utc for t in first.values())
+    return [
+        {
+            "bill_number": b,
+            "chamber": m,
+            "action": t,
+            "first_written_utc": w.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        for (b, m, t), w in sorted(first.items())
+        if w > after_utc
+    ]
 
 
 def check_bills_only(con, session_code: str) -> None:

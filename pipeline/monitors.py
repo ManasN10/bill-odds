@@ -389,6 +389,7 @@ def main(argv: list[str] | None = None, *, store=None, now: dt.datetime | None =
             prior = args.run_dir / "findings.json"
             found = json.loads(prior.read_text()) if prior.exists() else {}
             record["freshness_breaches"] = found.get("_breaches", {})
+            record["late_actions"] = found.get("_late_actions")
             put_record(store, RUNS_PREFIX, now, record)
         else:
             # The publish job has no data/raw: the run job's findings carry the time.
@@ -433,6 +434,8 @@ def main(argv: list[str] | None = None, *, store=None, now: dt.datetime | None =
     out = {f.type: asdict(f) for f in findings} | {
         "_breaches": breaches,
         "_newest_lis_utc": newest and newest.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        # carried to the bucket's run record by `record --kind run` (D-66)
+        "_late_actions": run.get("late_actions") if run else None,
     }
     (args.run_dir / "findings.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     for f in findings:
