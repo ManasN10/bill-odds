@@ -1,0 +1,85 @@
+# Checks on every pull request and every push (D-60). Nothing here deploys, writes to the audit
+# log or reads a secret: the jobs get read-only access to the code and nothing else.
+#
+# Runners have no LIS data (invariant 6), so:
+# - the tests that need the warehouse skip themselves (tests/conftest.py);
+# - the warehouse SQL is built on an empty bronze layer (scripts/ci_empty_bronze.py): every model
+#   compiles and runs, the column contracts hold, and every assertion that does not need real
+#   rows runs (those that do carry the dbt tag needs_data);
+# - the website is built and browser-tested on synthetic data (scripts/ci_web_fixture.py),
+#   marked as a preview so it could never be published.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.15"
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --frozen
+      - name: Lint and format
+        run: uv run --frozen ruff check . && uv run --frozen ruff format --check .
+      - name: No raw data, data dictionary and web contracts current
+        run: |
+          uv run --frozen python scripts/check_no_raw_data.py
+          uv run --frozen python scripts/gen_data_dictionary.py --check
+          uv run --frozen python scripts/gen_web_contracts.py --check
+      # Before the empty warehouse exists: the warehouse tests skip instead of reading it.
+      - name: Fast tests and the leakage tests
+        run: uv run --frozen pytest -q -m "not slow and not network"
+      - name: Warehouse SQL on an empty bronze layer
+        run: |
+          uv run --frozen python scripts/ci_empty_bronze.py
+          uv run --frozen python -m ingest.build_warehouse --exclude tag:needs_data
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Synthetic data
+        working-directory: .
+        run: |
+          uv sync --frozen
+          uv run --frozen python scripts/ci_web_fixture.py --out web/public/data
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npm run test:e2e

@@ -1,3 +1,4 @@
+{{ config(tags=['needs_data']) }}
 -- LegiScan's majority party in each chamber equals config/political_context.yaml, every
 -- session 2016-2027 (D-25). Returns one row per mismatch.
 --

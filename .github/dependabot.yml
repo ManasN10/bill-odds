@@ -1,0 +1,32 @@
+# Weekly update pull requests for the pinned actions and the locked Python and npm packages.
+# Each one goes through ci.yml like any other change; none merges by itself. After the v1.0
+# freeze, a package that changes the model's numbers waits for a new model version (D-18).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # a new release waits a week, so a bad or hijacked one is caught first
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # a new release waits a week, so a bad or hijacked one is caught first
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # a new release waits a week, so a bad or hijacked one is caught first
+    groups:
+      npm:
+        patterns: ["*"]

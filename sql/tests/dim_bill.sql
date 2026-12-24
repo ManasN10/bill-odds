@@ -1,3 +1,4 @@
+{{ config(tags=['needs_data']) }}
 -- Assertions for dim_bill.
 -- [1] unique bill_key; [2] scope rules (invariant 3); [3] the 2021 special session is folded
 -- into 20211; [4] carryovers only in odd years; [5] every bill with events is listed.

@@ -1,3 +1,4 @@
+{{ config(tags=['needs_data']) }}
 -- Assertions for dim_member and dim_member_crosswalk. Each block returns violating rows.
 
 -- [1] Unique (session_code, person_key).

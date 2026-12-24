@@ -330,6 +330,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--tests-only", action="store_true", help="run dbt test only")
     parser.add_argument("--select", help="dbt node selection, e.g. label_bill_outcome+")
+    parser.add_argument(
+        "--exclude", help="dbt nodes to skip; CI's empty build passes tag:needs_data"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -340,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     log.info("event=config_written %s", " ".join(f"{k}={v}" for k, v in counts.items()))
 
-    ok = run_dbt("test" if args.tests_only else "build", args.select)
+    ok = run_dbt("test" if args.tests_only else "build", args.select, exclude=args.exclude)
     if DB_PATH.exists():
         for name, n in model_row_counts():
             log.info("event=row_count model=%s rows=%d", name, n)

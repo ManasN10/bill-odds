@@ -1,3 +1,4 @@
+{{ config(tags=['needs_data']) }}
 -- Assertions for dim_committee_crosswalk and dim_committee. Each block returns violating rows.
 
 -- [1] Crosswalk key is unique, and a LIS committee id has one name.

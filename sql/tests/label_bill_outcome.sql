@@ -1,3 +1,4 @@
+{{ config(tags=['needs_data']) }}
 -- Assertions for label_bill_outcome (invariant 2, D-01, D-27, D-31).
 -- Every row returned is a violation.
 SELECT 'duplicate bill_key' AS problem, bill_key AS detail

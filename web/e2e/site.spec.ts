@@ -117,7 +117,8 @@ test("a decided bill shows its outcome instead of a probability", async ({ page 
   test.skip(!decidedBill, "no decided bills in the data");
   await page.goto(`/bill/${decidedBill!.bill_number}`);
   await expect(page.getByText("chance of becoming law", { exact: true })).toHaveCount(0);
-  await expect(page.getByText(/^(Did not pass|Became law|Merged into|Continued to)/)).toBeVisible();
+  // .first(): an enacted bill also shows "Became law" as its stage label, after the outcome line.
+  await expect(page.getByText(/^(Did not pass|Became law|Merged into|Continued to)/).first()).toBeVisible();
 });
 
 test("an unknown bill number is a 404", async ({ page }, info) => {
@@ -307,7 +308,7 @@ test("committees: a chart after the text, and a sortable table with counts besid
     .filter((c) => c.comparison?.kill_rate != null)
     .sort((a, b) => b.comparison!.n_bills_referred - a.comparison!.n_bills_referred)[0];
   const s = busiest.comparison!;
-  await expect(table.getByRole("row", { name: new RegExp(busiest.name) })).toContainText(
+  await expect(table.getByRole("row", { name: new RegExp(`^${busiest.name}`) }) /* anchored: "Appropriations" is inside "Finance and Appropriations" */).toContainText(
     `${share(s.kill_rate!)} (${s.n_killed} of ${s.n_bills_referred})`,
   );
   // Sorting by "Killed" puts the highest kill rate first.
