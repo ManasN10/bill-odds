@@ -901,6 +901,7 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-23 · D-59 · Part 4: scorecard.json copied from reports/ (reconciled), quoted model-card text checked against the card, methodology, download with checksum and column dictionary, about, privacy; biggest misses not built (no per-bill predictions in reports); download license left to the owner. · Phase 4
 - 2026-12-23 · D-59 · Owner decisions after part 4: legislators on 2026, model-card link kept, download CC BY 4.0 for forecasts and derived fields only, biggest misses / chair flags / voting records after launch; party medians added to mart_legislator_bi; median days to first action checked (same-day duplicate stays from LIS; no model feature affected except one 2019 LegiScan bill) and shown. · owner
 - 2026-12-23 · D-59 · Part 5: quality gate (axe, Lighthouse, links, routes, neutrality, raw-file check of five members), methodology limitations/calibration/versions, scorecard subgroups, two more reconciliation checks; drivers default vs D-14 left as an owner question; snapshot ordering in the production publish path left for Phase 5. · Phase 4
+- 2026-12-23 · D-60 · Live hourly pipeline: owner decisions (freeze by the owner after a rehearsal, artifacts committed with hashes; no merge before go-live; daily 06:17 ET / hourly in session; option B until Jan 15 with its label; one issue per problem type; rehearsals before launch and Jan 11; drivers card open until the experiment; HB1778 unfixed in v1.0). · owner
 
 ### D-56 The live scorer (candidate, dry run) — decided 2026-12-22 (Phase 3.9)
 `python -m model.score_live --model candidate --dry-run [--as-of YYYY-MM-DD]` scores the live session the way v1.0 will, writing only to `data/_local/live/`. The `baseline2` path that the daily pipeline runs is unchanged: its output is byte-identical to the committed code's.
@@ -1033,3 +1034,15 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
   - **Topic filter:** dropped from the home filters with the topic pages (no LIS topic source for 2027).
   - **Small numbers computed on the site, accepted:** the cross-party marks beside co-patrons on a bill page (a comparison of two contract fields), the "decided" count on the home page (bills minus open), and the reliability table's "off" mark. Each is a display of contract values, not a new statistic.
   - **Wording:** the home page's movers show "latest action", not "after", so the action is not presented as the cause of the move.
+
+### D-60 The live hourly pipeline (Phase 5: 5.3, 5.4, D-58) — owner decisions 2026-12-23; built on a local branch
+**Decided by the owner, 2026-12-23:**
+1. **Freeze.** The owner runs the v1.0.0 freeze, after the pipeline passes a rehearsal. The frozen artifacts are committed to the repo with their hashes.
+2. **No merge before go-live.** Merging to `main` is not harmless: the daily cron deploys `main` with baseline2. Nothing merges until the frozen model and the new pipeline go live together.
+3. **Schedule.** Daily at 06:17 Eastern outside session days; hourly on session days and on the reconvened-session day.
+4. **D-58 option B** runs until Jan 15, 2027 at the latest. Its label on the site: "Based on hourly bill updates. The state's full history file is not current yet, so some actions may be missing."
+5. **Issues.** One open issue per problem type, updated in place and closed automatically when the problem clears.
+6. **Rehearsals.** Before the first launch, and again on Jan 11.
+7. **Drivers card** stays open until the experiment starts; then visitors are split 50/50 (resolves the D-59 drivers-placement question).
+8. **2019 HB1778** (two "Referred to Committee on Finance" rows on one day in the LegiScan data, so `rereferred_to_money_committee` is true on its 18 training rows) stays documented and unfixed in v1.0.
+
