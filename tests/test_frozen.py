@@ -37,12 +37,20 @@ def fake_score(chain, rows):
 
 @pytest.fixture
 def fake(monkeypatch, tmp_path):
-    frame = pl.DataFrame({
-        "bill_key": [f"20261:HB{i}" for i in range(50)], "session_year": [2026] * 50,
-        "snapshot_date": [dt.date(2026, 2, 1)] * 50, "x": list(range(50)), "enacted": [0] * 50,
-    })  # fmt: skip
-    monkeypatch.setattr(frozen, "final_fold", lambda: type("F", (), {
-        "target_year": 2027, "train_years": tuple(range(2016, 2027))})())  # fmt: skip
+    frame = pl.DataFrame(
+        {
+            "bill_key": [f"20261:HB{i}" for i in range(50)],
+            "session_year": [2026] * 50,
+            "snapshot_date": [dt.date(2026, 2, 1)] * 50,
+            "x": list(range(50)),
+            "enacted": [0] * 50,
+        }
+    )
+    monkeypatch.setattr(
+        frozen,
+        "final_fold",
+        lambda: type("F", (), {"target_year": 2027, "train_years": tuple(range(2016, 2027))})(),
+    )
     monkeypatch.setattr(frozen, "production_frame", lambda con: frame)
     monkeypatch.setattr(frozen, "score_rows", fake_score)
     monkeypatch.setattr(frozen, "_git", lambda *a: "" if a[0] == "status" else "abc123")
@@ -90,8 +98,11 @@ def test_freeze_needs_the_one_time_test_logged(monkeypatch):
     from model import splits
 
     real = splits.load_splits()
-    monkeypatch.setattr(splits, "load_splits", lambda *a: real.__class__(
-        **{**real.__dict__, "test_run_logged": False}))  # fmt: skip
+    monkeypatch.setattr(
+        splits,
+        "load_splits",
+        lambda *a: real.__class__(**{**real.__dict__, "test_run_logged": False}),
+    )
     with pytest.raises(frozen.FrozenError, match="not logged"):
         frozen.final_fold()
 
@@ -141,8 +152,11 @@ def test_train_accepts_the_final_flag(monkeypatch, tmp_path):
     from model import train
 
     seen = {}
-    monkeypatch.setattr(frozen, "freeze", lambda out, v, con, allow_dirty: seen.update(
-        out=out, v=v, dirty=allow_dirty) or out)  # fmt: skip
+    monkeypatch.setattr(
+        frozen,
+        "freeze",
+        lambda out, v, con, allow_dirty: seen.update(out=out, v=v, dirty=allow_dirty) or out,
+    )
     monkeypatch.setattr(frozen, "verify_parity", lambda out: {"ok": True})
     monkeypatch.setattr(train, "DB_PATH", tmp_path / "w.duckdb")
     import duckdb
@@ -172,3 +186,26 @@ def test_real_freeze_reproduces_into_data_local(warehouse):
         frozen.verify_data(out, con)
     assert result["rows"] == frozen.REFERENCE_ROWS
     assert max(result["max_abs_diff"].values()) <= frozen.PARITY_TOLERANCE
+
+
+def test_training_fingerprint_ignores_row_order_and_float_noise_but_not_real_changes():
+    """Mac and Linux must agree on it (D-60): row order and last-bit float differences from
+    summing in another order leave it unchanged; a change in the 6th decimal does not."""
+    import polars as pl
+
+    base = pl.DataFrame(
+        {
+            "bill_key": ["a", "b", "c"],
+            "x": [0.1, 0.25, 1 / 3],
+            "n": [1, 2, 3],
+            "z": [0.0, 0.5, None],
+        }
+    )
+    fp = frozen.training_fingerprint(base)
+    shuffled = base[[2, 0, 1]]
+    noisy = base.with_columns(pl.col("x") + 1e-13, pl.col("z") - 1e-17)
+    assert frozen.training_fingerprint(shuffled) == fp
+    assert frozen.training_fingerprint(noisy) == fp  # incl. 0.0 - 1e-17 printing as -0
+    changed = base.with_columns(pl.col("x") + 1e-6)
+    assert frozen.training_fingerprint(changed) != fp
+    assert fp["rows"] == 3 and fp["float_decimals"] == 9

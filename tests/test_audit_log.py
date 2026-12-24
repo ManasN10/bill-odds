@@ -22,15 +22,24 @@ META = {"model_version": "v1.0.0", "session_code": "20271", "as_of": "2027-01-19
 
 def scores(p: float = 0.4, n: int = 3) -> list[dict]:
     return [
-        {"bill_key": f"20271:HB{i}", "status": "open", "current_stage": 0, "p_law": p + i / 100,
-         "p1": 0.5, "p2": 0.6, "p3": None, "p4": None}
+        {
+            "bill_key": f"20271:HB{i}",
+            "status": "open",
+            "current_stage": 0,
+            "p_law": p + i / 100,
+            "p1": 0.5,
+            "p2": 0.6,
+            "p3": None,
+            "p4": None,
+        }
         for i in range(1, n + 1)
-    ]  # fmt: skip
+    ]
 
 
 def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True,
-                          text=True).stdout  # fmt: skip
+    return subprocess.run(
+        ["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True
+    ).stdout
 
 
 def clone_pair(tmp_path: Path) -> tuple[Path, Path, Path]:
@@ -78,8 +87,7 @@ def test_a_changed_forecast_chains_to_the_previous_manifest(tmp_path):
 def test_a_new_as_of_day_or_model_version_is_a_new_snapshot(tmp_path):
     audit.write(tmp_path, scores(), META, T0)
     assert audit.write(tmp_path, scores(), META | {"as_of": "2027-01-20"}, T0 + dt.timedelta(1))
-    assert audit.write(tmp_path, scores(), META | {"model_version": "v1.1.0"},
-                       T0 + dt.timedelta(2))  # fmt: skip
+    assert audit.write(tmp_path, scores(), META | {"model_version": "v1.1.0"}, T0 + dt.timedelta(2))
 
 
 def test_same_bytes_for_the_same_forecasts(tmp_path):
@@ -165,8 +173,9 @@ def test_no_delta_after_a_missed_day(tmp_path):
 def test_trajectories_take_each_days_last_snapshot_and_todays_rows(tmp_path):
     audit.write(tmp_path, scores(0.30), META, T0 - dt.timedelta(hours=5))
     audit.write(tmp_path, scores(0.35), META, T0 - dt.timedelta(hours=1))
-    traj = audit.trajectories(tmp_path, "20271", [{"bill_key": "20271:HB1", "as_of": "2027-01-20",
-                                                   "p_law": 0.5}])  # fmt: skip
+    traj = audit.trajectories(
+        tmp_path, "20271", [{"bill_key": "20271:HB1", "as_of": "2027-01-20", "p_law": 0.5}]
+    )
     assert traj["20271:HB1"] == [("2027-01-19", 0.36), ("2027-01-20", 0.5)]
     assert audit.trajectories(tmp_path, "20261") == {}
 
@@ -212,3 +221,12 @@ def test_history_check_catches_a_commit_that_deleted_a_file(tmp_path):
     git(a, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "remove")
     with pytest.raises(audit.AuditError, match="edits or deletes"):
         audit.check_history(a)
+
+
+def test_trajectory_points_stay_in_date_order_when_todays_day_is_earlier(tmp_path):
+    """If a run ever carries an as-of day before the last snapshot's, its point is sorted into
+    place, never appended after a later day (the scoring step holds such a run anyway)."""
+    audit.write(tmp_path, scores(0.30), {**META, "as_of": "2027-01-20"}, T0)
+    today = [{"bill_key": "20271:HB1", "as_of": "2027-01-19", "p_law": 0.5}]
+    points = audit.trajectories(tmp_path, "20271", today)["20271:HB1"]
+    assert [d for d, _ in points] == sorted(d for d, _ in points)

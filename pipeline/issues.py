@@ -55,6 +55,17 @@ class GitHub:
             self.http.get(f"/repos/{self.repo}/issues", params={"state": "open", "labels": label})
         )
 
+    def ensure_label(self, name: str) -> None:
+        """Create a missing label first: an issue created with an unknown label may lose it, and
+        then the next run would not find the issue and open another one every hour."""
+        r = self.http.get(f"/repos/{self.repo}/labels/{name}")
+        if r.status_code == 404:
+            self._ok(
+                self.http.post(f"/repos/{self.repo}/labels", json={"name": name, "color": "6b7280"})
+            )
+        else:
+            r.raise_for_status()
+
     def create(self, title: str, body: str, labels: list[str]) -> dict:
         return self._ok(
             self.http.post(
@@ -79,6 +90,9 @@ class DryRun:
 
     def open_issues(self, label):
         return []
+
+    def ensure_label(self, name):
+        pass
 
     def create(self, title, body, labels):
         self.actions.append(("create", title))
@@ -108,6 +122,8 @@ def sync(client, findings: dict[str, dict], run_url: str | None = None) -> list[
         existing = client.open_issues(label)
         body = f["body"] + footer(run_url)
         if f["active"] and not existing:
+            for name in (LABEL, label):
+                client.ensure_label(name)
             n = client.create(f["title"], body, [LABEL, label])["number"]
             done.append(("opened", kind, n))
         elif f["active"]:
@@ -124,7 +140,7 @@ def sync(client, findings: dict[str, dict], run_url: str | None = None) -> list[
     return done
 
 
-def failure_finding(failed: bool, run_url: str | None) -> dict:
+def failure_finding(failed: bool, run_url: str | None, detail: str = "") -> dict:
     return {
         "pipeline-failure": {
             "type": "pipeline-failure",
@@ -132,8 +148,8 @@ def failure_finding(failed: bool, run_url: str | None) -> dict:
             "title": "The pipeline run failed",
             "body": "A run of the live pipeline failed, so nothing new was published; the site "
             "keeps the last good forecasts and shows its stale notice once they are old "
-            f"(invariant 9). See the run's log: {run_url}",
-            "details": {},
+            f"(invariant 9).\n\nJobs: {detail or 'n/a'}\n\nThe failing step and its log: {run_url}",
+            "details": {"jobs": detail},
         }
     }
 
@@ -151,6 +167,7 @@ def main(argv: list[str] | None = None, *, client=None) -> int:
     s.add_argument("--findings", type=Path, required=True)
     f = sub.add_parser("failure")
     f.add_argument("--failed", choices=("true", "false"), required=True)
+    f.add_argument("--detail", default="", help="each job's result")
     for p in (s, f):
         p.add_argument("--run-url", default=None)
         p.add_argument("--dry-run", action="store_true")
@@ -160,7 +177,8 @@ def main(argv: list[str] | None = None, *, client=None) -> int:
     if args.cmd == "sync":
         sync(client, json.loads(args.findings.read_text()), args.run_url)
     else:
-        sync(client, failure_finding(args.failed == "true", args.run_url), args.run_url)
+        finding = failure_finding(args.failed == "true", args.run_url, args.detail)
+        sync(client, finding, args.run_url)
     return 0
 
 

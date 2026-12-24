@@ -82,10 +82,17 @@ def site_scores(snapshot: list[dict], details: list[dict], stages: dict, traject
     out = []
     for r in snapshot:
         d = by_key.get(r["bill_key"])
-        s = {"bill_key": r["bill_key"], "status": r["status"],
-             "current_stage": (r["current_stage"] if r["current_stage"] is not None
-                               else stages.get(r["bill_key"], 0)),
-             "p_law": r["p_law"], "trajectory": trajectories.get(r["bill_key"], [])}  # fmt: skip
+        s = {
+            "bill_key": r["bill_key"],
+            "status": r["status"],
+            "current_stage": (
+                r["current_stage"]
+                if r["current_stage"] is not None
+                else stages.get(r["bill_key"], 0)
+            ),
+            "p_law": r["p_law"],
+            "trajectory": trajectories.get(r["bill_key"], []),
+        }
         if d is not None:
             s["forecast_as_of"] = d["features_as_of"]
             s["stage_probabilities"] = d["stage_probabilities"]
@@ -94,8 +101,27 @@ def site_scores(snapshot: list[dict], details: list[dict], stages: dict, traject
     return out
 
 
-def run(mode: str, audit_dir: Path, out: Path, *, now: dt.datetime, session_day: bool,
-        version: str | None = None) -> int:  # fmt: skip
+def check_not_backward(as_of: dt.date, audit_dir: Path) -> None:
+    """The as-of day never moves backward: a day already published with some of its data is
+    not followed by forecasts for the day before (they would replace a fuller record in the
+    trajectories and the 24-hour change). Holding is the safe answer (option A)."""
+    last = audit.head(audit_dir)
+    if last and as_of < dt.date.fromisoformat(last[1]["as_of"]):
+        raise asof_rule.AsOfError(
+            f"as-of {as_of} is before the last published as-of "
+            f"{last[1]['as_of']}; the day never moves backward"
+        )
+
+
+def run(
+    mode: str,
+    audit_dir: Path,
+    out: Path,
+    *,
+    now: dt.datetime,
+    session_day: bool,
+    version: str | None = None,
+) -> int:
     from model import evaluate as ev
     from model import publish, reconcile
     from model import score_live as sl
@@ -104,6 +130,7 @@ def run(mode: str, audit_dir: Path, out: Path, *, now: dt.datetime, session_day:
     session_code = sl.live_session_code()
     try:
         a = asof_rule.resolve(session_code, now, bills_only=True)
+        check_not_backward(a.as_of, audit_dir)
         db = sl.build_live_warehouse(a)
         if a.source == "bills":
             with duckdb.connect(str(db), read_only=True) as con:
@@ -118,23 +145,36 @@ def run(mode: str, audit_dir: Path, out: Path, *, now: dt.datetime, session_day:
     audit.verify(audit_dir)
     with duckdb.connect(str(db), read_only=True) as con:
         snapshot, details = sl.score_candidate(con, chain, session_code, a)
-        today = [{"bill_key": r["bill_key"], "as_of": str(a.as_of), "p_law": r["p_law"]}
-                 for r in snapshot]  # fmt: skip
+        today = [
+            {"bill_key": r["bill_key"], "as_of": str(a.as_of), "p_law": r["p_law"]}
+            for r in snapshot
+        ]
         trajectories = audit.trajectories(audit_dir, session_code, today)
         stages = sl.stage_as_of(con, session_code, a.as_of)
-        payload = {"model": "staged", "session_code": session_code,
-                   "model_version": model_version, "as_of": a.as_of.isoformat(),
-                   "scores": site_scores(snapshot, details, stages, trajectories)}  # fmt: skip
+        payload = {
+            "model": "staged",
+            "session_code": session_code,
+            "model_version": model_version,
+            "as_of": a.as_of.isoformat(),
+            "scores": site_scores(snapshot, details, stages, trajectories),
+        }
         notice = publish.bills_only_notice() if a.source == "bills" else None
         lag_path = out / "lag.json"  # written before this step by pipeline.monitors lag-stats
         lag = json.loads(lag_path.read_text()) if lag_path.exists() else None
-        payloads = publish.build_payloads(con, payload, now, now, preview=None,
-                                          data_notice=notice,
-                                          stale_after_minutes=stale_after(session_day),
-                                          pipeline_lag=lag)  # fmt: skip
+        payloads = publish.build_payloads(
+            con,
+            payload,
+            now,
+            now,
+            preview=None,
+            data_notice=notice,
+            stale_after_minutes=stale_after(session_day),
+            pipeline_lag=lag,
+        )
         snap_p = {r["bill_key"].split(":", 1)[1]: audit.fmt(r["p_law"]) for r in snapshot}
-        publish.stage_tree(payloads, out / "web" / "data",
-                           check=lambda t: reconcile.check(t, con, snap_p))  # fmt: skip
+        publish.stage_tree(
+            payloads, out / "web" / "data", check=lambda t: reconcile.check(t, con, snap_p)
+        )
     manifest = {
         "model_version": model_version,
         "session_code": session_code,
@@ -146,14 +186,26 @@ def run(mode: str, audit_dir: Path, out: Path, *, now: dt.datetime, session_day:
         "inputs": {"lis_files": sl.input_hashes(session_code)},
         "versions": ev.package_versions(),
     }
-    rows = [{k: r[k] for k in ("bill_key", "status", "current_stage", "p_law",
-                                "p1", "p2", "p3", "p4")} for r in snapshot]  # fmt: skip
-    record = {"mode": mode, "generated_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "manifest": manifest, "scores": rows}  # fmt: skip
+    rows = [
+        {k: r[k] for k in ("bill_key", "status", "current_stage", "p_law", "p1", "p2", "p3", "p4")}
+        for r in snapshot
+    ]
+    record = {
+        "mode": mode,
+        "generated_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "manifest": manifest,
+        "scores": rows,
+    }
     (out / "scores.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
-    log.info("event=scored mode=%s model=%s as_of=%s source=%s bills=%d forecasts=%d",
-             mode, model_version, a.as_of, a.source, len(rows),
-             sum(r["p_law"] is not None for r in rows))  # fmt: skip
+    log.info(
+        "event=scored mode=%s model=%s as_of=%s source=%s bills=%d forecasts=%d",
+        mode,
+        model_version,
+        a.as_of,
+        a.source,
+        len(rows),
+        sum(r["p_law"] is not None for r in rows),
+    )
     return 0
 
 
@@ -167,9 +219,14 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s level=%(levelname)s %(message)s")
     now = dt.datetime.now(dt.UTC).replace(microsecond=0)
     try:
-        return run(args.mode, args.audit_dir, args.out, now=now,
-                   session_day=args.session_day == "true",
-                   version=guard.configured_version())  # fmt: skip
+        return run(
+            args.mode,
+            args.audit_dir,
+            args.out,
+            now=now,
+            session_day=args.session_day == "true",
+            version=guard.configured_version(),
+        )
     except (guard.Refused, frozen.FrozenError, audit.AuditError) as exc:
         log.error("event=refused reason=%s", exc)
         return 1

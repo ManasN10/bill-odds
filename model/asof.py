@@ -125,8 +125,12 @@ def first_fetches(file: str, session_code: str, path: Path = MANIFEST_JSONL) -> 
     if path.exists():
         for line in path.read_text().splitlines():
             r = json.loads(line)
-            ours = (r.get("file") == file and r.get("session_code") == session_code
-                    and r.get("status") == 200 and r.get("sha256"))  # fmt: skip
+            ours = (
+                r.get("file") == file
+                and r.get("session_code") == session_code
+                and r.get("status") == 200
+                and r.get("sha256")
+            )
             seen = first.get(r.get("sha256"))
             if ours and (seen is None or r["fetched_at_utc"] < seen["fetched_at_utc"]):
                 first[r["sha256"]] = r
@@ -140,12 +144,16 @@ def file_last_modified(
     SHA-256: when LIS wrote the version the warehouse holds."""
     first = first_fetches(file, session_code, path).get(sha256)
     if first is None:
-        raise AsOfError(f"no successful {file}.csv fetch of {session_code} with the SHA-256 the "
-                        f"warehouse holds ({sha256[:12]}) in {path}")  # fmt: skip
+        raise AsOfError(
+            f"no successful {file}.csv fetch of {session_code} with the SHA-256 the "
+            f"warehouse holds ({sha256[:12]}) in {path}"
+        )
     if not first.get("last_modified"):
-        raise AsOfError(f"the {file}.csv fetch for {session_code} ({first['fetched_at_utc']}) "
-                        "has no Last-Modified; the fetch time is not used instead, so live "
-                        "scoring stops")  # fmt: skip
+        raise AsOfError(
+            f"the {file}.csv fetch for {session_code} ({first['fetched_at_utc']}) "
+            "has no Last-Modified; the fetch time is not used instead, so live "
+            "scoring stops"
+        )
     return parsedate_to_datetime(first["last_modified"]).astimezone(dt.UTC)
 
 
@@ -177,6 +185,11 @@ def calendar_dates(session_code: str, path: Path = CALENDAR_YAML) -> dict:
 
 
 LATE_FLOOR_DAYS_BEFORE_ADJOURNMENT = 3  # owner: "the last 3 days before adjournment"
+# A late-floor day X is trusted only from a Bills.csv version written at or after this hour
+# (Eastern) on X+1, and after History: LIS does not regenerate Bills overnight, so a run just
+# after History is written cannot yet see a floor action entered after it (leakage audit,
+# 2026-12-23). Until then the day stays X-1, so the as-of day never moves backward.
+LATE_FLOOR_SETTLE_HOUR_ET = 6
 
 
 def late_floor_days(dates: dict) -> set[dt.date]:
@@ -190,9 +203,13 @@ def late_floor_days(dates: dict) -> set[dt.date]:
 
 
 def late_actions(
-    session_code: str, day: dt.date, after_utc: dt.datetime, *,
-    manifest: Path = MANIFEST_JSONL, bronze: Path = BRONZE_BILLS,
-) -> int:  # fmt: skip
+    session_code: str,
+    day: dt.date,
+    after_utc: dt.datetime,
+    *,
+    manifest: Path = MANIFEST_JSONL,
+    bronze: Path = BRONZE_BILLS,
+) -> int:
     """Actions dated `day` whose first Bills.csv version was written after `after_utc` (that
     version's Last-Modified; its fetch time when the header is missing, which is later, so the
     guard errs toward going back)."""
@@ -201,22 +218,26 @@ def late_actions(
     parts = bronze / f"session_code={session_code}"
     if not any(parts.glob("*.parquet")):
         return 0
-    lm = {sha: parsedate_to_datetime(r["last_modified"]).astimezone(dt.UTC)
-          for sha, r in first_fetches("Bills", session_code, manifest).items()
-          if r.get("last_modified")}  # fmt: skip
+    lm = {
+        sha: parsedate_to_datetime(r["last_modified"]).astimezone(dt.UTC)
+        for sha, r in first_fetches("Bills", session_code, manifest).items()
+        if r.get("last_modified")
+    }
     markers = ("house", "senate", "conference", "governor")
     union = " UNION ALL ".join(
         f"SELECT trim(bill_id) AS b, '{m}' AS m, last_{m}_action_date AS d, "
         f"trim(last_{m}_action) AS t, source_sha256, fetched_at_utc "
         f"FROM read_parquet('{parts}/*.parquet')"
         for m in markers
-    )  # fmt: skip
+    )
     rows = duckdb.sql(
         f"SELECT b, m, t, source_sha256, fetched_at_utc FROM ({union}) "
         f"WHERE d = DATE '{day}' AND nullif(t, '') IS NOT NULL"
     ).fetchall()
     first: dict[tuple, dt.datetime] = {}
     for b, m, t, sha, fetched in rows:
+        if fetched.tzinfo is None:  # stored as UTC without a zone: never read as local time
+            fetched = fetched.replace(tzinfo=dt.UTC)
         written = lm.get(sha, fetched.astimezone(dt.UTC))
         key = (b, m, t)
         first[key] = min(first.get(key, written), written)
@@ -270,21 +291,46 @@ def resolve(
             raise AsOfError("--as-of works only with --dry-run: an override is never published")
         if override > today:
             raise AsOfError(f"--as-of {override} is after today ({today}, Eastern)")
-        return AsOf(override, min(cover, override), stamp, override=True, publishable=False,
-                    lag_days=lag, source="override")  # fmt: skip
+        return AsOf(
+            override,
+            min(cover, override),
+            stamp,
+            override=True,
+            publishable=False,
+            lag_days=lag,
+            source="override",
+        )
     dates = calendar_dates(session_code, calendar_yaml)
     if lag <= max_lag:
         if cover in late_floor_days(dates):
             late = late or (lambda d, t: late_actions(session_code, d, t, manifest=manifest))
-            n = late(cover, last_modified)
-            if n:
+            settle = dt.datetime.combine(
+                cover + dt.timedelta(days=1), dt.time(LATE_FLOOR_SETTLE_HOUR_ET), EASTERN
+            )
+            try:
+                blm = file_last_modified(
+                    "Bills", session_code, bills_sha or loaded_bills_sha(session_code), manifest
+                )
+            except AsOfError:
+                blm = None  # no dated Bills version: no evidence the day is complete
+            settled = blm is not None and blm >= max(last_modified, settle)
+            if not settled or late(cover, last_modified):
                 back = cover - dt.timedelta(days=1)
-                return AsOf(back, back, stamp, override=False, publishable=True,
-                            lag_days=(today - back).days, late_floor=True)  # fmt: skip
+                return AsOf(
+                    back,
+                    back,
+                    stamp,
+                    override=False,
+                    publishable=True,
+                    lag_days=(today - back).days,
+                    late_floor=True,
+                )
         return AsOf(cover, cover, stamp, override=False, publishable=True, lag_days=lag)
-    stale = (f"History.csv for {session_code} covers {cover} (Last-Modified {stamp}), {lag} days "
-             f"before today ({today}); the limit is {max_lag} (config/site.yaml "
-             "history_max_lag_days)")  # fmt: skip
+    stale = (
+        f"History.csv for {session_code} covers {cover} (Last-Modified {stamp}), {lag} days "
+        f"before today ({today}); the limit is {max_lag} (config/site.yaml "
+        "history_max_lag_days)"
+    )
     if not bills_only:
         raise AsOfError(stale)
     until = dates.get("bills_only_asof_until")
@@ -299,7 +345,17 @@ def resolve(
     blag = (today - bcover).days
     bstamp = blm.strftime("%Y-%m-%dT%H:%M:%SZ")
     if blag > max_lag:
-        raise AsOfError(f"{stale}; option B (D-58) refused: Bills.csv covers {bcover} "
-                        f"(Last-Modified {bstamp}), {blag} days old")  # fmt: skip
-    return AsOf(bcover, cover, stamp, override=False, publishable=True, lag_days=lag,
-                source="bills", bills_last_modified_utc=bstamp)  # fmt: skip
+        raise AsOfError(
+            f"{stale}; option B (D-58) refused: Bills.csv covers {bcover} "
+            f"(Last-Modified {bstamp}), {blag} days old"
+        )
+    return AsOf(
+        bcover,
+        cover,
+        stamp,
+        override=False,
+        publishable=True,
+        lag_days=lag,
+        source="bills",
+        bills_last_modified_utc=bstamp,
+    )

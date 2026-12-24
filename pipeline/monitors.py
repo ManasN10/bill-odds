@@ -124,6 +124,18 @@ def freshness_finding(now_breaches: dict[str, str], previous: dict[str, str] | N
     )
 
 
+def option_b_active(session_code: str, now: dt.datetime, run: dict | None) -> bool:
+    """While option B may set the day (through `bills_only_asof_until`, owner D-60), a stale
+    History is expected. Read from the calendar, not only from this run's scores: a held run
+    or one with nothing new has no scores, and must not raise the History alarm either."""
+    from model import asof
+
+    if run and run["manifest"]["as_of_rule"].get("source") == "bills":
+        return True
+    until = asof.calendar_dates(session_code).get("bills_only_asof_until")
+    return until is not None and now.astimezone(EASTERN).date() <= until
+
+
 # ---------------------------------------------------------------- sanity
 def moved_without_event(
     now_rows: list[dict], head_rows: list[dict], events: set[str], threshold: float
@@ -366,7 +378,7 @@ def main(argv: list[str] | None = None, *, store=None, now: dt.datetime | None =
     fetches = latest_fetches(session)
     run_path = args.run_dir / "scores.json"
     run = json.loads(run_path.read_text()) if run_path.exists() else None
-    option_b = bool(run and run["manifest"]["as_of_rule"].get("source") == "bills")
+    option_b = option_b_active(session, now, run)
     if args.cmd == "record":
         record = {
             "at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),

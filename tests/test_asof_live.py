@@ -17,8 +17,12 @@ from model import asof
 
 UTC = dt.UTC
 H_SHA, B_SHA = "a" * 64, "b" * 64
-STALE_HISTORY = {"file": "History", "sha256": H_SHA, "fetched_at_utc": "2026-12-22T14:00:00Z",
-                 "last_modified": "Thu, 30 Jul 2026 01:00:01 GMT"}  # fmt: skip
+STALE_HISTORY = {
+    "file": "History",
+    "sha256": H_SHA,
+    "fetched_at_utc": "2026-12-22T14:00:00Z",
+    "last_modified": "Thu, 30 Jul 2026 01:00:01 GMT",
+}
 
 
 def bills(lm: str | None, fetched: str = "2027-01-12T23:17:00Z", sha: str = B_SHA) -> dict:
@@ -125,24 +129,49 @@ def _history(lm: str) -> dict:
 
 
 def test_late_floor_guard_moves_crossover_day_back_one_on_a_late_action(tmp_path):
-    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"))  # 9 PM Feb 9
+    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"), SETTLED_BILLS)  # 9 PM Feb 9
     calls = []
 
     def late(day, after):
         calls.append((day, after))
         return 3
 
-    a = asof.resolve("20271", at(2027, 2, 10, 12), late=late, **kw)
+    a = asof.resolve("20271", at(2027, 2, 10, 16), late=late, **kw)
     assert calls == [(CROSSOVER, dt.datetime(2027, 2, 10, 2, 0, tzinfo=UTC))]
     assert (a.as_of, a.history_cover_date, a.late_floor) == (CROSSOVER - dt.timedelta(1),) * 2 + (
         True,
     )
 
 
-def test_late_floor_guard_keeps_the_day_without_a_late_action(tmp_path):
-    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"))
-    a = asof.resolve("20271", at(2027, 2, 10, 12), late=lambda d, t: 0, **kw)
+# Bills.csv regenerated at 10:00 AM Eastern the morning after crossover
+SETTLED_BILLS = bills("Wed, 10 Feb 2027 15:00:00 GMT", fetched="2027-02-10T15:17:00Z")
+
+
+def test_late_floor_guard_keeps_the_day_once_a_later_bills_file_shows_no_late_action(tmp_path):
+    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"), SETTLED_BILLS)
+    a = asof.resolve("20271", at(2027, 2, 10, 16), late=lambda d, t: 0, **kw)
     assert a.as_of == CROSSOVER and not a.late_floor
+
+
+def test_right_after_history_the_late_floor_day_waits_for_the_morning_bills_file(tmp_path):
+    """The run just after History is written (9 PM) cannot see a floor action entered later,
+    and LIS does not regenerate Bills overnight: the day stays the one before until a Bills
+    version from 6 AM Eastern the next day or later is loaded (leakage audit 2026-12-23)."""
+    evening = bills("Wed, 10 Feb 2027 01:00:00 GMT", fetched="2027-02-10T01:17:00Z")  # 8 PM
+    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"), evening)
+    a = asof.resolve("20271", at(2027, 2, 10, 2, 17), late=lambda d, t: 0, **kw)
+    assert a.as_of == CROSSOVER - dt.timedelta(1) and a.late_floor
+    early = bills("Wed, 10 Feb 2027 10:00:00 GMT", fetched="2027-02-10T10:17:00Z")  # 5 AM ET
+    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"), early)
+    assert asof.resolve("20271", at(2027, 2, 10, 10, 17), late=lambda d, t: 0, **kw).late_floor
+    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"))  # no Bills version at all
+    assert asof.resolve("20271", at(2027, 2, 10, 16), late=lambda d, t: 0, **kw).late_floor
+
+
+def test_a_settled_bills_file_with_a_late_action_still_moves_the_day_back(tmp_path):
+    kw = setup(tmp_path, _history("Wed, 10 Feb 2027 02:00:00 GMT"), SETTLED_BILLS)
+    a = asof.resolve("20271", at(2027, 2, 10, 16), late=lambda d, t: 2, **kw)
+    assert a.as_of == CROSSOVER - dt.timedelta(1) and a.late_floor
 
 
 def test_late_floor_guard_is_not_consulted_on_an_ordinary_day(tmp_path):
@@ -178,15 +207,23 @@ def test_late_actions_counts_actions_first_written_after_history(tmp_path):
     day = "2027-02-09"
     # v1 written 8:45 PM (before History's 9 PM), v2 written 11:00 PM; v3 has no Last-Modified
     _bills_part(parts, "v1", "1" * 64, "2027-02-10 02:17:00+00", [("HB1", day, "Passed House")])
-    _bills_part(parts, "v2", "2" * 64, "2027-02-10 04:17:00+00",
-                [("HB1", day, "Passed House"), ("HB2", day, "Passed House")])  # fmt: skip
+    _bills_part(
+        parts,
+        "v2",
+        "2" * 64,
+        "2027-02-10 04:17:00+00",
+        [("HB1", day, "Passed House"), ("HB2", day, "Passed House")],
+    )
     _bills_part(parts, "v3", "3" * 64, "2027-02-10 05:17:00+00", [("HB3", day, "Defeated")])
     manifest = tmp_path / "m.jsonl"
-    recs = [bills("Wed, 10 Feb 2027 01:45:00 GMT", "2027-02-10T02:17:00Z", "1" * 64),
-            bills("Wed, 10 Feb 2027 04:00:00 GMT", "2027-02-10T04:17:00Z", "2" * 64),
-            bills(None, "2027-02-10T05:17:00Z", "3" * 64)]  # fmt: skip
-    manifest.write_text("".join(json.dumps({"session_code": "20271", "status": 200, **r}) + "\n"
-                                for r in recs))  # fmt: skip
+    recs = [
+        bills("Wed, 10 Feb 2027 01:45:00 GMT", "2027-02-10T02:17:00Z", "1" * 64),
+        bills("Wed, 10 Feb 2027 04:00:00 GMT", "2027-02-10T04:17:00Z", "2" * 64),
+        bills(None, "2027-02-10T05:17:00Z", "3" * 64),
+    ]
+    manifest.write_text(
+        "".join(json.dumps({"session_code": "20271", "status": 200, **r}) + "\n" for r in recs)
+    )
     history_lm = dt.datetime(2027, 2, 10, 2, 0, tzinfo=UTC)
     n = asof.late_actions("20271", CROSSOVER, history_lm, manifest=manifest, bronze=bronze)
     assert n == 2  # HB2 (written 11 PM) and HB3 (fetch time, header missing); not HB1

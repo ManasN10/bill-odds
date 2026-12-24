@@ -42,10 +42,24 @@ def test_one_run_at_a_time_and_never_cut_off(wf):
     assert wf["permissions"] == {}
 
 
-def test_only_a_publishing_run_with_scores_reaches_the_publish_job(wf):
-    cond = wf["jobs"]["publish"]["if"]
+def test_only_a_publishing_run_with_scores_reaches_the_audit_and_deploy_jobs(wf):
+    cond = wf["jobs"]["audit"]["if"]
     assert "needs.run.outputs.mode == 'publish'" in cond and "scored == 'true'" in cond
-    assert wf["jobs"]["publish"]["environment"] == "production"
+    assert wf["jobs"]["deploy"]["needs"] == ["run", "audit"]  # skipped unless audit succeeded
+    assert {wf["jobs"][j]["environment"] for j in ("audit", "deploy")} == {"production"}
+
+
+def test_the_job_that_can_write_and_sign_runs_no_npm_or_vercel_code(wf):
+    """A compromised npm dependency must not reach the audit-log token or the signing identity."""
+    audit = wf["jobs"]["audit"]
+    assert set(audit["permissions"]) == {"contents", "id-token", "attestations"}
+    text = yaml.safe_dump(audit)
+    assert "npm" not in text and "vercel" not in text.lower() and "setup-node" not in text
+    assert wf["jobs"]["deploy"]["permissions"] == {"contents": "read"}
+    writers = [
+        n for n, j in wf["jobs"].items() if "write" in yaml.safe_dump(j.get("permissions", {}))
+    ]
+    assert sorted(writers) == ["audit", "report"]  # report: issues only
 
 
 def test_the_run_job_can_read_only_and_holds_no_deploy_or_ping_secret(wf):
@@ -69,23 +83,29 @@ def test_the_build_steps_never_see_a_secret(wf):
                 assert not secrets_in(step), step["name"]
 
 
-def test_vercel_and_attestation_live_only_in_the_publish_job(wf):
+def test_vercel_lives_only_in_the_deploy_job_and_attestation_only_in_audit(wf):
     for name, job in wf["jobs"].items():
         text = yaml.safe_dump(job)
-        if name != "publish":
-            assert "VERCEL_TOKEN" not in text and "attest-build-provenance" not in text
-            assert "deploy --prebuilt" not in text
+        if name != "deploy":
+            assert "VERCEL_TOKEN" not in text and "deploy --prebuilt" not in text
+        if name != "audit":
+            assert "attest-build-provenance" not in text
 
 
 def test_the_snapshot_is_pushed_and_attested_before_the_site_changes(wf):
-    names = step_names(wf["jobs"]["publish"])
-    first = names.index("Only the frozen model's forecast may publish")
-    push = names.index("Write and push the snapshot (never forced)")
-    attest = next(i for i, n in enumerate(names) if "attest-build-provenance" in n)
+    audit = step_names(wf["jobs"]["audit"])
+    first = audit.index("Only the frozen model's forecast may publish")
+    push = audit.index("Write and push the snapshot (never forced)")
+    attest = next(i for i, n in enumerate(audit) if "attest-build-provenance" in n)
+    assert first < push < attest == len(audit) - 1
+    step = wf["jobs"]["audit"]["steps"][attest]
+    assert "outputs.head" in step["with"]["subject-path"]
+    assert "outputs.snapshot" in step["with"]["subject-path"]
+    names = step_names(wf["jobs"]["deploy"])
     deploy = names.index("Deploy to production")
     live = names.index("The live site serves this run's files")
     mark = names.index("Record the deploy, its lag and the day's run")
-    assert first < push < attest < deploy < live < mark
+    assert deploy < live < mark
 
 
 def test_only_the_audit_checkout_keeps_its_token(wf):
@@ -95,19 +115,21 @@ def test_only_the_audit_checkout_keeps_its_token(wf):
             checkout = step.get("uses", "").startswith("actions/checkout@")
             if checkout and step.get("with", {}).get("persist-credentials") is not False:
                 kept.append((name, step["with"].get("ref")))
-    assert kept == [("publish", "audit-log")]
+    assert kept == [("audit", "audit-log")]
 
 
 def test_issues_and_the_dead_mans_switch_act_only_for_live_runs(wf):
     report = wf["jobs"]["report"]
     assert report["if"] == "always()"
     issues = next(s for s in report["steps"] if s.get("name", "").startswith("Issues"))
-    assert issues["env"]["GITHUB_TOKEN"] == (
-        "${{ needs.run.outputs.live == 'true' && github.token || '' }}"
-    )
+    assert issues["env"]["GITHUB_TOKEN"] == "${{ env.LIVE == 'true' && github.token || '' }}"
     assert "--dry-run" in issues["run"]
     ping = next(s for s in report["steps"] if s.get("name", "").startswith("Dead-man"))
-    assert ping["if"] == "needs.run.outputs.live == 'true'"
+    assert ping["if"] == "env.LIVE == 'true'"
+    # live comes from the event and inputs, never from a step that may not have run
+    live = wf["env"]["LIVE"]
+    assert "inputs.publish" in live and "vars.PIPELINE_LIVE == 'true'" in live
+    assert "steps." not in live and "needs." not in live
     assert secrets_in(report) <= {
         "HEALTHCHECKS_PING_URL",
         "R2_ACCOUNT_ID",
@@ -134,11 +156,13 @@ def test_a_failed_ingest_still_saves_the_archive_and_reports_a_failure(wf):
     assert push["if"].startswith("${{ !cancelled()")
     outcome = next(s for s in wf["jobs"]["report"]["steps"] if s.get("name") == "Outcome")
     assert '"$RUN_RESULT" = failure' in outcome["run"]
-    assert '"$PUBLISH_RESULT" = failure' in outcome["run"]
+    assert '"$AUDIT_RESULT" = failure' in outcome["run"]
+    assert '"$DEPLOY_RESULT" = failure' in outcome["run"]
+    assert wf["jobs"]["report"]["needs"] == ["run", "audit", "deploy"]
 
 
 def test_a_daily_run_with_nothing_new_still_counts_as_the_days_run(wf):
     names = step_names(wf["jobs"]["run"])
     assert "Daily run done (nothing new to deploy)" in names
-    mark = wf["jobs"]["publish"]["steps"][-1]["run"]
+    mark = wf["jobs"]["deploy"]["steps"][-1]["run"]
     assert "mark-daily" in mark and "deploy_gate mark" in mark

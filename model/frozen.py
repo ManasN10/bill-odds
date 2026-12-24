@@ -24,15 +24,20 @@ across versions and still predict differently.
 **Parity across machines.** The freeze ran on the owner's Mac (arm64); the pipeline runs on
 Linux (x86-64). `verify` rescores the reference rows and compares with the freeze's numbers.
 Tolerance: `PARITY_TOLERANCE` = 1e-9 on each probability, absolute. Why that number: with the
-same inputs and the same library versions, the only differences left are floating-point
-rounding in a different order (another CPU's vector instructions, another math library's exp
-and log), which moves a probability by about 1e-15 to 1e-12 after a few hundred tree leaves
-and one logistic transform. The site shows whole percentages and the snapshot stores six
-decimals (1e-6), so 1e-9 is a thousand times finer than anything published, yet a million
-times coarser than rounding noise. A real fault (a different library build, a tree split on a
-value that rounds the other way, a feature computed differently) moves probabilities by 1e-4 or
-more and fails at once. `verify --data` also rebuilds the training frame from this machine's
-warehouse and compares its fingerprint with the freeze's, so the features themselves match.
+same inputs and the same library versions, the only differences left are floating-point rounding
+in a different order (another CPU's vector instructions, another math library's exp and log),
+which moves a probability by about 1e-15 to 1e-12 after a few hundred tree leaves and one
+logistic transform. The site shows whole percentages and the snapshot stores six decimals
+(1e-6), so 1e-9 is a thousand times finer than anything published, yet at least a thousand times
+coarser than rounding noise. A real fault (a different library build, a tree split on a value
+that rounds the other way, a feature computed differently) moves probabilities by 1e-4 or more
+and fails at once. `verify --data` also rebuilds the training frame from this machine's
+warehouse and compares its fingerprint with the freeze's, so the features themselves match. That
+fingerprint (`training_fingerprint`) is built to be the same on both machines: each row is
+written as text with floats at 9 decimals, hashed with SHA-256, and the row hashes are summed,
+so neither row order nor the last bits of a float sum (which DuckDB may add up in another order
+on another machine) can change it. The backtest cache's fingerprint (`train.data_fingerprint`, a
+polars row hash) is not used here: polars does not promise that hash across platforms.
 """
 
 from __future__ import annotations
@@ -123,8 +128,15 @@ def package_versions() -> dict[str, str]:
     return ev.package_versions()
 
 
-def freeze(out: Path, version: str, con, *, allow_dirty: bool = False,
-           now: dt.datetime | None = None, fit=None) -> Path:  # fmt: skip
+def freeze(
+    out: Path,
+    version: str,
+    con,
+    *,
+    allow_dirty: bool = False,
+    now: dt.datetime | None = None,
+    fit=None,
+) -> Path:
     """Fit the final chain and write the frozen folder `out` (it must not exist)."""
     from model import explain as ex
     from model import train as tr
@@ -138,8 +150,10 @@ def freeze(out: Path, version: str, con, *, allow_dirty: bool = False,
     if allow_dirty and inside:
         raise FrozenError("--allow-dirty is for trial freezes outside model/artifacts/frozen/")
     if dirty and not allow_dirty:
-        raise FrozenError("the tree has uncommitted changes: commit first, so the artifact "
-                          "names the commit that made it")  # fmt: skip
+        raise FrozenError(
+            "the tree has uncommitted changes: commit first, so the artifact "
+            "names the commit that made it"
+        )
     fold = final_fold()
     frame = production_frame(con)
     selected = json.loads(tr.SELECTED.read_text())
@@ -162,13 +176,13 @@ def freeze(out: Path, version: str, con, *, allow_dirty: bool = False,
         "git_dirty": bool(dirty),
         "selected_config_sha256": sha256(tr.SELECTED),
         "fold": {"target_year": fold.target_year, "train_years": list(fold.train_years)},
-        "training_data": tr.data_fingerprint(frame),
+        "training_data": training_fingerprint(frame),
         "versions": package_versions(),
         "platform": {
             "system": platform.system(),
             "machine": platform.machine(),
             "python": platform.python_version(),
-        },  # fmt: skip
+        },
         "parity": {"tolerance": PARITY_TOLERANCE, "rows": ref.height},
         "files": {f: sha256(tmp / f) for f in FILES},
     }
@@ -207,8 +221,9 @@ def verify_parity(path: Path, *, score=score_rows) -> dict:
     """Rescore the reference rows here; the largest difference must be within tolerance."""
     chain, manifest = load(path)
     ref = pl.read_parquet(path / "reference.parquet")
-    expected = {c.removeprefix("ref_"): ref[c].to_numpy() for c in ref.columns
-                if c.startswith("ref_")}  # fmt: skip
+    expected = {
+        c.removeprefix("ref_"): ref[c].to_numpy() for c in ref.columns if c.startswith("ref_")
+    }
     rows = ref.drop([c for c in ref.columns if c.startswith("ref_")])
     got = score(chain, rows)
     tol = manifest["parity"]["tolerance"]
@@ -217,24 +232,56 @@ def verify_parity(path: Path, *, score=score_rows) -> dict:
     }
     nan_mismatch = [k for k, v in expected.items() if (np.isnan(v) != np.isnan(got[k])).any()]
     then = manifest["platform"]
-    result = {"rows": rows.height, "tolerance": tol, "max_abs_diff": worst,
-              "platform": f"{platform.system()} {platform.machine()}",
-              "frozen_on": f"{then['system']} {then['machine']}"}  # fmt: skip
+    result = {
+        "rows": rows.height,
+        "tolerance": tol,
+        "max_abs_diff": worst,
+        "platform": f"{platform.system()} {platform.machine()}",
+        "frozen_on": f"{then['system']} {then['machine']}",
+    }
     if nan_mismatch or max(worst.values()) > tol:
-        raise FrozenError(f"the frozen model does not reproduce here: {result}, NaN mismatch "
-                          f"in {nan_mismatch}")  # fmt: skip
+        raise FrozenError(
+            f"the frozen model does not reproduce here: {result}, NaN mismatch in {nan_mismatch}"
+        )
     return result
+
+
+FINGERPRINT_DECIMALS = 9
+
+
+def training_fingerprint(frame) -> dict:
+    """A platform-stable fingerprint of the training frame (see the module docstring)."""
+    import hashlib
+    import re
+
+    from model import train as tr
+
+    frame = frame.drop(tr.EXTRA_COLUMNS, strict=False)
+    cols = sorted(frame.columns)
+    minus_zero = re.compile(r"(^|,)-(0\.0+)(?=,|$)")
+    total = 0
+    for chunk in frame.select(cols).iter_slices(200_000):
+        text = chunk.write_csv(include_header=False, float_precision=FINGERPRINT_DECIMALS)
+        for line in text.splitlines():
+            line = minus_zero.sub(r"\1\2", line)  # -1e-17 and +1e-17 both print as 0
+            total += int.from_bytes(hashlib.sha256(line.encode()).digest()[:16], "big")
+    return {
+        "rows": frame.height,
+        "columns": cols,
+        "row_sum_sha256_128": f"{total % 2**128:032x}",
+        "float_decimals": FINGERPRINT_DECIMALS,
+    }
 
 
 def verify_data(path: Path, con) -> None:
     """This machine's training frame is the one the model was fitted on."""
-    from model import train as tr
-
     _, manifest = load(path)
-    here = tr.data_fingerprint(production_frame(con))
+    here = training_fingerprint(production_frame(con))
     if here != manifest["training_data"]:
-        raise FrozenError(f"the training data here differs from the freeze's: {here} vs "
-                          f"{manifest['training_data']}")  # fmt: skip
+        raise FrozenError(
+            f"the training data here differs from the freeze's: {here} vs "
+            f"{manifest['training_data']}"
+        )
 
 
 def main(argv: list[str] | None = None) -> int:

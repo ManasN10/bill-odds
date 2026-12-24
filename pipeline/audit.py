@@ -322,7 +322,7 @@ def trajectories(audit_dir: Path, session_code: str, today_rows: list[dict] | No
     for r in today_rows or []:
         if r.get("p_law") is not None:
             points = [pt for pt in out.get(r["bill_key"], []) if pt[0] != r["as_of"]]
-            out[r["bill_key"]] = [*points, (r["as_of"], float(r["p_law"]))]
+            out[r["bill_key"]] = sorted([*points, (r["as_of"], float(r["p_law"]))])
     return out
 
 
@@ -363,6 +363,8 @@ def main(argv: list[str] | None = None) -> int:
                     fh.write(f"written={'true' if path else 'false'}\n")
                     found = manifests(args.audit_dir)
                     fh.write(f"head={found[-1] if found else ''}\n")
+                    snap = json.loads(found[-1].read_text())["snapshot"] if found else ""
+                    fh.write(f"snapshot={args.audit_dir / snap if snap else ''}\n")
     except AuditError as e:
         log.error("event=audit_error error=%s", e)
         return 1

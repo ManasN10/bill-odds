@@ -13,7 +13,9 @@ name: ci
 on:
   pull_request:
   push:
-    branches: ["**"]
+    # audit-log holds only snapshots, manifests and the pre-registration: no code to check (its
+    # own job below verifies it from the code branches).
+    branches-ignore: [audit-log]
 
 permissions:
   contents: read

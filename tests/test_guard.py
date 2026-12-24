@@ -24,10 +24,15 @@ def root(tmp_path) -> Path:
 
 
 def good_run(root: Path) -> dict:
-    return {"mode": "publish", "manifest": {
-        "model_version": V, "publishable": True,
-        "as_of_rule": {"override": False, "source": "history"},
-        "frozen_manifest_sha256": frozen.sha256(root / V / "manifest.json")}}  # fmt: skip
+    return {
+        "mode": "publish",
+        "manifest": {
+            "model_version": V,
+            "publishable": True,
+            "as_of_rule": {"override": False, "source": "history"},
+            "frozen_manifest_sha256": frozen.sha256(root / V / "manifest.json"),
+        },
+    }
 
 
 def tree(tmp_path: Path, *, model_version: str = V, preview=None) -> Path:
@@ -48,8 +53,17 @@ def test_option_b_forecasts_may_publish(root, tmp_path):
     guard.check(run, tree(tmp_path), version=V, root=root)
 
 
-@pytest.mark.parametrize("model", ["candidate-2ac5968", "candidate-2ac5968-dirty", "baseline2",
-                                   "rehearsal-2ac5968", "synthetic", "v1.0.1"])  # fmt: skip
+@pytest.mark.parametrize(
+    "model",
+    [
+        "candidate-2ac5968",
+        "candidate-2ac5968-dirty",
+        "baseline2",
+        "rehearsal-2ac5968",
+        "synthetic",
+        "v1.0.1",
+    ],
+)
 def test_any_other_model_is_refused(root, tmp_path, model):
     run = good_run(root)
     run["manifest"]["model_version"] = model
@@ -104,10 +118,11 @@ def test_the_committed_config_names_no_model_before_the_freeze():
         ("push", "true", "true", "rehearsal"),
     ],
 )
-def test_mode_is_rehearsal_unless_publishing_is_asked_for(event, publish_input, live_var,
-                                                          expected):  # fmt: skip
-    assert guard.decide_mode(event, publish_input, live_var, version=V,
-                             verify=lambda p: None) == expected  # fmt: skip
+def test_mode_is_rehearsal_unless_publishing_is_asked_for(event, publish_input, live_var, expected):
+    assert (
+        guard.decide_mode(event, publish_input, live_var, version=V, verify=lambda p: None)
+        == expected
+    )
 
 
 def test_asking_to_publish_without_a_frozen_model_fails_loud(root):
@@ -119,5 +134,33 @@ def test_asking_to_publish_without_a_frozen_model_fails_loud(root):
 
     with pytest.raises(guard.Refused, match="does not verify"):
         guard.decide_mode("schedule", "false", "true", version=V, verify=bad, root=root)
-    assert guard.decide_mode("schedule", "false", "true", version=V, verify=lambda p: None,
-                             root=root) == "publish"  # fmt: skip
+    assert (
+        guard.decide_mode("schedule", "false", "true", version=V, verify=lambda p: None, root=root)
+        == "publish"
+    )
+
+
+def test_a_run_whose_as_of_day_is_before_the_last_published_one_is_held(tmp_path):
+    """The as-of day never moves backward (leakage audit 2026-12-23): such a run holds."""
+    import datetime as dt
+
+    from model import asof
+    from pipeline import audit, score
+
+    meta = {"model_version": "v1.0.0", "session_code": "20271", "as_of": "2027-02-09"}
+    row = {
+        "bill_key": "20271:HB1",
+        "status": "open",
+        "current_stage": 0,
+        "p_law": 0.4,
+        "p1": 0.5,
+        "p2": None,
+        "p3": None,
+        "p4": None,
+    }
+    audit.write(tmp_path, [row], meta, dt.datetime(2027, 2, 10, 15, 17, tzinfo=dt.UTC))
+    score.check_not_backward(dt.date(2027, 2, 9), tmp_path)  # same day: fine
+    score.check_not_backward(dt.date(2027, 2, 10), tmp_path)  # later: fine
+    with pytest.raises(asof.AsOfError, match="never moves backward"):
+        score.check_not_backward(dt.date(2027, 2, 8), tmp_path)
+    score.check_not_backward(dt.date(2027, 2, 8), tmp_path / "empty")  # no log yet: fine

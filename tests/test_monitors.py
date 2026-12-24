@@ -210,6 +210,9 @@ class FakeGitHub:
     def open_issues(self, label):
         return self.open.get(label, [])
 
+    def ensure_label(self, name):
+        self.labels = [*getattr(self, "labels", []), name]
+
     def create(self, title, body, labels):
         self.calls.append(("create", labels[1], body))
         return {"number": 7}
@@ -263,3 +266,20 @@ def test_a_failed_run_opens_and_the_next_good_run_closes_the_failure_issue():
     gh = FakeGitHub({"pipeline:pipeline-failure": [{"number": 9}]})
     issues.sync(gh, issues.failure_finding(False, "RUN2"))
     assert gh.calls[-1] == ("edit", 9, {"state": "closed", "state_reason": "completed"})
+
+
+def test_a_new_issue_creates_its_labels_and_names_the_failed_job():
+    gh = FakeGitHub()
+    issues.sync(gh, issues.failure_finding(True, "RUN", "run: failure; audit: skipped"))
+    assert gh.labels == ["pipeline", "pipeline:pipeline-failure"]
+    assert "run: failure" in gh.calls[0][2]
+
+
+def test_option_b_exempts_history_through_its_last_day_even_without_scores():
+    """Jan 13-15 are session days inside option B: a held run (no scores) is no History alarm."""
+    jan15_night = dt.datetime(2027, 1, 16, 4, 17, tzinfo=UTC)  # 11:17 PM EST Jan 15
+    jan16 = dt.datetime(2027, 1, 16, 15, 17, tzinfo=UTC)
+    assert monitors.option_b_active("20271", jan15_night, None)
+    assert not monitors.option_b_active("20271", jan16, None)
+    bills_run = {"manifest": {"as_of_rule": {"source": "bills"}}}
+    assert monitors.option_b_active("20271", jan16, bills_run)

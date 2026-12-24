@@ -69,9 +69,12 @@ def current_commit() -> str:
     if os.environ.get("GITHUB_SHA"):
         return os.environ["GITHUB_SHA"]
     out = subprocess.run(
-        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
+        ["git", "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
         cwd=Path(__file__).resolve().parents[1],
-    )  # fmt: skip
+    )
     return out.stdout.strip()
 
 
@@ -108,7 +111,11 @@ def main(argv: list[str] | None = None, *, store: Store | None = None) -> int:
     sub = ap.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check", help="should this run deploy?")
     check.add_argument("--force", action="store_true", help="deploy even if already deployed")
-    check.add_argument("--bucket-hours", type=int, help="session days: redeploy every N hours")
+    check.add_argument(
+        "--session-day",
+        action="store_true",
+        help="redeploy every publish.heartbeat_hours_in_session hours",
+    )
     mark = sub.add_parser("mark", help="record a successful deploy")
     mark.add_argument("--url", required=True, help="the deployment URL Vercel printed")
     mark.add_argument("--fingerprint", help="the value check printed (default: recompute)")
@@ -121,7 +128,15 @@ def main(argv: list[str] | None = None, *, store: Store | None = None) -> int:
         return EXIT_NOT_CONFIGURED
 
     if args.command == "check":
-        fp = current_fingerprint(bucket_hours=args.bucket_hours)
+        hours = None
+        if args.session_day:
+            import yaml
+
+            site = yaml.safe_load(
+                (Path(__file__).resolve().parents[1] / "config" / "site.yaml").read_text()
+            )
+            hours = site["publish"]["heartbeat_hours_in_session"]
+        fp = current_fingerprint(bucket_hours=hours)
         seen = already_deployed(store, fp)
         deploy = args.force or not seen
         reason = "forced" if args.force else "already_deployed" if seen else "inputs_changed"
