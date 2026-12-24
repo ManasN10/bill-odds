@@ -25,6 +25,21 @@ test("home shows the session, the three lists and every bill", async ({ page }, 
   for (const heading of ["Biggest moves in 24 hours", /On a docket today/, "New this week"]) {
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   }
+  // Search sits right under the session bar, above the three lists.
+  const searchTop = (await page.getByRole("search", { name: "Find bills" }).boundingBox())!.y;
+  const listsTop = (await page.getByRole("heading", { name: "New this week" }).boundingBox())!.y;
+  const barBottom = await page.getByRole("region", { name: "Session calendar" }).evaluate((e) => e.getBoundingClientRect().bottom);
+  expect(searchTop).toBeGreaterThan(barBottom);
+  expect(searchTop).toBeLessThan(listsTop);
+  // New this week: five bills, the rest behind "Show all".
+  const newList = page.getByRole("region", { name: "New this week" });
+  const home = read("home.json") as { new_bills: unknown[] };
+  await expect(newList.locator(":scope > ul > li")).toHaveCount(Math.min(5, home.new_bills.length));
+  if (home.new_bills.length > 5) {
+    await newList.getByText(`Show all ${home.new_bills.length}`).click();
+    await expect(newList.locator("li")).toHaveCount(home.new_bills.length);
+    await newList.getByText("Show fewer").click();
+  }
   // No accuracy claim before the scorecard exists (invariant 4).
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     "content",
@@ -56,6 +71,8 @@ test("search finds bills by loose number, keyword and filter", async ({ page }) 
 
   await box.fill("zzzzqqq");
   await expect(page.getByText("No bills match.")).toBeVisible();
+  // While searching, the three lists step aside so the results follow the form.
+  await expect(page.getByRole("heading", { name: "New this week" })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear search and filters" }).click();
   await expect(box).toHaveValue("");
 
@@ -74,7 +91,7 @@ test("bill page shows the forecast, never 0% or 100%", async ({ page }, info) =>
   await page.goto(`/bill/${openBill.bill_number}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(openBill.bill_number);
   await expect(page.getByText("chance of becoming law", { exact: true })).toBeVisible();
-  await expect(page.getByText(/^About \d+ in \d+ bills in a position like this one become law\.$/)).toBeVisible();
+  await expect(page.getByText(/^The model expects about \d+ in \d+ bills like this to become law\.$/)).toBeVisible();
   const pct = await page.locator("text=/^(<1|>99|\\d{1,2})%$/").first().textContent();
   expect(pct).not.toMatch(/^(0|100)%$/);
   await expect(page.getByRole("heading", { name: "The path to becoming law" })).toBeVisible();
@@ -92,6 +109,7 @@ test("a bill with drivers explains itself, with the day it is true for", async (
   await expect(card).toBeVisible();
   await expect(card).toContainText(withDrivers.drivers.up[0].text);
   await expect(card).toContainText(/Factors as of \w{3} \d{1,2}, \d{4}\./);
+  await expect(card).toContainText("These are patterns the model learned from past sessions, not causes.");
 });
 
 test("a decided bill shows its outcome instead of a probability", async ({ page }) => {
@@ -118,10 +136,28 @@ test("odds over time: a summary, the chart after the text, and the same data as 
   const section = page.getByRole("region", { name: "Odds over time" });
   await expect(section).toContainText(/^Odds over time\s*From \S+ on/);
   await expect(section.locator("svg").first()).toBeVisible(); // Plot draws after load
+  // Day ticks only (no "12 PM"), and the last label fits inside the figure.
+  const svg = section.locator("svg").first();
+  const labels = svg.locator("[aria-label='x-axis tick label'] text");
+  const texts = await labels.allTextContents();
+  expect(texts.length).toBeGreaterThan(1);
+  for (const t of texts) expect(t).not.toMatch(/AM|PM|:\d\d/);
+  const box = (await svg.boundingBox())!;
+  const last = (await labels.last().boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
   await section.getByText("Forecasts and actions as a table").click();
   await expect(section.getByRole("table")).toBeVisible();
   await section.scrollIntoViewIfNeeded();
   await section.screenshot({ path: `screenshots/odds-chart-${info.project.name}.png` });
+});
+
+test("with fewer than 3 forecasts, the sentence and table stand in for the chart", async ({ page }) => {
+  const few = index.bills.find((b) => b.p_law !== null && read(`bills/${b.bill_number}.json`).trajectory.length < 3);
+  test.skip(!few, "every open bill has 3 or more forecasts");
+  await page.goto(`/bill/${few!.bill_number}`);
+  const section = page.getByRole("region", { name: "Odds over time" });
+  await expect(section.getByRole("table")).toBeVisible();
+  await expect(section.locator("svg")).toHaveCount(0);
 });
 
 test("follow says plainly that nothing is sent yet", async ({ page }, info) => {

@@ -6,7 +6,7 @@
 import { useCallback } from "react";
 import type { BillDetail } from "@/lib/contract";
 import { formatDate, formatPercent } from "@/lib/format";
-import { markersOnLine } from "@/lib/trajectory";
+import { dayTicks, markersOnLine } from "@/lib/trajectory";
 import { PlotFigure } from "../PlotFigure";
 
 const INK = "#1e293b"; // slate-800: the series
@@ -20,13 +20,20 @@ export function OddsChart({ trajectory, events, label }: Pick<BillDetail, "traje
     (Plot: typeof import("@observablehq/plot"), width: number) => {
       const points = trajectory.map((t) => ({ date: parse(t.date), p: t.p_law, day: t.date }));
       const markers = markersOnLine(trajectory, events).map((m) => ({ ...m, at: parse(m.date) }));
+      const axis = dayTicks(trajectory[0].date, trajectory[trajectory.length - 1].date, width < 500 ? 4 : 7);
       return {
         width,
         height: 240,
         marginLeft: 44,
-        marginRight: 16,
+        marginRight: 32, // room for half of the last date label
+        marginBottom: 32,
         style: { fontFamily: "var(--font-inter), system-ui, sans-serif", fontSize: "12px", color: MUTED },
-        x: { type: "utc" as const, label: null, ticks: width < 500 ? 4 : 7 },
+        x: {
+          type: "utc" as const,
+          label: null,
+          ticks: axis.ticks.map(parse),
+          tickFormat: axis.unit === "month" ? "%b" : "%b %-d",
+        },
         y: { domain: [0, 1], label: null, tickFormat: (v: number) => `${Math.round(v * 100)}%`, ticks: 5, grid: true },
         marks: [
           Plot.ruleY([0], { stroke: "#cbd5e1" }),

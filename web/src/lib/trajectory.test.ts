@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markersOnLine, trajectorySummary } from "./trajectory";
+import { dayTicks, markersOnLine, trajectorySummary } from "./trajectory";
 
 const traj = [
   { date: "2026-12-01", p_law: 0.3 },
@@ -30,5 +30,26 @@ describe("trajectorySummary", () => {
   it("handles one point and none", () => {
     expect(trajectorySummary(traj.slice(0, 1))).toBe("One forecast so far: 30% on Dec 1, 2026.");
     expect(trajectorySummary([])).toBe("There are no forecasts for this bill yet.");
+  });
+});
+
+describe("dayTicks", () => {
+  it("uses single days for a short range, never hours", () => {
+    expect(dayTicks("2027-01-13", "2027-01-15", 7)).toEqual({ ticks: ["2027-01-13", "2027-01-14", "2027-01-15"], unit: "day" });
+  });
+  it("steps up to weeks, then whole months", () => {
+    expect(dayTicks("2027-01-13", "2027-02-20", 7).ticks).toEqual([
+      "2027-01-13",
+      "2027-01-20",
+      "2027-01-27",
+      "2027-02-03",
+      "2027-02-10",
+      "2027-02-17",
+    ]);
+    expect(dayTicks("2027-01-13", "2027-02-20", 4).ticks).toEqual(["2027-01-13", "2027-01-27", "2027-02-10"]);
+    expect(dayTicks("2026-09-17", "2026-12-22", 4)).toEqual({ ticks: ["2026-10-01", "2026-11-01", "2026-12-01"], unit: "month" });
+  });
+  it("crosses a year boundary", () => {
+    expect(dayTicks("2026-11-20", "2027-03-02", 4).ticks).toEqual(["2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01"]);
   });
 });

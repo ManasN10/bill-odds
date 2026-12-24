@@ -82,7 +82,8 @@ DEATH_STAGE_DEADLINE = {"origin_chamber": "crossover", "second_chamber": "adjour
                         "conference": "enrollment", "governor": "governor"}  # fmt: skip
 DRIVERS_NOTE = (
     "Each effect is roughly how much this factor moves the chance on its own. The effects "
-    "overlap, so they do not add up to the forecast."
+    "overlap, so they do not add up to the forecast. These are patterns the model learned from "
+    "past sessions, not causes."
 )
 MOVER_MIN_CHANGE = 0.01  # a move under 1 point is noise on a page that shows whole percentages
 MOVERS_MAX = 10

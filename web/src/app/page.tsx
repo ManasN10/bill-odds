@@ -29,8 +29,9 @@ export default async function Home() {
         </p>
       </section>
       <SessionBar meta={meta} status={status} />
-      <HomeLists home={home} meta={meta} />
-      <BillTable firstRows={[...index.bills].sort(byChance).slice(0, PAGE_SIZE)} total={index.bills.length} stages={stages} />
+      <BillTable firstRows={[...index.bills].sort(byChance).slice(0, PAGE_SIZE)} total={index.bills.length} stages={stages}>
+        <HomeLists home={home} meta={meta} />
+      </BillTable>
     </div>
   );
 }

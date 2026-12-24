@@ -50,7 +50,7 @@ export function Hero({ bill }: { bill: BillDetail }) {
               <TierBadge tier={bill.tier} />
               {bill.p_law_change_24h !== null && <ChangeBadge change={bill.p_law_change_24h} suffix=" in 24 hours" />}
             </div>
-            <p className="text-slate-700">{capitalize(naturalFrequency(bill.p_law))} bills in a position like this one become law.</p>
+            <p className="text-slate-700">The model expects {naturalFrequency(bill.p_law)} bills like this to become law.</p>
             {bill.forecast_as_of && (
               <p className="text-sm text-slate-600">
                 Forecast for the end of <span className="num">{formatDate(bill.forecast_as_of)}</span>.
@@ -79,8 +79,4 @@ function AwaitingRecord({ awaiting }: { awaiting: NonNullable<BillDetail["awaiti
       <p className="max-w-prose text-slate-700">{t.detail}</p>
     </div>
   );
-}
-
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }

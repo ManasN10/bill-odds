@@ -15,7 +15,9 @@ import { ForecastCell } from "./Forecast";
 type Sort = "p_law" | "number" | "best";
 type StageOption = { value: number; label: string };
 
-type Props = { firstRows: IndexRow[]; total: number; stages: StageOption[] };
+// `children`: the home page's three lists. They sit between the search form and the table, and
+// are hidden while a search or filter is active, so the results follow the form directly.
+type Props = { firstRows: IndexRow[]; total: number; stages: StageOption[]; children?: React.ReactNode };
 
 const control = "rounded border border-slate-300 bg-white px-2 py-1.5 text-sm";
 
@@ -42,7 +44,7 @@ function Select({
   );
 }
 
-export function BillTable({ firstRows, total, stages }: Props) {
+export function BillTable({ firstRows, total, stages, children }: Props) {
   const [rows, setRows] = useState(firstRows);
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState("");
@@ -83,11 +85,8 @@ export function BillTable({ firstRows, total, stages }: Props) {
   const filtered = deferredQuery.trim() !== "" || Object.values(filters).some((v) => v !== "all");
 
   return (
-    <section aria-labelledby="bills-heading">
-      <h2 id="bills-heading" className="mb-3 text-lg font-semibold">
-        All bills
-      </h2>
-      <form className="mb-4 space-y-3" role="search" onSubmit={(e) => e.preventDefault()}>
+    <div className="space-y-6">
+      <form className="space-y-3" role="search" aria-label="Find bills" onSubmit={(e) => e.preventDefault()}>
         <div className="flex flex-col gap-1 text-sm">
           <label htmlFor="bill-search">Search by number, title or patron</label>
           <input
@@ -139,6 +138,12 @@ export function BillTable({ firstRows, total, stages }: Props) {
         </div>
       </form>
 
+      {!filtered && children}
+
+      <section aria-labelledby="bills-heading">
+      <h2 id="bills-heading" className="mb-2 text-lg font-semibold">
+        {filtered ? "Matching bills" : "All bills"}
+      </h2>
       <p className="mb-2 text-sm text-slate-600 num" aria-live="polite">
         {!complete
           ? loadError
@@ -223,6 +228,7 @@ export function BillTable({ firstRows, total, stages }: Props) {
           Show {Math.min(PAGE_SIZE, matches.length - shown)} more
         </button>
       )}
-    </section>
+      </section>
+    </div>
   );
 }
