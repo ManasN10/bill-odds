@@ -137,6 +137,119 @@
       ],
       "title": "PipelineLag",
       "type": "object"
+    },
+    "RunDay": {
+      "additionalProperties": false,
+      "description": "One Eastern day of live runs, from the run records in the private bucket (D-66).",
+      "properties": {
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "deploys": {
+          "description": "Deploys that went live.",
+          "minimum": 0,
+          "title": "Deploys",
+          "type": "integer"
+        },
+        "failed": {
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "held": {
+          "description": "Runs whose as-of rule refused (forecasts held).",
+          "minimum": 0,
+          "title": "Held",
+          "type": "integer"
+        },
+        "longest_run_seconds": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when no run timed itself.",
+          "title": "Longest Run Seconds"
+        },
+        "median_lag_minutes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Median delay of that day's deploys that carried newer LIS data.",
+          "title": "Median Lag Minutes"
+        },
+        "runs": {
+          "description": "Runs recorded that day.",
+          "minimum": 0,
+          "title": "Runs",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "date",
+        "runs",
+        "failed",
+        "held",
+        "deploys",
+        "longest_run_seconds",
+        "median_lag_minutes"
+      ],
+      "title": "RunDay",
+      "type": "object"
+    },
+    "StageTime": {
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "minimum": 0,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "stage": {
+          "description": "A step of this run, e.g. ingest or as-of build.",
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage",
+        "seconds"
+      ],
+      "title": "StageTime",
+      "type": "object"
+    },
+    "TableRows": {
+      "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "minimum": 0,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "table": {
+          "description": "A table of the warehouse this run scored from.",
+          "title": "Table",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "rows"
+      ],
+      "title": "TableRows",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -151,6 +264,14 @@
       "format": "date-time",
       "title": "Generated At Utc",
       "type": "string"
+    },
+    "history": {
+      "description": "The last 7 days of live runs, oldest first; empty before any live run.",
+      "items": {
+        "$ref": "#/$defs/RunDay"
+      },
+      "title": "History",
+      "type": "array"
     },
     "lis_files": {
       "items": {
@@ -193,11 +314,27 @@
       "title": "Schema Version",
       "type": "integer"
     },
+    "stages": {
+      "description": "This run's steps up to and including scoring, in order; empty when the run did not time them (a local or preview run).",
+      "items": {
+        "$ref": "#/$defs/StageTime"
+      },
+      "title": "Stages",
+      "type": "array"
+    },
     "stale_after_minutes": {
       "description": "The site warns past this age.",
       "exclusiveMinimum": 0,
       "title": "Stale After Minutes",
       "type": "integer"
+    },
+    "tables": {
+      "description": "Rows per warehouse table this run scored from.",
+      "items": {
+        "$ref": "#/$defs/TableRows"
+      },
+      "title": "Tables",
+      "type": "array"
     }
   },
   "required": [
@@ -209,7 +346,10 @@
     "stale_after_minutes",
     "lis_files",
     "pipeline_lag",
-    "overdue_records"
+    "overdue_records",
+    "stages",
+    "tables",
+    "history"
   ],
   "title": "Status",
   "type": "object"

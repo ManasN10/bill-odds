@@ -36,5 +36,45 @@
       "deadline_date": "2027-01-02",
       "days_past": 10
     }
+  ],
+  "stages": [
+    {
+      "stage": "ingest",
+      "seconds": 42.0
+    },
+    {
+      "stage": "scoring",
+      "seconds": 12.5
+    }
+  ],
+  "tables": [
+    {
+      "table": "dim_bill",
+      "rows": 3
+    },
+    {
+      "table": "feat_bill_day",
+      "rows": 9
+    }
+  ],
+  "history": [
+    {
+      "date": "2027-01-12",
+      "runs": 10,
+      "failed": 1,
+      "held": 0,
+      "deploys": 8,
+      "longest_run_seconds": 410.0,
+      "median_lag_minutes": 31.5
+    },
+    {
+      "date": "2027-01-13",
+      "runs": 0,
+      "failed": 0,
+      "held": 0,
+      "deploys": 0,
+      "longest_run_seconds": null,
+      "median_lag_minutes": null
+    }
   ]
 }

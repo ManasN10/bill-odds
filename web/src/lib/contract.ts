@@ -237,6 +237,19 @@ export const status = z.strictObject({
       days_past: z.int().min(0),
     }),
   ),
+  stages: z.array(z.strictObject({ stage: z.string(), seconds: z.number().min(0) })),
+  tables: z.array(z.strictObject({ table: z.string(), rows: z.int().min(0) })),
+  history: z.array(
+    z.strictObject({
+      date: isoDate,
+      runs: z.int().min(0),
+      failed: z.int().min(0),
+      held: z.int().min(0),
+      deploys: z.int().min(0),
+      longest_run_seconds: z.number().min(0).nullable(),
+      median_lag_minutes: z.number().min(0).nullable(),
+    }),
+  ),
 });
 
 const billRef = {

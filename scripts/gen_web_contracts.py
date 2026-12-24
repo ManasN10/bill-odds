@@ -309,6 +309,34 @@ def examples() -> dict[str, wc.Contract]:
             overdue_records=[
                 wc.OverdueRecord(bill_number="HB3", deadline_date=dt.date(2027, 1, 2), days_past=10)
             ],
+            stages=[
+                wc.StageTime(stage="ingest", seconds=42.0),
+                wc.StageTime(stage="scoring", seconds=12.5),
+            ],
+            tables=[
+                wc.TableRows(table="dim_bill", rows=3),
+                wc.TableRows(table="feat_bill_day", rows=9),
+            ],
+            history=[
+                wc.RunDay(
+                    date=day,
+                    runs=10,
+                    failed=1,
+                    held=0,
+                    deploys=8,
+                    longest_run_seconds=410.0,
+                    median_lag_minutes=31.5,
+                ),
+                wc.RunDay(
+                    date=day + dt.timedelta(days=1),
+                    runs=0,
+                    failed=0,
+                    held=0,
+                    deploys=0,
+                    longest_run_seconds=None,
+                    median_lag_minutes=None,
+                ),
+            ],  # fmt: skip
         ),  # fmt: skip
     }
 

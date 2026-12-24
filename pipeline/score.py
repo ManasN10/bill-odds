@@ -8,7 +8,8 @@ Writes, and never publishes:
   bill, the snapshot's content;
 - `RUN/web/data/`: the site's whole data tree, validated against the contract and reconciled
   value for value with those rows (model/reconcile.py), so the site can only show what the
-  snapshot will record;
+  snapshot will record. Its status.json carries the step times from `RUN/stages.txt` plus
+  this step's own two, rows per warehouse table, and `RUN/history.json` (D-66);
 - `RUN/held.json` instead, when the as-of rule refuses (exit 3): option A, the last good
   forecasts stay live with the stale notice (D-58, invariant 9).
 
@@ -32,6 +33,7 @@ import datetime as dt
 import json
 import logging
 import sys
+import time
 from pathlib import Path
 
 import duckdb
@@ -40,6 +42,7 @@ import yaml
 from model import asof as asof_rule
 from model import frozen
 from pipeline import audit, guard
+from pipeline import stages as stage_clock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SITE_YAML = REPO_ROOT / "config" / "site.yaml"
@@ -143,16 +146,22 @@ def run(
     session_day: bool,
     version: str | None = None,
 ) -> int:
+    from ingest.build_warehouse import model_row_counts
     from model import evaluate as ev
     from model import publish, reconcile
     from model import score_live as sl
 
     out.mkdir(parents=True, exist_ok=True)
     session_code = sl.live_session_code()
+    clock = time.monotonic()
+    marks = stage_clock.read_marks(out / "stages.txt")  # the workflow's steps before this one
+    timed = stage_clock.stage_times(marks, now.timestamp()) if marks else []
     try:
         a = asof_rule.resolve(session_code, now, bills_only=True)
         check_not_backward(a.as_of, audit_dir)
         db = sl.build_live_warehouse(a)
+        timed.append({"stage": "as-of build", "seconds": round(time.monotonic() - clock, 1)})
+        clock = time.monotonic()
         if a.source == "bills":
             with duckdb.connect(str(db), read_only=True) as con:
                 asof_rule.check_bills_only(con, session_code)
@@ -182,6 +191,9 @@ def run(
         notice = publish.bills_only_notice() if a.source == "bills" else None
         lag_path = out / "lag.json"  # written before this step by pipeline.monitors lag-stats
         lag = json.loads(lag_path.read_text()) if lag_path.exists() else None
+        hist_path = out / "history.json"  # the same step, from the bucket's run records
+        history = json.loads(hist_path.read_text()) if hist_path.exists() else []
+        timed.append({"stage": "scoring", "seconds": round(time.monotonic() - clock, 1)})
         payloads = publish.build_payloads(
             con,
             payload,
@@ -191,6 +203,9 @@ def run(
             data_notice=notice,
             stale_after_minutes=stale_after(session_day),
             pipeline_lag=lag,
+            stages=timed,
+            tables=model_row_counts(db),
+            history=history,
         )
         snap_p = {r["bill_key"].split(":", 1)[1]: audit.fmt(r["p_law"]) for r in snapshot}
         publish.stage_tree(
@@ -216,6 +231,7 @@ def run(
         "generated_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "manifest": manifest,
         "late_actions": late_record(session_code, a),
+        "stages": timed,
         "scores": rows,
     }
     (out / "scores.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")

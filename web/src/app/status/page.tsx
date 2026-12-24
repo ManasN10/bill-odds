@@ -18,6 +18,24 @@ const RESPONSE: Record<number, string> = {
   404: "not published yet",
 };
 
+// The stage names pipeline/stages.py and the workflow write, in plain words.
+const STAGE_NAMES: Record<string, string> = {
+  restore: "Restore the data archive",
+  bronze: "Load past sessions",
+  ingest: "Fetch the state files",
+  archive: "Save new file versions",
+  gate: "Decide whether to deploy",
+  warehouse: "Build the warehouse",
+  "model-check": "Check the frozen model",
+  "audit-log": "Read the audit log",
+  "as-of build": "Rebuild as of the forecast day",
+  scoring: "Score the bills",
+};
+
+function seconds(s: number): string {
+  return s < 120 ? `${s.toFixed(0)} s` : `${(s / 60).toFixed(1)} min`;
+}
+
 function minutes(m: number): string {
   if (m < 60) return `${Math.round(m)} min`;
   const h = m / 60;
@@ -106,6 +124,78 @@ export default async function StatusPage() {
         )}
       </section>
 
+      <section aria-labelledby="stages-heading" className="space-y-3">
+        <h2 id="stages-heading" className="text-lg font-semibold">
+          Time per step
+        </h2>
+        {status.stages.length > 0 ? (
+          <>
+            <p>
+              Each step of this run up to the forecasts, in order. Checking the forecasts, recording them and deploying the site come
+              after this page was written, so they count in the run times of the last 7 days below.
+            </p>
+            <table className="num w-full max-w-md text-left text-sm">
+              <caption className="sr-only">Seconds per step of this run</caption>
+              <thead className="border-b border-slate-300 text-slate-600">
+                <tr>
+                  <th scope="col" className="py-2 pr-4 font-medium">Step</th>
+                  <th scope="col" className="py-2 font-medium">Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {status.stages.map((st, i) => (
+                  <tr key={`${st.stage}-${i}`} className="border-b border-slate-100">
+                    <th scope="row" className="py-1.5 pr-4 font-normal">{STAGE_NAMES[st.stage] ?? st.stage}</th>
+                    <td className="py-1.5">{seconds(st.seconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        ) : (
+          <p>Not recorded for this run. Only the scheduled pipeline times its steps.</p>
+        )}
+      </section>
+
+      <section aria-labelledby="history-heading" className="space-y-3">
+        <h2 id="history-heading" className="text-lg font-semibold">
+          Last 7 days of runs
+        </h2>
+        {status.history.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="num w-full whitespace-nowrap text-left text-sm">
+              <caption className="sr-only">Live runs per day: how many ran, failed, were held or deployed, the longest run and the median update delay</caption>
+              <thead className="border-b border-slate-300 text-slate-600">
+                <tr>
+                  <th scope="col" className="py-2 pr-4 font-medium">Day</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Runs</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Failed</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Held</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Deploys</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Longest run</th>
+                  <th scope="col" className="py-2 font-medium">Median delay</th>
+                </tr>
+              </thead>
+              <tbody>
+                {status.history.map((d) => (
+                  <tr key={d.date} className="border-b border-slate-100">
+                    <th scope="row" className="py-1.5 pr-4 font-normal">{formatDate(d.date)}</th>
+                    <td className="py-1.5 pr-4">{d.runs}</td>
+                    <td className="py-1.5 pr-4">{d.failed}</td>
+                    <td className="py-1.5 pr-4">{d.held}</td>
+                    <td className="py-1.5 pr-4">{d.deploys}</td>
+                    <td className="py-1.5 pr-4">{d.longest_run_seconds === null ? "none" : seconds(d.longest_run_seconds)}</td>
+                    <td className="py-1.5">{d.median_lag_minutes === null ? "none" : minutes(d.median_lag_minutes)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p>No live run has been recorded yet. Each day appears here once the scheduled pipeline is live, including days with no run.</p>
+        )}
+      </section>
+
       <section aria-labelledby="files-heading" className="space-y-3">
         <h2 id="files-heading" className="text-lg font-semibold">
           State data files
@@ -163,6 +253,38 @@ export default async function StatusPage() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="tables-heading" className="space-y-3">
+        <h2 id="tables-heading" className="text-lg font-semibold">
+          Rows per table
+        </h2>
+        {status.tables.length > 0 ? (
+          <details>
+            <summary className="cursor-pointer underline">
+              The {status.tables.length} tables this run scored from
+            </summary>
+            <table className="num mt-2 w-full max-w-md text-left text-sm">
+              <caption className="sr-only">Rows in each warehouse table</caption>
+              <thead className="border-b border-slate-300 text-slate-600">
+                <tr>
+                  <th scope="col" className="py-2 pr-4 font-medium">Table</th>
+                  <th scope="col" className="py-2 font-medium">Rows</th>
+                </tr>
+              </thead>
+              <tbody>
+                {status.tables.map((t) => (
+                  <tr key={t.table} className="border-b border-slate-100">
+                    <th scope="row" className="py-1 pr-4 font-normal font-mono text-xs">{t.table}</th>
+                    <td className="py-1">{t.rows.toLocaleString("en-US")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        ) : (
+          <p>Not recorded for this run.</p>
         )}
       </section>
 

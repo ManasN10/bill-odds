@@ -348,6 +348,30 @@ class PipelineLag(Contract):
     share_within_target: float = Field(ge=0, le=1)
 
 
+class StageTime(Contract):
+    stage: str = Field(description="A step of this run, e.g. ingest or as-of build.")
+    seconds: float = Field(ge=0)
+
+
+class TableRows(Contract):
+    table: str = Field(description="A table of the warehouse this run scored from.")
+    rows: int = Field(ge=0)
+
+
+class RunDay(Contract):
+    """One Eastern day of live runs, from the run records in the private bucket (D-66)."""
+
+    date: dt.date
+    runs: int = Field(ge=0, description="Runs recorded that day.")
+    failed: int = Field(ge=0)
+    held: int = Field(ge=0, description="Runs whose as-of rule refused (forecasts held).")
+    deploys: int = Field(ge=0, description="Deploys that went live.")
+    longest_run_seconds: float | None = Field(ge=0, description="Null when no run timed itself.")
+    median_lag_minutes: float | None = Field(
+        ge=0, description="Median delay of that day's deploys that carried newer LIS data."
+    )
+
+
 class Status(Contract):
     schema_version: Version
     generated_at_utc: dt.datetime
@@ -363,6 +387,14 @@ class Status(Contract):
         description="Bills still awaiting the record of the governor's action 7 or more days "
         "after the governor's deadline, for the owner to look up (owner, 2026-12-23; Phase 5 "
         "opens a GitHub issue from this list)."
+    )
+    stages: list[StageTime] = Field(
+        description="This run's steps up to and including scoring, in order; empty when the "
+        "run did not time them (a local or preview run)."
+    )
+    tables: list[TableRows] = Field(description="Rows per warehouse table this run scored from.")
+    history: list[RunDay] = Field(
+        description="The last 7 days of live runs, oldest first; empty before any live run."
     )
 
 

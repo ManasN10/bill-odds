@@ -1183,3 +1183,9 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 - **Pre-registration:** `docs/PREREGISTRATION.md` is committed as a draft on the release branch. Its "Draft" status line stays until the owner has read it; the owner removes that line and dates the document before go-live.
 - **Text features (D-65):** none in v1.0. The text work continues as research only, on its own branch.
 - **One release branch.** `release-v1` (from the overnight work, which is based on the Phase 5 pipeline) replaces the plan to rehearse the Phase 5 branch first, so the first rehearsal tests what will really launch.
+- **`/status` per-stage numbers (built 2026-12-24, mine):** `status.json` gains three lists, each with a plain empty state on the page.
+  - `stages`: this run's steps up to the forecasts. Each timed workflow step appends `<stage> <unix seconds>` to `RUN/stages.txt` as it starts (a shell `echo`, so the clock cannot fail a run); `pipeline/score.py` adds its own as-of build and scoring times. Steps after scoring finish after the file is written, so they count only in the history's run times.
+  - `tables`: rows per table of the as-of warehouse the run scored from.
+  - `history`: one row per Eastern day for the last 7 days (runs, failed, held, deploys, longest run, median delay), from the bucket's run and deploy records, written by `pipeline.monitors lag-stats` next to `lag.json`. Every day is listed, so a dropped run shows as a zero; before the first live run the list is empty. Run records now carry `held`, `run_seconds` (first mark to the findings step) and `failed` (from the report job).
+  - The contract stays at schema version 2: the site and the data deploy together, and the three fields are required on both sides (`model/web_contract.py`, `web/src/lib/contract.ts`), so a tree without them fails the build. Tests: `tests/test_stages.py`, the e2e status test (empty and filled layouts checked at 390 and 1280 px).
+

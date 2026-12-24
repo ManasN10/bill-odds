@@ -226,6 +226,13 @@ test("the status page shows the run's own numbers, and says what is not measured
   if (meta.preview) await expect(page.getByRole("heading", { name: "No live run has published yet" })).toBeVisible();
   if (!status.pipeline_lag) await expect(page.getByText("Not measured yet.")).toBeVisible();
   else await expect(page.getByText(`over ${status.pipeline_lag.n_deploys}`)).toBeVisible();
+  // D-66: step times, the 7-day history and rows per table, or a plain empty state for each
+  if (status.stages.length === 0) await expect(page.getByText("Not recorded for this run. Only the scheduled")).toBeVisible();
+  else await expect(page.getByRole("table", { name: "Seconds per step of this run" }).locator("tbody tr")).toHaveCount(status.stages.length);
+  if (status.history.length === 0) await expect(page.getByText("No live run has been recorded yet.")).toBeVisible();
+  else await expect(page.getByRole("table", { name: /Live runs per day/ }).locator("tbody tr")).toHaveCount(status.history.length);
+  if (status.tables.length === 0) await expect(page.getByText("Not recorded for this run.", { exact: true })).toBeVisible();
+  else await expect(page.getByText(`The ${status.tables.length} tables this run scored from`)).toBeVisible();
   await page.screenshot({ path: `screenshots/status-${info.project.name}.png`, fullPage: true });
 });
 

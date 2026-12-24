@@ -44,7 +44,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from pipeline import audit
+from pipeline import audit, stages
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SITE_YAML = REPO_ROOT / "config" / "site.yaml"
@@ -285,6 +285,13 @@ def newest_lis_change(fetches: dict[str, dict]) -> dt.datetime | None:
     return max(times) if times else None
 
 
+def run_seconds(marks_path: Path, now: dt.datetime) -> float | None:
+    """Seconds from the run's first stage mark to now (the findings step, after scoring and
+    the sanity checks); None when the run kept no marks."""
+    marks = stages.read_marks(marks_path)
+    return round(max(0.0, now.timestamp() - marks[0][1]), 1) if marks else None
+
+
 # ---------------------------------------------------------------- bucket records
 def store_records(store, prefix: str) -> list[dict]:
     return [
@@ -326,10 +333,12 @@ def main(argv: list[str] | None = None, *, store=None, now: dt.datetime | None =
     g = sub.add_parser("lag-stats")
     g.add_argument("--out", type=Path, required=True)
     g.add_argument("--no-store", action="store_true")
+    g.add_argument("--history-out", type=Path, help="default: history.json beside --out")
     r = sub.add_parser("record")
     r.add_argument("--run-dir", type=Path, required=True)
     r.add_argument("--kind", choices=("run", "deploy"), required=True)
     r.add_argument("--url")
+    r.add_argument("--failed", choices=("true", "false"), help="run records: the outcome")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s level=%(levelname)s %(message)s")
     now = now or dt.datetime.now(dt.UTC).replace(microsecond=0)
@@ -373,6 +382,10 @@ def main(argv: list[str] | None = None, *, store=None, now: dt.datetime | None =
         stats = lag_stats(records, now, cfg)
         args.out.write_text(json.dumps(stats) + "\n")
         log.info("event=lag_stats %s", json.dumps(stats))
+        runs = store_records(store, RUNS_PREFIX) if store else []
+        days = stages.history(runs, records, now)  # D-66: [] before any live run
+        (args.history_out or args.out.with_name("history.json")).write_text(json.dumps(days) + "\n")
+        log.info("event=history days=%d runs=%d", len(days), len(runs))
         return 0
 
     fetches = latest_fetches(session)
@@ -390,6 +403,9 @@ def main(argv: list[str] | None = None, *, store=None, now: dt.datetime | None =
             found = json.loads(prior.read_text()) if prior.exists() else {}
             record["freshness_breaches"] = found.get("_breaches", {})
             record["late_actions"] = found.get("_late_actions")
+            record |= found.get("_run") or {}  # held, run_seconds (D-66)
+            if args.failed is not None:
+                record["failed"] = args.failed == "true"
             put_record(store, RUNS_PREFIX, now, record)
         else:
             # The publish job has no data/raw: the run job's findings carry the time.
@@ -436,6 +452,10 @@ def main(argv: list[str] | None = None, *, store=None, now: dt.datetime | None =
         "_newest_lis_utc": newest and newest.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         # carried to the bucket's run record by `record --kind run` (D-66)
         "_late_actions": run.get("late_actions") if run else None,
+        "_run": {
+            "held": (args.run_dir / "held.json").exists(),
+            "run_seconds": run_seconds(args.run_dir / "stages.txt", now),
+        },
     }
     (args.run_dir / "findings.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     for f in findings:

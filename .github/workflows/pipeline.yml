@@ -109,11 +109,16 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        run: uv run --frozen python -m ingest.archive_sync pull --expect-archive
+        run: |
+          mkdir -p "$RUN_DIR"
+          echo "restore $(date +%s)" >> "$RUN_DIR/stages.txt"  # stage clock (pipeline/stages.py)
+          uv run --frozen python -m ingest.archive_sync pull --expect-archive
 
       - name: Load closed sessions into bronze (no network)
         if: steps.gate.outputs.run == 'true'
-        run: uv run --frozen python -m ingest.run --backfill
+        run: |
+          echo "bronze $(date +%s)" >> "$RUN_DIR/stages.txt"  # stage clock (pipeline/stages.py)
+          uv run --frozen python -m ingest.run --backfill
 
       # A missing or renamed LIS file, a schema change or a fetch error stops the run here
       # (ingest exits non-zero); the archive push below still saves what was fetched.
@@ -121,7 +126,9 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         env:
           LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
-        run: uv run --frozen python -m ingest.run --live --legiscan-sessions 20271
+        run: |
+          echo "ingest $(date +%s)" >> "$RUN_DIR/stages.txt"  # stage clock (pipeline/stages.py)
+          uv run --frozen python -m ingest.run --live --legiscan-sessions 20271
 
       - name: Save new versions to the archive
         if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
@@ -130,7 +137,9 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        run: uv run --frozen python -m ingest.archive_sync push
+        run: |
+          echo "archive $(date +%s)" >> "$RUN_DIR/stages.txt"  # stage clock (pipeline/stages.py)
+          uv run --frozen python -m ingest.archive_sync push
 
       - name: Deploy gate
         id: deploy_gate
@@ -143,6 +152,7 @@ jobs:
           FORCE: ${{ inputs.force_deploy && 'true' || 'false' }}
           SESSION_DAY: ${{ steps.gate.outputs.session_day }}
         run: |
+          echo "gate $(date +%s)" >> "$RUN_DIR/stages.txt"  # stage clock (pipeline/stages.py)
           args=(check)
           [ "$FORCE" = true ] && args+=(--force)
           [ "$SESSION_DAY" = true ] && args+=(--session-day)
@@ -177,7 +187,9 @@ jobs:
 
       - name: Build the warehouse
         if: steps.work.outputs.go == 'true'
-        run: uv run --frozen python -m ingest.build_warehouse
+        run: |
+          echo "warehouse $(date +%s)" >> "$RUN_DIR/stages.txt"  # stage clock (pipeline/stages.py)
+          uv run --frozen python -m ingest.build_warehouse
 
       # The frozen model on this machine: hashes, package versions, its 2,000 reference rows
       # within 1e-9 of the freeze's scores, and the same training data (model/frozen.py).
@@ -185,7 +197,9 @@ jobs:
         if: steps.work.outputs.go == 'true' && steps.mode.outputs.model_version != ''
         env:
           VERSION: ${{ steps.mode.outputs.model_version }}
-        run: uv run --frozen python -m model.frozen verify --version "$VERSION" --data
+        run: |
+          echo "model-check $(date +%s)" >> "$RUN_DIR/stages.txt"  # stage clock (pipeline/stages.py)
+          uv run --frozen python -m model.frozen verify --version "$VERSION" --data
 
       - name: Check out the audit log (read-only)
         id: audit
@@ -193,6 +207,7 @@ jobs:
         env:
           MODE: ${{ steps.mode.outputs.mode }}
         run: |
+          echo "audit-log $(date +%s)" >> "$RUN_DIR/stages.txt"  # stage clock (pipeline/stages.py)
           if git ls-remote --exit-code --heads origin audit-log > /dev/null; then
             git fetch --no-tags origin audit-log  # an orphan branch: its whole history comes along
             git worktree add --detach "$RUNNER_TEMP/audit" FETCH_HEAD
@@ -547,7 +562,8 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        run: uv run --frozen python -m pipeline.monitors record --run-dir run --kind run
+          FAILED: ${{ steps.outcome.outputs.failed }}
+        run: uv run --frozen python -m pipeline.monitors record --run-dir run --kind run --failed "$FAILED"
 
       - name: Dead-man's switch (live only)
         if: env.LIVE == 'true'

@@ -459,6 +459,9 @@ def build(seed: int = 0) -> dict[str, wc.Contract]:
             share_within_target=0.975,
         ),
         overdue_records=[],
+        stages=[],
+        tables=[],
+        history=[],
     )
     return payloads
 
