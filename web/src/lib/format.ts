@@ -10,6 +10,19 @@ export function formatPercent(p: number): string {
   return `${pct}%`;
 }
 
+// A share of past bills, which can truly be 0% or 100% ("0 of 12 bills"), unlike an open
+// bill's chance. Half-up rounding, as everywhere on the site.
+export function sharePercent(rate: number): string {
+  return `${Math.floor(rate * 100 + 0.5)}%`;
+}
+
+// A rate always travels with its count, so a reader sees how many bills it rests on
+// (owner, 2026-12-23). The rate is the mart's value; the counts only describe it.
+export function rateWithCount(rate: number | null, numerator: number, denominator: number, noun = "bills"): string {
+  if (rate === null || denominator === 0) return `no ${noun}`;
+  return `${sharePercent(rate)} (${numerator} of ${denominator})`;
+}
+
 export const TIER_LABEL: Record<NonNullable<IndexRow["tier"]>, string> = {
   likely: "Likely",
   toss_up: "Toss-up",
@@ -80,6 +93,10 @@ export function patronText(name: string | null, party: string | null): string {
 }
 
 // The whole percentage the reader sees, as a number (half-up, clamped to 1-99 like formatPercent).
+export function chamberName(c: "House" | "Senate"): string {
+  return c === "House" ? "House of Delegates" : "Senate";
+}
+
 export function wholePercent(p: number): number {
   return Math.min(99, Math.max(1, Math.floor(p * 100 + 0.5)));
 }

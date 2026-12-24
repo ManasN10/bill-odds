@@ -563,9 +563,11 @@ def legislator_payloads(
 ) -> dict[str, wc.Contract]:
     """legislators.json and legislators/{id}.json from mart_legislator_bi, values as stored.
     The members are those of the live session (dim_member); their history is every closed
-    session they served in."""
+    session they served in. The comparison is the latest closed session of any length (D-59):
+    the 2027 House was elected in 2025 and first sat in 2026, and each rate is shown beside its
+    own session's chamber median, so a long session's higher rates do not mislead."""
     year = int(session_code[:4])
-    comp = comparison_year(con, session_code)
+    comp = year - 1
     members = _rows(con, """
         SELECT d.person_key, d.person_name, d.chamber, d.party, d.district,
                coalesce(m.n_bills, 0) AS n_bills_now

@@ -7,9 +7,27 @@ import {
   formatDate,
   formatPercent,
   naturalFrequency,
+  rateWithCount,
+  sharePercent,
   sessionDayText,
   wholePercent,
 } from "./format";
+
+describe("rateWithCount", () => {
+  it("shows the count beside every rate", () => {
+    expect(rateWithCount(0.5714285714285714, 8, 14)).toBe("57% (8 of 14)");
+    expect(rateWithCount(0.2, 1, 5, "votes")).toBe("20% (1 of 5)");
+  });
+  it("can say 0% and 100% for past bills", () => {
+    expect(sharePercent(0)).toBe("0%");
+    expect(sharePercent(1)).toBe("100%");
+    expect(rateWithCount(0, 0, 12)).toBe("0% (0 of 12)");
+  });
+  it("names a rate with nothing under it", () => {
+    expect(rateWithCount(null, 0, 0)).toBe("no bills");
+    expect(rateWithCount(null, 0, 0, "votes")).toBe("no votes");
+  });
+});
 
 describe("formatPercent", () => {
   it.each([

@@ -500,7 +500,7 @@ class MemberSummary(Contract):
     district: str | None
     n_bills_now: int = Field(ge=0, description="Bills filed this session as chief patron.")
     comparison: MemberSeason | None = Field(
-        description="The last closed session of the same length, if the member served then."
+        description="The latest closed session, if the member served then."
     )
 
 

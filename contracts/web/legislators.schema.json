@@ -292,7 +292,7 @@
               "type": "null"
             }
           ],
-          "description": "The last closed session of the same length, if the member served then."
+          "description": "The latest closed session, if the member served then."
         },
         "district": {
           "anyOf": [

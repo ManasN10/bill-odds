@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const DATA = path.join(__dirname, "../public/data");
+const STATIC_PAGES = ["/committees", "/legislators"];
 const read = (f: string) => JSON.parse(readFileSync(path.join(DATA, f), "utf8"));
 type Row = { bill_number: string; title_short: string; p_law: number | null; status: string; patron_party: string | null };
 const index = read("bills/index.json") as { bills: Row[] };
@@ -190,7 +191,11 @@ test("robots, sitemap and the shared-link image", async ({ request }) => {
   if (meta.preview) expect(robots).toMatch(/Disallow: \/\s*$/m);
   else expect(robots).toContain("Sitemap:");
   const sitemap = await (await request.get("/sitemap.xml")).text();
-  expect(sitemap.match(/<loc>/g)?.length).toBe(index.bills.length + 1);
+  const nCommittees = (read("committees.json") as { committees: unknown[] }).committees.length;
+  const nMembers = (read("legislators.json") as { members: unknown[] }).members.length;
+  // Home, the listing pages, every committee, every member and every bill.
+  expect(sitemap.match(/<loc>/g)?.length).toBe(1 + STATIC_PAGES.length + nCommittees + nMembers + index.bills.length);
+  for (const p of STATIC_PAGES) expect(sitemap).toContain(`${p}</loc>`);
   const og = await request.get(`/bill/${openBill.bill_number}/opengraph-image`);
   expect(og.status()).toBe(200);
   expect(og.headers()["content-type"]).toBe("image/png");
@@ -265,4 +270,97 @@ test("every page shows the stale notice once the data passes the threshold", asy
   await page.screenshot({ path: `screenshots/stale-${info.project.name}.png`, fullPage: false });
   await page.goto(`/bill/${openBill.bill_number}`);
   await expect(notice).toBeVisible();
+});
+
+// ---------------------------------------------------------------- committees and legislators
+type Season = { session_year: number; n_bills_referred: number; n_killed: number; kill_rate: number | null };
+const committees = read("committees.json") as {
+  comparison_year: number;
+  committees: { id: string; name: string; comparison: Season | null }[];
+};
+type MemberSeasonRow = { n_bills: number; n_m4: number; rate_m4: number | null };
+const legislators = read("legislators.json") as {
+  min_bills_to_rank: number;
+  comparison_year: number;
+  members: { id: string; name: string; comparison: MemberSeasonRow | null }[];
+};
+const share = (r: number) => `${Math.floor(r * 100 + 0.5)}%`;
+
+test("the site's menu reaches committees and legislators, and no topic pages", async ({ page }) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Site" });
+  await expect(nav.getByRole("link")).toHaveText(["Bills", "Committees", "Legislators"]);
+  await expect(page.getByRole("link", { name: /topic/i })).toHaveCount(0);
+});
+
+test("committees: a chart after the text, and a sortable table with counts beside rates", async ({ page }, info) => {
+  await page.goto("/committees");
+  await expect(page.getByRole("heading", { level: 1, name: "Committees" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Scatter plot of \d+ committees/ }).locator("svg").first()).toBeVisible();
+  const table = page.getByRole("table");
+  await expect(table.locator("tbody tr")).toHaveCount(committees.committees.length);
+  // The busiest committee shows its kill rate as the mart has it, with its count.
+  const busiest = [...committees.committees]
+    .filter((c) => c.comparison?.kill_rate != null)
+    .sort((a, b) => b.comparison!.n_bills_referred - a.comparison!.n_bills_referred)[0];
+  const s = busiest.comparison!;
+  await expect(table.getByRole("row", { name: new RegExp(busiest.name) })).toContainText(
+    `${share(s.kill_rate!)} (${s.n_killed} of ${s.n_bills_referred})`,
+  );
+  // Sorting by "Killed" puts the highest kill rate first.
+  await table.getByRole("button", { name: /Killed/ }).click();
+  await expect(table.getByRole("columnheader", { name: /Killed/ })).toHaveAttribute("aria-sort", "descending");
+  const top = [...committees.committees].sort((a, b) => (b.comparison?.kill_rate ?? -1) - (a.comparison?.kill_rate ?? -1))[0];
+  await expect(table.locator("tbody tr").first()).toContainText(top.name);
+  await page.screenshot({ path: `screenshots/committees-${info.project.name}.png`, fullPage: true });
+});
+
+test("a committee page has its bills now, the last short session and its history", async ({ page }, info) => {
+  const c = committees.committees.find((x) => x.id === "senate-finance-and-appropriations") ?? committees.committees[0];
+  await page.goto(`/committees/${c.id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(c.name);
+  await expect(page.getByRole("heading", { name: "Now" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: new RegExp(`In ${committees.comparison_year}`) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Every session since/ })).toBeVisible();
+  await page.screenshot({ path: `screenshots/committee-${info.project.name}.png`, fullPage: true });
+});
+
+test("legislators: members with fewer than 10 bills are never ranked", async ({ page }, info) => {
+  await page.goto("/legislators");
+  const table = page.getByRole("table");
+  await expect(table.locator("tbody tr")).toHaveCount(legislators.members.length);
+  await table.getByRole("button", { name: /Became law/ }).click();
+  const min = legislators.min_bills_to_rank;
+  const ranked = legislators.members.filter((m) => (m.comparison?.n_bills ?? 0) >= min);
+  const rankedBody = table.locator("tbody").first();
+  await expect(rankedBody.locator("tr")).toHaveCount(ranked.length);
+  const best = [...ranked].sort((a, b) => b.comparison!.rate_m4! - a.comparison!.rate_m4! || a.name.localeCompare(b.name))[0];
+  await expect(rankedBody.locator("tr").first()).toContainText(best.name);
+  await expect(rankedBody.locator("tr").first()).toContainText(
+    `${share(best.comparison!.rate_m4!)} (${best.comparison!.n_m4} of ${best.comparison!.n_bills})`,
+  );
+  await expect(table.getByRole("rowheader", { name: new RegExp(`Not ranked: fewer than ${min} bills`) })).toBeVisible();
+  // Filters narrow the list.
+  await page.getByLabel("Chamber").selectOption("Senate");
+  await expect(page.getByText(/^\d+ of \d+ members/)).toContainText(
+    `${legislators.members.filter((m) => (read(`legislators/${m.id}.json`) as { chamber: string }).chamber === "Senate").length} of`,
+  );
+  await page.getByLabel("Chamber").selectOption("");
+  await page.screenshot({ path: `screenshots/legislators-${info.project.name}.png`, fullPage: false });
+});
+
+test("a member page shows every rate with its bill count", async ({ page }, info) => {
+  const m = legislators.members.find((x) => (x.comparison?.n_bills ?? 0) >= legislators.min_bills_to_rank)!;
+  await page.goto(`/legislators/${m.id}`);
+  await expect(page.getByRole("heading", { level: 1, name: m.name })).toBeVisible();
+  const s = m.comparison!;
+  await expect(page.getByRole("row", { name: /Became law/ }).first()).toContainText(`(${s.n_m4} of ${s.n_bills})`);
+  await expect(page.getByText(/simplified version of the Legislative Effectiveness Score/)).toBeVisible();
+  await page.screenshot({ path: `screenshots/legislator-${info.project.name}.png`, fullPage: true });
+  // A member with too few bills gets the rates but no comparison.
+  const few = legislators.members.find((x) => x.comparison && x.comparison.n_bills > 0 && x.comparison.n_bills < legislators.min_bills_to_rank);
+  if (few) {
+    await page.goto(`/legislators/${few.id}`);
+    await expect(page.getByText(/the rates are shown but not compared or ranked/)).toBeVisible();
+  }
 });

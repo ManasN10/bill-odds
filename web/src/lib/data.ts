@@ -8,7 +8,7 @@ import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
 import type { z } from "zod";
-import { billDetail, billIndex, home, meta, status } from "./contract";
+import { billDetail, billIndex, committeeDetail, committees, home, legislators, memberDetail, meta, status } from "./contract";
 
 const DATA_DIR = path.join(process.cwd(), "public", "data");
 
@@ -34,6 +34,8 @@ export const getIndex = cache(() => load("bills/index.json", billIndex));
 export const getMeta = cache(() => load("meta.json", meta));
 export const getStatus = cache(() => load("status.json", status));
 export const getHome = cache(() => load("home.json", home));
+export const getCommittees = cache(() => load("committees.json", committees));
+export const getLegislators = cache(() => load("legislators.json", legislators));
 // The bill number comes from the URL, so it is checked against the contract's pattern before it
 // becomes part of a file path (no "../" tricks). Unknown bills return null, and the page 404s.
 const BILL_NUMBER = /^(HB|SB)[1-9][0-9]*$/;
@@ -46,4 +48,18 @@ export const getBill = cache(async (billNumber: string) => {
     return null;
   }
   return load(`bills/${billNumber}.json`, billDetail);
+});
+
+// Committee and member ids are URL slugs; only ids the listing names are read, so a URL can
+// never reach a file the pipeline did not write.
+export const getCommittee = cache(async (id: string) => {
+  const list = await getCommittees();
+  if (!list.committees.some((c) => c.id === id)) return null;
+  return load(`committees/${id}.json`, committeeDetail);
+});
+
+export const getLegislator = cache(async (id: string) => {
+  const list = await getLegislators();
+  if (!list.members.some((m) => m.id === id)) return null;
+  return load(`legislators/${id}.json`, memberDetail);
 });

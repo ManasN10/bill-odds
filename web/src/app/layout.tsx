@@ -38,6 +38,14 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+// Topic pages are left out until topic tags exist: LIS publishes no subject tags for 2025-2027
+// (D-59), so there is no link to them either.
+const NAV = [
+  ["/", "Bills"],
+  ["/committees", "Committees"],
+  ["/legislators", "Legislators"],
+] as const;
+
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [meta, status] = await Promise.all([getMeta(), getStatus()]);
   return (
@@ -58,6 +66,17 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               Virginia General Assembly, {meta.session_year} session
             </p>
           </div>
+          <nav aria-label="Site" className="mx-auto max-w-5xl px-4 pb-3">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              {NAV.map(([href, label]) => (
+                <li key={href}>
+                  <Link href={href} className="text-slate-700 underline-offset-4 hover:text-slate-950 hover:underline">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </header>
         {meta.preview && <PreviewBanner note={meta.preview.note} />}
         <StaleNotice
