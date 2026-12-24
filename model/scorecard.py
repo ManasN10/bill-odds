@@ -109,9 +109,17 @@ def test_2026(path: Path = TEST_RESULT) -> wc.TestResult:
         for p in r["party"]
         if p["group"] == "patron_party"
     ]  # fmt: skip
+    # Party has its own table (with B3 beside it); the other subgroups are one table each.
+    subgroups = [
+        wc.Subgroup(group=b["group"], value=b["value"] == "True", checkpoint=b["checkpoint"],
+                    n_bills=b["n_bills"], mean_p=b["mean_p"], observed=b["observed"],
+                    gap=b["citl"], brier=b["brier"], flag=b["flag"])
+        for b in r["breakdowns"]
+        if b["group"] != "patron_party"
+    ]  # fmt: skip
     return wc.TestResult(
         session_year=r["fold"], run_utc=attempt["ended_utc"], commit=r["commit"][:7],
-        train_years=r["train_years"], checkpoints=out, party=party,
+        train_years=r["train_years"], checkpoints=out, party=party, subgroups=subgroups,
     )  # fmt: skip
 
 

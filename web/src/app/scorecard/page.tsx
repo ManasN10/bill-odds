@@ -13,6 +13,14 @@ export const metadata: Metadata = {
   alternates: { canonical: "/scorecard" },
 };
 
+// Subgroups of the 2026 test other than party: [group, table title, label when true, when false].
+const SUBGROUPS = [
+  ["is_senate_bill", "By chamber of origin", "Senate bills", "House bills"],
+  ["patron_is_majority", "By the patron's place in the chamber", "Majority-party patron", "Minority-party patron"],
+  ["is_prefiled", "By filing time", "Prefiled", "Filed during the session"],
+  ["is_carryover", "By carryover", "Continued from the year before", "New this session"],
+] as const;
+
 function Badge({ children }: { children: React.ReactNode }) {
   return <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 align-middle text-xs font-medium text-slate-800 ring-1 ring-slate-300">{children}</span>;
 }
@@ -130,7 +138,8 @@ export default async function ScorecardPage() {
         </h2>
         <p className="max-w-3xl text-sm text-slate-700">
           The mean forecast minus the share that became law, for bills whose chief patron is in each party. Zero is right on average;
-          a gap over 5 points would be flagged. In {t.session_year} the Democratic patrons were the majority party.
+          a gap over 5 points would be flagged.
+          {t.session_year === 2026 && " In 2026 the Democratic patrons were the majority party."}
         </p>
         <div className="overflow-x-auto">
           <table className="num w-full max-w-3xl border-collapse text-left text-sm">
@@ -159,6 +168,53 @@ export default async function ScorecardPage() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section aria-labelledby="subgroups-heading" className="space-y-3">
+        <h2 id="subgroups-heading" className="text-lg font-semibold">
+          Other subgroups, {t.session_year} test
+        </h2>
+        <p className="max-w-3xl text-sm text-slate-700">
+          The same check for other groups of bills: the mean forecast minus the share that became law. A gap over 5 points is
+          flagged.
+        </p>
+        {SUBGROUPS.filter(([g]) => new Set(t.subgroups.filter((r) => r.group === g).map((r) => r.value)).size > 1).map(
+          ([g, title, yes, no]) => (
+            <div key={g} className="overflow-x-auto">
+              <table className="num w-full max-w-3xl border-collapse text-left text-sm">
+                <caption className="py-1 text-left text-sm font-medium text-slate-900">{title}</caption>
+                <thead className="border-b border-slate-300 text-xs uppercase tracking-wide text-slate-600">
+                  <tr>
+                    <th scope="col" className="py-2 pr-3 font-medium">Checkpoint</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Group</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Bills</th>
+                    <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">Forecast / became law</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Gap</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.subgroups
+                    .filter((r) => r.group === g)
+                    .map((r) => (
+                      <tr key={`${r.checkpoint}-${r.value}`} className="border-b border-slate-100">
+                        <th scope="row" className="py-1.5 pr-3 font-normal">{CHECKPOINT_LABEL[r.checkpoint]}</th>
+                        <td className="py-1.5 pr-3">{r.value ? yes : no}</td>
+                        <td className="py-1.5 pr-3">{r.n_bills.toLocaleString("en-US")}</td>
+                        <td className="hidden py-1.5 pr-3 sm:table-cell">
+                          {pct1(r.mean_p)} / {pct1(r.observed)}
+                        </td>
+                        {/* The badge may wrap under the number, so the table fits a phone. */}
+                        <td className="py-1.5 pr-3">
+                          <span className="whitespace-nowrap">{signed(r.gap * 100, 1)} points</span>
+                          {r.flag && <Badge>over 5 points</Badge>}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          ),
+        )}
       </section>
 
       <section aria-labelledby="weak-heading" className="space-y-3">

@@ -3,7 +3,7 @@
 // because cross-party support is a fact readers ask about; the wording is the same either way.
 import Link from "next/link";
 import type { BillDetail } from "@/lib/contract";
-import { formatDate, formatPercent, patronText } from "@/lib/format";
+import { formatDate, patronText, sharePercent } from "@/lib/format";
 
 const ROLE: Record<BillDetail["patrons"][number]["role"], string> = {
   chief_patron: "Chief patron",
@@ -114,7 +114,9 @@ function BillLinks({ numbers }: { numbers: string[] }) {
 
 // The committee's record in the last session of the same length (mart_committee_bi).
 function CommitteeRecord({ record }: { record: NonNullable<BillDetail["committee_record"]> }) {
-  const pct = (x: number) => (x === 0 ? "0%" : formatPercent(x));
+  // A past rate, not a forecast: sharePercent, as on the committee pages (the forecast formatter clamps
+  // to "<1%", which is for open-bill probabilities only).
+  const pct = sharePercent;
   return (
     <p className="mt-1 text-sm text-slate-600 num">
       In {record.session_year}, {pct(record.kill_rate)} of the {record.n_bills_referred} bills sent to this committee stopped

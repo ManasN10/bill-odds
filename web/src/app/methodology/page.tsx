@@ -7,7 +7,7 @@ import {
   TESTING_SENTENCE,
   TRAINING_SENTENCE,
 } from "@/content/methodology";
-import { SEEN_2026 } from "@/content/modelCard";
+import { CALIBRATION, REFLEXIVITY, SEEN_2026, VERSIONING, WEAK_SPOTS } from "@/content/modelCard";
 import { getMeta } from "@/lib/data";
 
 export const metadata: Metadata = {
@@ -93,6 +93,45 @@ export default async function MethodologyPage() {
           session.
         </p>
         <p>{SEEN_2026}</p>
+      </Section>
+
+      <Section id="calibration" title="Calibration">
+        <p>{CALIBRATION}</p>
+      </Section>
+
+      <Section id="limitations" title="Limitations">
+        <ul className="list-disc space-y-1 pl-5">
+          {WEAK_SPOTS.map((w) => (
+            <li key={w.title}>
+              <span className="font-medium text-slate-900">{w.title}.</span> {w.text}
+            </li>
+          ))}
+          <li>
+            <span className="font-medium text-slate-900">Reflexivity.</span> {REFLEXIVITY}
+          </li>
+        </ul>
+      </Section>
+
+      <Section id="versions" title="Versions, corrections and provenance">
+        {VERSIONING.map((t) => (
+          <p key={t}>{t}</p>
+        ))}
+        <p>
+          <span className="font-medium text-slate-900">Changelog.</span>{" "}
+          {meta.preview
+            ? "No version has been published yet. This preview shows the candidate model, which is not v1.0."
+            : `Published: ${meta.model_version}.`}
+        </p>
+        <p>
+          <span className="font-medium text-slate-900">Corrections.</span> None so far. A correction to published data
+          will be listed here with its date; the forecasts already published stay in the audit log as they were.
+        </p>
+        <p>
+          <span className="font-medium text-slate-900">Checking a forecast.</span> Once forecasts are live, each published
+          snapshot is stored in the repository&apos;s public <code>audit-log</code> branch and signed with a GitHub build
+          provenance attestation, so anyone can confirm when it was made: <code>gh attestation verify &lt;file&gt; --repo
+          ManasN10/bill-odds</code>.
+        </p>
       </Section>
 
       <Section id="not-used" title="What it does not use">

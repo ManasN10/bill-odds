@@ -88,7 +88,7 @@ export function HomeLists({ home, meta }: { home: Home; meta: Meta }) {
           {m.latest_action && (
             <>
               {" "}
-              after: {m.latest_action.text} <span className="num">({formatDate(m.latest_action.date)})</span>
+              latest action: {m.latest_action.text} <span className="num">({formatDate(m.latest_action.date)})</span>
             </>
           )}
         </Item>

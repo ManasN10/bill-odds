@@ -124,3 +124,37 @@ def test_a_scorecard_number_that_differs_from_the_reports_stops_the_publish(
     broken = {**payloads, "scorecard.json": card.model_copy(update={"test": test})}
     with pytest.raises(reconcile.ReconciliationError, match="scorecard test: differs"):
         _publish(broken, warehouse, _live_tree(tmp_path))
+
+
+def test_a_changed_committee_record_on_a_bill_page_stops_the_publish(payloads, warehouse, tmp_path):
+    rel = next(k for k, v in payloads.items()
+               if k.startswith("bills/") and k != "bills/index.json"
+               and getattr(v, "committee_record", None) is not None)  # fmt: skip
+    b = payloads[rel]
+    wrong = b.committee_record.model_copy(
+        update={"n_bills_referred": b.committee_record.n_bills_referred + 1}
+    )
+    broken = {**payloads, rel: b.model_copy(update={"committee_record": wrong})}
+    target = _live_tree(tmp_path)
+    with pytest.raises(
+        reconcile.ReconciliationError, match=f"bill {b.bill_number}: committee record"
+    ):
+        _publish(broken, warehouse, target)
+    assert [p.name for p in target.iterdir()] == ["last_good.json"]
+
+
+def test_stage_chances_that_do_not_multiply_to_p_law_stop_the_publish(
+    payloads, warehouse, tmp_path
+):
+    rel = next(k for k, v in payloads.items()
+               if k.startswith("bills/") and k != "bills/index.json"
+               and getattr(v, "p_law", None) is not None)  # fmt: skip
+    b = payloads[rel]
+    # The baseline publishes no stage chances; give this bill four that miss p_law by a point.
+    p = b.p_law + 0.01 if b.p_law < 0.98 else b.p_law - 0.01
+    stages = wc.StageProbabilities(p1=p, p2=None, p3=None, p4=None)  # later stages cleared
+    broken = {**payloads, rel: b.model_copy(update={"stage_probabilities": stages})}
+    target = _live_tree(tmp_path)
+    with pytest.raises(reconcile.ReconciliationError, match=f"bill {b.bill_number}: stage chances"):
+        _publish(broken, warehouse, target)
+    assert [p.name for p in target.iterdir()] == ["last_good.json"]

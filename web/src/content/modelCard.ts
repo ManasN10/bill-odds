@@ -44,3 +44,17 @@ export const WEAK_SPOTS: WeakSpot[] = [
     text: "Private negotiations, a governor's last-minute decision, floor amendments and a member's change of mind are not in the data until they happen. Published odds may also change behavior, which no backtest can measure.",
   },
 ];
+
+// Model card §8, "Reflexivity".
+export const REFLEXIVITY =
+  "Published odds can change behavior: an advocate may push harder for a bill shown at 30%, or give up on one shown at 5%. The backtest cannot measure this, because the forecasts were not public in those years.";
+
+// Model card §4, "Calibration".
+export const CALIBRATION =
+  "Before choosing, two standard corrections (isotonic and Platt maps) were compared with leaving the probabilities as they are, for each stage and for the headline chance, each fitted only on earlier sessions. Neither did better anywhere, so none is applied. Some reliability bins remain off by more than chance explains; the scorecard lists them.";
+
+// Model card §9, "Versioning".
+export const VERSIONING = [
+  "v1.0 is fitted on 2016-2026 with the configuration chosen on the 2019-2025 backtests, then frozen before day 1 of 2027. Its forecasts are published with their model version and kept in the immutable audit log.",
+  "Any later change (a new feature, a new calibrator) ships as a new version, scored separately from v1.0.",
+];

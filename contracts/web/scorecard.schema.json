@@ -407,6 +407,78 @@
       "title": "ReliabilityBin",
       "type": "object"
     },
+    "Subgroup": {
+      "additionalProperties": false,
+      "description": "The staged model's calibration-in-the-large in one subgroup of the 2026 test: mean\nforecast minus observed rate (gap), with the Brier score. flag marks a gap the pre-registered\nplan calls large (over 5 points). Copied from reports/test_2026/result.json (\"breakdowns\").",
+      "properties": {
+        "brier": {
+          "title": "Brier",
+          "type": "number"
+        },
+        "checkpoint": {
+          "enum": [
+            "at_filing",
+            "launch",
+            "crossover_eve",
+            "adjournment_eve"
+          ],
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "flag": {
+          "title": "Flag",
+          "type": "boolean"
+        },
+        "gap": {
+          "title": "Gap",
+          "type": "number"
+        },
+        "group": {
+          "enum": [
+            "is_senate_bill",
+            "patron_is_majority",
+            "is_prefiled",
+            "is_carryover"
+          ],
+          "title": "Group",
+          "type": "string"
+        },
+        "mean_p": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Mean P",
+          "type": "number"
+        },
+        "n_bills": {
+          "exclusiveMinimum": 0,
+          "title": "N Bills",
+          "type": "integer"
+        },
+        "observed": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Observed",
+          "type": "number"
+        },
+        "value": {
+          "title": "Value",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "group",
+        "value",
+        "checkpoint",
+        "n_bills",
+        "mean_p",
+        "observed",
+        "gap",
+        "brier",
+        "flag"
+      ],
+      "title": "Subgroup",
+      "type": "object"
+    },
     "TestCheckpoint": {
       "additionalProperties": false,
       "properties": {
@@ -546,6 +618,13 @@
           "title": "Session Year",
           "type": "integer"
         },
+        "subgroups": {
+          "items": {
+            "$ref": "#/$defs/Subgroup"
+          },
+          "title": "Subgroups",
+          "type": "array"
+        },
         "train_years": {
           "items": {
             "type": "integer"
@@ -560,7 +639,8 @@
         "commit",
         "train_years",
         "checkpoints",
-        "party"
+        "party",
+        "subgroups"
       ],
       "title": "TestResult",
       "type": "object"

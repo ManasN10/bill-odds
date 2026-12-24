@@ -243,11 +243,13 @@ test.describe("bill page states", () => {
       await page.screenshot({ path: `screenshots/state-${state}-${info.project.name}.png`, fullPage: true });
     });
   }
+});
 
-  test("the states page is not part of a published site", async () => {
-    // Guard in the page itself; this documents the rule next to the tests that use the page.
-    expect(meta.preview).not.toBeNull();
-  });
+test("the states page exists only in a preview build", async ({ request }) => {
+  // With published data (meta.preview null) the page builds no params and its guard 404s,
+  // so readers can never reach a made-up state. Run in both modes (part 5).
+  expect((await request.get("/preview/states/open")).status()).toBe(meta.preview ? 200 : 404);
+  expect((await request.get("/preview/states/no-such-state")).status()).toBe(404);
 });
 
 // Freshness (D-52): the age is computed in the browser, so these tests set the browser's clock.
@@ -390,6 +392,8 @@ test("scorecard: the 2026 test as logged, the pre-fix note, a chart and its tabl
   await expect(page.getByText(/before a fix to how training rows treat/)).toBeVisible();
   await expect(page.getByText(/somewhat optimistic/)).toBeVisible();
   await expect(page.getByText(/aggregate 2026 outcomes .* were seen in early data checks/)).toBeVisible();
+  await expect(page.getByRole("table", { name: "By chamber of origin" })).toBeVisible();
+  await expect(page.getByText("over 5 points", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("img", { name: /Reliability diagram/ }).locator("svg").first()).toBeVisible();
   // Changing the checkpoint changes every view.
   await page.getByText("At filing", { exact: true }).first().click();
@@ -405,6 +409,10 @@ test("methodology explains the machine learning and says no AI summaries are sho
   await expect(page.getByRole("heading", { name: "How machine learning is used" })).toBeVisible();
   await expect(page.getByText("No AI-written summaries are shown yet.")).toBeVisible();
   await expect(page.getByText(/aggregate 2026 outcomes .* were seen in early data checks/)).toBeVisible();
+  for (const h of ["Calibration", "Limitations", "Versions, corrections and provenance"]) {
+    await expect(page.getByRole("heading", { name: h, exact: true })).toBeVisible();
+  }
+  await expect(page.getByText(/gh attestation verify/)).toBeVisible();
   await expect(page.getByText(/patterns the model learned from past sessions, not causes/)).toBeVisible();
   await page.screenshot({ path: `screenshots/methodology-${info.project.name}.png`, fullPage: true });
 });

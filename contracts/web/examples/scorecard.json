@@ -481,6 +481,305 @@
         "gap": -0.003315686385367167,
         "gap_b3": -0.055250475036814684
       }
+    ],
+    "subgroups": [
+      {
+        "group": "is_senate_bill",
+        "value": false,
+        "checkpoint": "at_filing",
+        "n_bills": 1528,
+        "mean_p": 0.45784926188686603,
+        "observed": 0.46465968586387435,
+        "gap": -0.0068104239770083175,
+        "brier": 0.21306797287396712,
+        "flag": false
+      },
+      {
+        "group": "is_senate_bill",
+        "value": true,
+        "checkpoint": "at_filing",
+        "n_bills": 834,
+        "mean_p": 0.5257445798845527,
+        "observed": 0.49640287769784175,
+        "gap": 0.02934170218671095,
+        "brier": 0.2233969555130661,
+        "flag": false
+      },
+      {
+        "group": "patron_is_majority",
+        "value": false,
+        "checkpoint": "at_filing",
+        "n_bills": 717,
+        "mean_p": 0.2930354684493633,
+        "observed": 0.2775453277545328,
+        "gap": 0.015490140694830512,
+        "brier": 0.18377587597053976,
+        "flag": false
+      },
+      {
+        "group": "patron_is_majority",
+        "value": true,
+        "checkpoint": "at_filing",
+        "n_bills": 1645,
+        "mean_p": 0.5641083409779057,
+        "observed": 0.5623100303951368,
+        "gap": 0.0017983105827689139,
+        "brier": 0.23107210965254824,
+        "flag": false
+      },
+      {
+        "group": "is_carryover",
+        "value": false,
+        "checkpoint": "at_filing",
+        "n_bills": 2362,
+        "mean_p": 0.48182246053634553,
+        "observed": 0.4758679085520745,
+        "gap": 0.005954551984271028,
+        "brier": 0.2167150395636405,
+        "flag": false
+      },
+      {
+        "group": "is_prefiled",
+        "value": false,
+        "checkpoint": "at_filing",
+        "n_bills": 378,
+        "mean_p": 0.47622130375011623,
+        "observed": 0.43915343915343913,
+        "gap": 0.0370678645966771,
+        "brier": 0.22901777693652056,
+        "flag": false
+      },
+      {
+        "group": "is_prefiled",
+        "value": true,
+        "checkpoint": "at_filing",
+        "n_bills": 1984,
+        "mean_p": 0.48288961641597994,
+        "observed": 0.48286290322580644,
+        "gap": 0.0000267131901734996,
+        "brier": 0.21437107044723494,
+        "flag": false
+      },
+      {
+        "group": "is_senate_bill",
+        "value": false,
+        "checkpoint": "launch",
+        "n_bills": 993,
+        "mean_p": 0.4624830984424119,
+        "observed": 0.499496475327291,
+        "gap": -0.0370133768848791,
+        "brier": 0.2141952763173542,
+        "flag": false
+      },
+      {
+        "group": "is_senate_bill",
+        "value": true,
+        "checkpoint": "launch",
+        "n_bills": 540,
+        "mean_p": 0.5375565326481713,
+        "observed": 0.5462962962962963,
+        "gap": -0.00873976364812501,
+        "brier": 0.22433662580356412,
+        "flag": false
+      },
+      {
+        "group": "patron_is_majority",
+        "value": false,
+        "checkpoint": "launch",
+        "n_bills": 388,
+        "mean_p": 0.28305625173991084,
+        "observed": 0.2860824742268041,
+        "gap": -0.0030262224868932708,
+        "brier": 0.18556843294199418,
+        "flag": false
+      },
+      {
+        "group": "patron_is_majority",
+        "value": true,
+        "checkpoint": "launch",
+        "n_bills": 1145,
+        "mean_p": 0.5586903220159325,
+        "observed": 0.5938864628820961,
+        "gap": -0.03519614086616363,
+        "brier": 0.2286787208170861,
+        "flag": false
+      },
+      {
+        "group": "is_carryover",
+        "value": false,
+        "checkpoint": "launch",
+        "n_bills": 1533,
+        "mean_p": 0.4889277523700767,
+        "observed": 0.5159817351598174,
+        "gap": -0.027053982789740694,
+        "brier": 0.2177675716353929,
+        "flag": false
+      },
+      {
+        "group": "is_prefiled",
+        "value": true,
+        "checkpoint": "launch",
+        "n_bills": 1533,
+        "mean_p": 0.4889277523700767,
+        "observed": 0.5159817351598174,
+        "gap": -0.027053982789740694,
+        "brier": 0.2177675716353929,
+        "flag": false
+      },
+      {
+        "group": "is_senate_bill",
+        "value": false,
+        "checkpoint": "crossover_eve",
+        "n_bills": 1268,
+        "mean_p": 0.5992145702518227,
+        "observed": 0.555205047318612,
+        "gap": 0.0440095229332107,
+        "brier": 0.09249963779600064,
+        "flag": false
+      },
+      {
+        "group": "is_senate_bill",
+        "value": true,
+        "checkpoint": "crossover_eve",
+        "n_bills": 539,
+        "mean_p": 0.7922657060629853,
+        "observed": 0.7606679035250464,
+        "gap": 0.03159780253793887,
+        "brier": 0.16317466743052092,
+        "flag": false
+      },
+      {
+        "group": "patron_is_majority",
+        "value": false,
+        "checkpoint": "crossover_eve",
+        "n_bills": 476,
+        "mean_p": 0.4555386015743611,
+        "observed": 0.4180672268907563,
+        "gap": 0.037471374683604786,
+        "brier": 0.0842217564268737,
+        "flag": false
+      },
+      {
+        "group": "patron_is_majority",
+        "value": true,
+        "checkpoint": "crossover_eve",
+        "n_bills": 1331,
+        "mean_p": 0.7287745426730761,
+        "observed": 0.6874530428249437,
+        "gap": 0.04132149984813238,
+        "brier": 0.12408048866355198,
+        "flag": false
+      },
+      {
+        "group": "is_carryover",
+        "value": false,
+        "checkpoint": "crossover_eve",
+        "n_bills": 1807,
+        "mean_p": 0.6567987219962701,
+        "observed": 0.616491422246818,
+        "gap": 0.04030729974945213,
+        "brier": 0.11358090009428866,
+        "flag": false
+      },
+      {
+        "group": "is_prefiled",
+        "value": false,
+        "checkpoint": "crossover_eve",
+        "n_bills": 267,
+        "mean_p": 0.6542494034868468,
+        "observed": 0.602996254681648,
+        "gap": 0.05125314880519882,
+        "brier": 0.1210335845399868,
+        "flag": true
+      },
+      {
+        "group": "is_prefiled",
+        "value": true,
+        "checkpoint": "crossover_eve",
+        "n_bills": 1540,
+        "mean_p": 0.6572407142313456,
+        "observed": 0.6188311688311688,
+        "gap": 0.038409545400176714,
+        "brier": 0.11228877883000203,
+        "flag": false
+      },
+      {
+        "group": "is_senate_bill",
+        "value": false,
+        "checkpoint": "adjournment_eve",
+        "n_bills": 733,
+        "mean_p": 0.9702521640479591,
+        "observed": 0.9604365620736699,
+        "gap": 0.009815601974289212,
+        "brier": 0.03459890648129867,
+        "flag": false
+      },
+      {
+        "group": "is_senate_bill",
+        "value": true,
+        "checkpoint": "adjournment_eve",
+        "n_bills": 437,
+        "mean_p": 0.967408891577167,
+        "observed": 0.9382151029748284,
+        "gap": 0.029193788602338677,
+        "brier": 0.053022168209232966,
+        "flag": false
+      },
+      {
+        "group": "patron_is_majority",
+        "value": false,
+        "checkpoint": "adjournment_eve",
+        "n_bills": 203,
+        "mean_p": 0.9769798801170961,
+        "observed": 0.9802955665024631,
+        "gap": -0.003315686385366945,
+        "brier": 0.018518524760981574,
+        "flag": false
+      },
+      {
+        "group": "patron_is_majority",
+        "value": true,
+        "checkpoint": "adjournment_eve",
+        "n_bills": 967,
+        "mean_p": 0.9675549185135524,
+        "observed": 0.9462254395036195,
+        "gap": 0.021329479009932872,
+        "brier": 0.04630033653748446,
+        "flag": false
+      },
+      {
+        "group": "is_carryover",
+        "value": false,
+        "checkpoint": "adjournment_eve",
+        "n_bills": 1170,
+        "mean_p": 0.9691901896293813,
+        "observed": 0.9521367521367521,
+        "gap": 0.01705343749262922,
+        "brier": 0.041480073468569856,
+        "flag": false
+      },
+      {
+        "group": "is_prefiled",
+        "value": false,
+        "checkpoint": "adjournment_eve",
+        "n_bills": 174,
+        "mean_p": 0.9638340907940562,
+        "observed": 0.9482758620689655,
+        "gap": 0.015558228725090717,
+        "brier": 0.04371594702783232,
+        "flag": false
+      },
+      {
+        "group": "is_prefiled",
+        "value": true,
+        "checkpoint": "adjournment_eve",
+        "n_bills": 996,
+        "mean_p": 0.9701258936427813,
+        "observed": 0.9528112449799196,
+        "gap": 0.017314648662861698,
+        "brier": 0.04108946905159026,
+        "flag": false
+      }
     ]
   },
   "backtest": {

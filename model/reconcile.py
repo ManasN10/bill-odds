@@ -29,6 +29,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import math
 from pathlib import Path
 
 import duckdb
@@ -219,11 +220,49 @@ def scorecard_differences(tree: Path) -> list[str]:
     return [f"scorecard {k}: differs from reports/" for k in ("test", "backtest") if a[k] != b[k]]
 
 
+def bill_differences(tree: Path, con: duckdb.DuckDBPyConnection) -> list[str]:
+    """Two promises a bill page makes. (1) The stage chances multiply to the headline chance:
+    P(law) = P1 x P2 x P3 x P4, each conditional on clearing the stage before it, which the
+    stage funnel tells readers. (2) The committee record beside the committee (its past rates)
+    equals that committee's row in mart_committee_bi, found through committees.json by chamber
+    and name, since a bill page names its committee but not its family key."""
+    mart = {
+        (f, y): (n, k, v)
+        for f, y, n, k, v in con.execute(
+            """SELECT committee_family_key, session_year, n_bills_referred, kill_rate,
+                      no_vote_death_rate FROM mart_committee_bi WHERE NOT is_live_session"""
+        ).fetchall()
+    }
+    family = {(c["chamber"], c["name"]): c["family_key"]
+              for c in _load(tree, "committees.json")["committees"]}  # fmt: skip
+    out = []
+    for f in sorted((tree / "bills").glob("*.json")):
+        if f.name == "index.json":
+            continue
+        b = json.loads(f.read_text())
+        stages = b.get("stage_probabilities")
+        if stages is not None and b["p_law"] is not None:
+            product = math.prod(v for v in stages.values() if v is not None)
+            if abs(product - b["p_law"]) > 1e-9:
+                out.append(f"bill {b['bill_number']}: stage chances multiply to {product:.6f}, "
+                           f"not p_law {b['p_law']:.6f}")  # fmt: skip
+        rec, com = b.get("committee_record"), b.get("committee")
+        if rec is None:
+            continue
+        key = family.get((com["chamber"], com["name"])) if com else None
+        row = mart.get((key, rec["session_year"]))
+        if row is None:
+            out.append(f"bill {b['bill_number']}: committee record has no mart row")
+        elif (rec["n_bills_referred"], rec["kill_rate"], rec["no_vote_death_rate"]) != row:
+            out.append(f"bill {b['bill_number']}: committee record {rec} != mart {row}")
+    return out
+
+
 def check(tree: Path, con: duckdb.DuckDBPyConnection, snapshot: dict[str, str]) -> None:
     """Every check; raises ReconciliationError listing the differences, if any."""
     found = (committee_differences(tree, con) + legislator_differences(tree, con)
              + forecast_differences(tree, snapshot) + totals_differences(tree, con)
-             + scorecard_differences(tree))  # fmt: skip
+             + scorecard_differences(tree) + bill_differences(tree, con))  # fmt: skip
     if found:
         shown = "\n  ".join(found[:MAX_SHOWN])
         more = f"\n  ... and {len(found) - MAX_SHOWN} more" if len(found) > MAX_SHOWN else ""

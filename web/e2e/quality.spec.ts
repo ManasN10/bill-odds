@@ -13,7 +13,7 @@ const legislators = read("legislators.json") as { members: { id: string }[] };
 const openBill = index.bills.filter((b) => b.p_law !== null).sort((a, b) => b.p_law! - a.p_law!)[0];
 const decidedBill = index.bills.find((b) => b.p_law === null)!;
 
-// One page of every type. The prompt asks for axe on home, bill and scorecard; the rest are
+// One page of every type. Phase 4 requires axe on home, bill and scorecard; the rest are
 // checked too because they share the layout and tables.
 const PAGES: [string, string][] = [
   ["home", "/"],

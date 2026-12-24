@@ -590,6 +590,22 @@ class PartyGap(Contract):
     gap_b3: float
 
 
+class Subgroup(Contract):
+    """The staged model's calibration-in-the-large in one subgroup of the 2026 test: mean
+    forecast minus observed rate (gap), with the Brier score. flag marks a gap the pre-registered
+    plan calls large (over 5 points). Copied from reports/test_2026/result.json ("breakdowns")."""
+
+    group: Literal["is_senate_bill", "patron_is_majority", "is_prefiled", "is_carryover"]
+    value: bool
+    checkpoint: Checkpoint
+    n_bills: int = Field(gt=0)
+    mean_p: Rate
+    observed: Rate
+    gap: float
+    brier: float
+    flag: bool
+
+
 class TestResult(Contract):
     session_year: int
     run_utc: dt.datetime
@@ -597,6 +613,7 @@ class TestResult(Contract):
     train_years: list[int]
     checkpoints: list[TestCheckpoint]
     party: list[PartyGap]
+    subgroups: list[Subgroup]
 
 
 class BacktestScore(Contract):

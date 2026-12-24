@@ -433,6 +433,19 @@ export const scorecard = z.strictObject({
         gap_b3: z.number(),
       }),
     ),
+    subgroups: z.array(
+      z.strictObject({
+        group: z.enum(["is_senate_bill", "patron_is_majority", "is_prefiled", "is_carryover"]),
+        value: z.boolean(),
+        checkpoint,
+        n_bills: z.int().gt(0),
+        mean_p: rate,
+        observed: rate,
+        gap: z.number(),
+        brier: z.number(),
+        flag: z.boolean(),
+      }),
+    ),
   }),
   backtest: z.strictObject({
     folds_from: z.int(),

@@ -27,8 +27,9 @@ export function BillView({
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-8">
           <StageFunnel bill={bill} />
-          <OddsOverTime bill={bill} />
+          {/* D-14's control: collapsed, directly below the stage funnel. */}
           {placement === "collapsed_below" && <DriversCard bill={bill} placement={placement} />}
+          <OddsOverTime bill={bill} />
           <Summaries bill={bill} />
         </div>
         <aside className="space-y-8">
