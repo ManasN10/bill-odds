@@ -28,9 +28,13 @@ export function PlotFigure({
       figure = plot.plot(build(plot, el.clientWidth));
       // The container is role="img" with the label, so the SVG adds nothing for a screen
       // reader. Plot labels some groups (aria-label="frame") without a role, which WCAG
-      // forbids (axe: aria-prohibited-attr); hide the SVG and drop those labels.
+      // forbids (axe: aria-prohibited-attr); hide the SVG and keep each mark's name as data-mark
+      // (tests find the axis labels by it).
       figure.setAttribute("aria-hidden", "true");
-      figure.querySelectorAll("[aria-label]").forEach((n) => n.removeAttribute("aria-label"));
+      figure.querySelectorAll("[aria-label]").forEach((n) => {
+        n.setAttribute("data-mark", n.getAttribute("aria-label")!);
+        n.removeAttribute("aria-label");
+      });
       el.append(figure);
     };
     let observer: ResizeObserver | null = null;

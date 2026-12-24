@@ -139,7 +139,7 @@ test("odds over time: a summary, the chart after the text, and the same data as 
   await expect(section.locator("svg").first()).toBeVisible(); // Plot draws after load
   // Day ticks only (no "12 PM"), and the last label fits inside the figure.
   const svg = section.locator("svg").first();
-  const labels = svg.locator("[aria-label='x-axis tick label'] text");
+  const labels = svg.locator("[data-mark='x-axis tick label'] text");
   const texts = await labels.allTextContents();
   expect(texts.length).toBeGreaterThan(1);
   for (const t of texts) expect(t).not.toMatch(/AM|PM|:\d\d/);

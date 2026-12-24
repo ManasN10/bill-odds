@@ -8,18 +8,20 @@ import "./globals.css";
 
 // Variable fonts from the @fontsource-variable packages (OFL), copied into the build: no font
 // request ever goes to a third party, and the build needs no network.
+// No italic file: the site sets no italic text, and each preloaded file delays the first
+// paint on a slow phone (Lighthouse, part 5).
 const inter = localFont({
-  src: [
-    { path: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2", style: "normal" },
-    { path: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2", style: "italic" },
-  ],
+  src: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
   variable: "--font-inter",
   display: "swap",
 });
+// Not preloaded: numbers show in the fallback's tabular figures until it arrives, so it does
+// not compete with the text font for the first paint.
 const mono = localFont({
   src: "../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2",
   variable: "--font-mono-numbers",
   display: "swap",
+  preload: false,
 });
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
