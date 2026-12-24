@@ -367,16 +367,27 @@ def official_outcomes(
 ) -> pl.DataFrame:
     """Outcomes from the state's record: enacted (null while open), the secondary targets, the
     stage reached by `through`, the companion cluster, and whether the Bills.csv version each
-    bill's first forecast used showed a committee (D-61)."""
+    bill's first forecast used showed a committee (D-61).
+
+    A bill both chambers passed whose governor's deadline went by with no record is not graded
+    either (null, so the grade is preliminary): the label calls it failed at the deadline, but
+    a bill the governor does not act on becomes law without a signature, and the site shows it
+    as awaiting the record (D-56). Graded as 0, it would have scored the most likely bills of
+    the session as misses (the launch audit, D-67). No bill of 2016-2026 is in that state."""
     import duckdb
 
     frame = con.sql(
         """SELECT o.bill_key, o.terminal_class, o.is_carryover, o.resolution_date,
-                  CASE WHEN o.terminal_class = 'open' THEN NULL ELSE o.enacted END AS enacted,
-                  o.policy_enacted, coalesce(b.companion_group_id, b.bill_key) AS cluster,
+                  CASE WHEN o.terminal_class = 'open' OR awaiting THEN NULL ELSE o.enacted END
+                      AS enacted,
+                  CASE WHEN awaiting THEN NULL ELSE o.policy_enacted END AS policy_enacted,
+                  coalesce(b.companion_group_id, b.bill_key) AS cluster,
                   coalesce(max(CASE e.milestone WHEN 'M1' THEN 1 WHEN 'M2' THEN 2 WHEN 'M3'
                                THEN 3 WHEN 'M4' THEN 4 END), 0) AS stage_reached
-           FROM label_bill_outcome o JOIN dim_bill b USING (bill_key)
+           FROM (SELECT *, coalesce(resolution_reason = 'deadline_passed'
+                                    AND death_stage = 'governor', false) AS awaiting
+                 FROM label_bill_outcome) o
+           JOIN dim_bill b USING (bill_key)
            LEFT JOIN fact_bill_event e ON e.bill_key = o.bill_key AND e.event_date <= ?
            WHERE o.session_code = ?
            GROUP BY ALL""",

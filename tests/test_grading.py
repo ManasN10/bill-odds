@@ -493,3 +493,29 @@ def test_the_interim_grade_waits_until_history_covers_the_day_after_crossover(
     monkeypatch.setattr(gr, "load_snapshots", lambda d: called.append(d))
     assert gr.main(["interim", "--audit-dir", str(tmp_path)]) == 2
     assert not called  # refused before reading anything
+
+
+def test_a_bill_past_the_governors_deadline_with_no_record_is_not_graded_as_a_miss():
+    """The label calls it failed at the deadline; the site shows it as awaiting the record,
+    because a bill the governor does not act on becomes law (D-56). Grading must agree: no
+    outcome yet, so the grade stays preliminary (the launch audit, D-67)."""
+    import duckdb
+
+    con = duckdb.connect()
+    con.execute("""CREATE TABLE label_bill_outcome AS SELECT * FROM (VALUES
+        ('20271:HB1', '20271', false, 'failed', DATE '2027-03-29', 'deadline_passed',
+         'governor', 0, 0),
+        ('20271:HB2', '20271', false, 'failed', DATE '2027-02-09', 'deadline_passed',
+         'origin_chamber', 0, 0),
+        ('20271:HB3', '20271', false, 'enacted', DATE '2027-03-20', 'chapter', NULL, 1, 1),
+        ('20271:HB4', '20271', false, 'open', NULL, NULL, NULL, NULL, NULL)
+        ) t(bill_key, session_code, is_carryover, terminal_class, resolution_date,
+            resolution_reason, death_stage, enacted, policy_enacted)""")
+    con.execute("""CREATE TABLE dim_bill AS SELECT bill_key, NULL::VARCHAR AS companion_group_id
+                   FROM label_bill_outcome""")
+    con.execute("""CREATE TABLE fact_bill_event (bill_key VARCHAR, event_date DATE,
+                   milestone VARCHAR)""")
+    got = gr.official_outcomes(con, "20271", dt.date(2027, 4, 1), Path("/nonexistent"), {})
+    rows = {r["bill_key"]: (r["enacted"], r["policy_enacted"]) for r in got.iter_rows(named=True)}
+    assert rows == {"20271:HB1": (None, None), "20271:HB2": (0, 0), "20271:HB3": (1, 1),
+                    "20271:HB4": (None, None)}  # fmt: skip
