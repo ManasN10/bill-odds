@@ -154,11 +154,56 @@ def test_a_failed_ingest_still_saves_the_archive_and_reports_a_failure(wf):
     run = wf["jobs"]["run"]
     push = next(s for s in run["steps"] if s.get("name") == "Save new versions to the archive")
     assert push["if"].startswith("${{ !cancelled()")
-    outcome = next(s for s in wf["jobs"]["report"]["steps"] if s.get("name") == "Outcome")
-    assert '"$RUN_RESULT" = failure' in outcome["run"]
-    assert '"$AUDIT_RESULT" = failure' in outcome["run"]
-    assert '"$DEPLOY_RESULT" = failure' in outcome["run"]
+    assert _outcome(wf, "failure", "skipped", "skipped")["failed"] == "true"
     assert wf["jobs"]["report"]["needs"] == ["run", "audit", "deploy"]
+
+
+def _outcome(wf, run, audit, deploy, gate="true", tmp=None) -> dict:
+    """Run the report job's Outcome script under bash with these job results."""
+    import os
+    import subprocess
+    import tempfile
+
+    step = next(s for s in wf["jobs"]["report"]["steps"] if s.get("name") == "Outcome")
+    with tempfile.NamedTemporaryFile("r", suffix=".out") as out:
+        env = {**os.environ, "RUN_RESULT": run, "AUDIT_RESULT": audit, "DEPLOY_RESULT": deploy,
+               "GATE_RUN": gate, "GITHUB_OUTPUT": out.name}  # fmt: skip
+        subprocess.run(["bash", "-e", "-c", step["run"]], env=env, check=True)
+        return dict(line.split("=", 1) for line in out.read().splitlines())
+
+
+@pytest.mark.parametrize(
+    ("run", "audit", "deploy", "failed"),
+    [
+        ("success", "success", "success", "false"),
+        ("success", "skipped", "skipped", "false"),  # a rehearsal, or nothing new to deploy
+        ("failure", "skipped", "skipped", "true"),
+        ("cancelled", "skipped", "skipped", "true"),  # timeout-minutes, a lost runner
+        ("success", "cancelled", "skipped", "true"),  # the audit job timed out after its push
+        ("success", "success", "failure", "true"),
+        ("success", "success", "cancelled", "true"),
+    ],
+)
+def test_a_cancelled_or_timed_out_job_counts_as_a_failure(wf, run, audit, deploy, failed):
+    """Counting only "failure" closed the open issue and pinged success after a run that
+    timed out and published nothing (the launch audit, D-67)."""
+    assert _outcome(wf, run, audit, deploy)["failed"] == failed
+
+
+def test_a_skipped_tick_neither_opens_nor_clears_the_failure_issue(wf):
+    """Between the daily runs on a day without session, the hourly ticks do nothing; one of
+    them used to close the issue a failed daily run had opened."""
+    assert _outcome(wf, "success", "skipped", "skipped", gate="false") == {
+        "detail": "run: success; audit: skipped; deploy: skipped",
+        "failed": "false",
+        "idle": "true",
+    }
+    assert _outcome(wf, "success", "skipped", "skipped", gate="true")["idle"] == "false"
+    issues = next(
+        s for s in wf["jobs"]["report"]["steps"] if s.get("name", "").startswith("Issues")
+    )
+    assert 'if [ "$IDLE" != true ]; then' in issues["run"]
+    assert issues["env"]["IDLE"] == "${{ steps.outcome.outputs.idle }}"
 
 
 def test_a_daily_run_with_nothing_new_still_counts_as_the_days_run(wf):

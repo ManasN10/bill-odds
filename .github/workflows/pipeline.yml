@@ -530,13 +530,26 @@ jobs:
           RUN_RESULT: ${{ needs.run.result }}
           AUDIT_RESULT: ${{ needs.audit.result }}
           DEPLOY_RESULT: ${{ needs.deploy.result }}
+          GATE_RUN: ${{ needs.run.outputs.run }}
+        # Anything but success or skipped is a failure: a job that times out or loses its
+        # runner ends "cancelled", and counting only "failure" closed the open issue and pinged
+        # success after a run that published nothing (the launch audit, D-67). A tick the gate
+        # skipped ran nothing, so it is idle: it neither opens nor clears the failure issue.
         run: |
           detail="run: $RUN_RESULT; audit: $AUDIT_RESULT; deploy: $DEPLOY_RESULT"
           echo "detail=$detail" >> "$GITHUB_OUTPUT"
-          if [ "$RUN_RESULT" = failure ] || [ "$AUDIT_RESULT" = failure ] || [ "$DEPLOY_RESULT" = failure ]; then
-            echo "failed=true" >> "$GITHUB_OUTPUT"
+          failed=false
+          for result in "$RUN_RESULT" "$AUDIT_RESULT" "$DEPLOY_RESULT"; do
+            case "$result" in
+              success | skipped) ;;
+              *) failed=true ;;
+            esac
+          done
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+          if [ "$RUN_RESULT" = success ] && [ "$GATE_RUN" != true ]; then
+            echo "idle=true" >> "$GITHUB_OUTPUT"
           else
-            echo "failed=false" >> "$GITHUB_OUTPUT"
+            echo "idle=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Issues (one per problem type)
@@ -545,12 +558,15 @@ jobs:
           GITHUB_TOKEN: ${{ env.LIVE == 'true' && github.token || '' }}
           DETAIL: ${{ steps.outcome.outputs.detail }}
           FAILED: ${{ steps.outcome.outputs.failed }}
+          IDLE: ${{ steps.outcome.outputs.idle }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           dry=()
           [ "$LIVE" = true ] || dry=(--dry-run)
-          uv run --frozen python -m pipeline.issues failure --failed "$FAILED" --run-url "$RUN_URL" \
-            --detail "$DETAIL" "${dry[@]}"
+          if [ "$IDLE" != true ]; then
+            uv run --frozen python -m pipeline.issues failure --failed "$FAILED" --run-url "$RUN_URL" \
+              --detail "$DETAIL" "${dry[@]}"
+          fi
           if [ -f run/findings.json ]; then
             uv run --frozen python -m pipeline.issues sync --findings run/findings.json --run-url "$RUN_URL" "${dry[@]}"
           fi
