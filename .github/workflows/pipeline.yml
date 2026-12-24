@@ -70,6 +70,7 @@ jobs:
       scored: ${{ steps.score.outputs.scored }}
       held: ${{ steps.score.outputs.held }}
       audit_head: ${{ steps.audit.outputs.head }}
+      run_digest: ${{ steps.run_digest.outputs.digest }}
     # The bucket's keys go only to the steps that read or write the bucket, never job-wide:
     # `npm ci` and the site build below run third-party install scripts.
     steps:
@@ -301,19 +302,17 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.score.outputs.scored == 'true'
-        with:
-          node-version: "24"
-
-      # The site builds with this run's tree (every page parses its JSON with the contract).
-      # A rehearsal stops here; a publish builds again for Vercel in the publish job.
-      - name: Build the site with this run's data
-        if: steps.score.outputs.scored == 'true'
-        working-directory: web
+      # Everything that leaves this job is fingerprinted and uploaded before any npm code runs:
+      # `npm ci` runs third-party install scripts, which could otherwise rewrite the forecasts
+      # the audit job signs, or the findings the report job files (the launch audit, D-67).
+      # The audit job recomputes the digest and refuses a run that does not match.
+      - name: Digest of the run (before any npm code)
+        id: run_digest
+        if: steps.score.outputs.scored == 'true' && steps.mode.outputs.mode == 'publish'
         run: |
-          rm -rf public/data && cp -R "$RUN_DIR/web/data" public/data
-          npm ci && npm test && npm run build
+          digest=$(cd run && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "run digest $digest"
 
       - name: Keep the run for the publish job
         if: steps.score.outputs.scored == 'true' && steps.mode.outputs.mode == 'publish'
@@ -336,6 +335,20 @@ jobs:
             run/sanity.json
           retention-days: 7
           if-no-files-found: ignore
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.score.outputs.scored == 'true'
+        with:
+          node-version: "24"
+
+      # The site builds with this run's tree (every page parses its JSON with the contract).
+      # A rehearsal stops here; a publish builds again for Vercel in the publish job.
+      - name: Build the site with this run's data
+        if: steps.score.outputs.scored == 'true'
+        working-directory: web
+        run: |
+          rm -rf public/data && cp -R "$RUN_DIR/web/data" public/data
+          npm ci && npm test && npm run build
 
       - name: Summary
         if: always()
@@ -395,6 +408,16 @@ jobs:
         with:
           name: run
           path: run
+
+      - name: The run is the one fingerprinted before the site build
+        env:
+          EXPECTED: ${{ needs.run.outputs.run_digest }}
+        run: |
+          digest=$(cd run && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          if [ -z "$EXPECTED" ] || [ "$digest" != "$EXPECTED" ]; then
+            echo "::error::the run artifact ($digest) is not the one the run job fingerprinted ($EXPECTED)"
+            exit 1
+          fi
 
       - name: Only the frozen model's forecast may publish
         run: uv run --frozen python -m pipeline.guard check --run-dir "$RUN_DIR" --tree "$RUN_DIR/web/data"

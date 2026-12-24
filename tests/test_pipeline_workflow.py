@@ -227,3 +227,45 @@ def test_the_movers_draft_can_never_fail_a_run_and_leaves_only_with_a_publish(wf
     assert names.index("Audit-log snapshot (local; never pushed from this job)") < names.index(
         "Movers draft (never fails the run)"
     )
+
+
+def test_what_leaves_the_run_job_is_fingerprinted_and_uploaded_before_any_npm_code(wf):
+    """npm ci runs third-party install scripts. The run artifact (the forecasts the audit job
+    signs) and the findings are uploaded before it, and the audit job checks the digest
+    (the launch audit, D-67)."""
+    steps = wf["jobs"]["run"]["steps"]
+    node = next(i for i, s in enumerate(steps) if "setup-node" in s.get("uses", ""))
+    uploads = [i for i, s in enumerate(steps) if "upload-artifact" in s.get("uses", "")]
+    assert uploads and max(uploads) < node
+    digest = next(i for i, s in enumerate(steps) if s.get("id") == "run_digest")
+    keep = next(
+        i for i, s in enumerate(steps) if s.get("name") == "Keep the run for the publish job"
+    )
+    assert digest < keep
+    assert wf["jobs"]["run"]["outputs"]["run_digest"] == "${{ steps.run_digest.outputs.digest }}"
+
+
+def test_the_audit_job_refuses_a_run_artifact_changed_after_its_digest(wf, tmp_path):
+    import os
+    import subprocess
+
+    make = next(s for s in wf["jobs"]["run"]["steps"] if s.get("id") == "run_digest")["run"]
+    audit = wf["jobs"]["audit"]["steps"]
+    check = next(s for s in audit if s.get("name", "").startswith("The run is the one"))
+    guard = next(i for i, s in enumerate(audit) if s.get("name", "").startswith("Only the frozen"))
+    assert audit.index(check) < guard  # checked before anything reads the run
+    (tmp_path / "run" / "web").mkdir(parents=True)
+    (tmp_path / "run" / "scores.json").write_text('{"p_law": 0.42}')
+    (tmp_path / "run" / "web" / "index.json").write_text("{}")
+    out = tmp_path / "out"
+    env = {**os.environ, "GITHUB_OUTPUT": str(out)}
+    subprocess.run(["bash", "-e", "-c", make], cwd=tmp_path, env=env, check=True)
+    digest = out.read_text().split("=", 1)[1].strip()
+
+    def checked() -> int:
+        e = {**os.environ, "EXPECTED": digest}
+        return subprocess.run(["bash", "-e", "-c", check["run"]], cwd=tmp_path, env=e).returncode
+
+    assert checked() == 0
+    (tmp_path / "run" / "scores.json").write_text('{"p_law": 0.99}')  # rewritten after the digest
+    assert checked() != 0
