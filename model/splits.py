@@ -149,6 +149,31 @@ def one_time_test_fold(splits: Splits | None = None) -> Fold:
     return _fold(splits.test_session, splits)
 
 
+def production_fold(splits: Splits | None = None, train_through: int | None = None) -> Fold:
+    """The production model's fold (Phase 7 freeze, D-18): fit on every session through
+    `production_train_through` (2026), score the live session. Allowed only once the one-time
+    test has run and is logged: before that, no model may learn from 2026 (invariant 4)."""
+    splits = splits or load_splits()
+    if not splits.test_run_logged:
+        raise TestSessionError("the one-time test is not logged yet: no model may fit on "
+                               f"{splits.test_session} (D-06)")  # fmt: skip
+    if train_through is None:
+        train_through = int(yaml.safe_load(SPLITS_YAML.read_text())["production_train_through"])
+    return Fold(splits.live_session, tuple(range(splits.first_training_session,
+                                                  train_through + 1)), "LIS")  # fmt: skip
+
+
+def production_frame(
+    con: duckdb.DuckDBPyConnection, columns: list[str], splits: Splits | None = None
+) -> pl.DataFrame:
+    """Forecast rows of the production fold's training sessions, test session included (its
+    test is logged; `production_fold` refuses otherwise). The only reader of the test session
+    besides the one-time test itself."""
+    splits = splits or load_splits()
+    fold = production_fold(splits)
+    return fold_frame(con, list(fold.train_years), columns, splits, _allow_test=True)
+
+
 # Columns of a frame that are not features: keys, checkpoint flags and labels. A model's fit
 # columns must never include them (the labels are the outcome itself).
 KEY_COLUMNS = ("bill_key", "session_year", "snapshot_date")

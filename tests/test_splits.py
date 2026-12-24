@@ -206,3 +206,17 @@ def test_every_backtest_frame_has_labels_and_no_source_mismatch(warehouse):
     frame = sp.fold_frame(warehouse, list(range(2016, 2026)), ["current_stage"])
     assert set(frame["session_year"]) == set(range(2016, 2026))
     assert frame["enacted"].null_count() == 0
+
+
+def test_the_production_fold_needs_the_logged_test_and_ends_at_2026():
+    """The freeze may learn from 2026 only once its one-time test is logged (invariant 4)."""
+    import dataclasses
+
+    from model.splits import TestSessionError, load_splits, production_fold
+
+    splits = load_splits()
+    fold = production_fold(splits)
+    assert fold.target_year == splits.live_session
+    assert fold.train_years == tuple(range(splits.first_training_session, 2027))
+    with pytest.raises(TestSessionError, match="not logged"):
+        production_fold(dataclasses.replace(splits, test_run_logged=False))

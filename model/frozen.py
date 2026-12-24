@@ -52,11 +52,9 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FROZEN_ROOT = REPO_ROOT / "model" / "artifacts" / "frozen"
-SPLITS_YAML = REPO_ROOT / "config" / "splits.yaml"
 VERSION_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 PARITY_TOLERANCE = 1e-9
 REFERENCE_ROWS = 2000
@@ -77,33 +75,26 @@ def _git(*args: str) -> str:
     return out.stdout.strip()
 
 
-def train_through() -> int:
-    return int(yaml.safe_load(SPLITS_YAML.read_text())["production_train_through"])
-
-
 def final_fold():
     """Fit on every session through production_train_through; score the live session. Only
-    after the one-time test is logged (invariant 4)."""
-    from model.splits import Fold, load_splits
+    after the one-time test is logged (invariant 4; model/splits.py refuses otherwise)."""
+    from model.splits import TestSessionError, production_fold
 
-    splits = load_splits()
-    if not splits.test_run_logged:
-        raise FrozenError("the one-time test is not logged yet: no model may fit on 2026 (D-06)")
-    years = tuple(range(splits.first_training_session, train_through() + 1))
-    return Fold(splits.live_session, years, "LIS")
+    try:
+        return production_fold()
+    except TestSessionError as exc:
+        raise FrozenError(str(exc)) from None
 
 
 def production_frame(con) -> pl.DataFrame:
     """Every forecast row of the training sessions, with the congestion ratio, as the
     backtest built them (model.train.load_frame), now through 2026."""
     from model import matrix as mx
-    from model.splits import fold_frame, load_splits
+    from model import splits
 
-    fold = final_fold()
+    final_fold()  # refuses before any row is read
     feats = [f.name for f in mx.active_features()]
-    # The test session's rows are allowed here because its test is logged (final_fold checks).
-    frame = fold_frame(con, list(fold.train_years), feats, load_splits(), _allow_test=True)
-    return mx.add_congestion(frame)
+    return mx.add_congestion(splits.production_frame(con, feats))
 
 
 def reference_rows(frame: pl.DataFrame, n: int = REFERENCE_ROWS) -> pl.DataFrame:
