@@ -63,11 +63,11 @@ Rolling-origin folds: each session is predicted from the sessions before it. The
 
 ## Pipeline, measured
 
-One full rebuild of the warehouse from the bronze files (`uv run python -m ingest.build_warehouse`), measured on 2026-12-24 on an Apple-silicon MacBook (time from `/usr/bin/time -l`):
+One full rebuild of the warehouse from the bronze files (`uv run python -m ingest.build_warehouse`), measured on 2026-12-24 on an Apple-silicon MacBook (time from `/usr/bin/time -l`). The commands and their output are in [`reports/pipeline_measured.md`](reports/pipeline_measured.md).
 
 | Measure | Value |
 |---|---|
-| Full rebuild (11 sessions, 2016-2027), wall clock | 71.9 s |
+| Full rebuild (12 sessions, 2016-2027), wall clock | 71.9 s |
 | Peak memory (maximum resident set size) | 3.05 GB |
 | dbt nodes run | 66, all passing: 5 seeds, 30 tables, 1 view, 25 data tests, 5 unit tests |
 | Raw files in the archive | 414 files, 467 MB (`data/raw`, private) |
@@ -78,20 +78,20 @@ One full rebuild of the warehouse from the bronze files (`uv run python -m inges
 | Warehouse rows: labels and marts (3 + 3 tables) | 112,322 and 2,039 |
 | Warehouse file | 266 MB |
 
-The warehouse is rebuilt in full every run instead of incrementally. At about 70 seconds a rebuild is cheap, and a full refresh means the same inputs always give the same tables: `tests/test_warehouse_builds_identically_twice` hashes every table and view of two builds and requires them to match. The DuckDB file itself is not byte-identical, because its internal layout varies.
+The warehouse is rebuilt in full every run instead of incrementally. At about 70 seconds a rebuild is cheap, and a full refresh means the same inputs always give the same tables: `tests/test_build_warehouse.py::test_warehouse_builds_identically_twice` hashes every table and view of two builds and requires them to match. The DuckDB file itself is not byte-identical, because its internal layout varies.
 
 ## Tests
 
 | Suite | Count | Command |
 |---|---:|---|
-| Python, fast | 590 | `uv run pytest -q -m "not slow and not network"` |
+| Python, fast | 598 | `uv run pytest -q -m "not slow and not network"` |
 | Python, slow (leakage replays, backtest and frozen-model checks) | 42 | `uv run pytest -q -m slow` |
 | Python, network (one live request to an LIS file) | 1 | `uv run pytest -q -m network` |
 | dbt data and unit tests | 30 | run inside `uv run python -m ingest.build_warehouse` |
-| Website unit tests (vitest) | 176 | `cd web && npm test` |
-| End-to-end (Playwright, phone and desktop) | 142 | `cd web && npm run build && npm run test:e2e` |
+| Website unit tests (vitest) | 181 | `cd web && npm test` |
+| End-to-end (Playwright, phone and desktop) | 154 | `cd web && npm run build && npm run test:e2e` |
 
-Counts are from 2026-12-24. Of the 142 end-to-end tests, 9 skip in a normal build: 8 are the experiment's tests, which need a build with it switched on, and 1 is the link check, which runs on desktop only.
+Counts are from 2026-12-24 (`reports/pipeline_measured.md`). Of the 154 end-to-end tests, 9 skip in a normal build: 8 are the experiment's tests, which need a build with it switched on, and 1 is the link check, which runs on desktop only.
 
 ## Limitations
 - **History is thin for some features.** A feature is used only if it can be computed the same way in every training session, from LegiScan and both LIS formats. Hearing schedules, fiscal impact statements, seniority, committee roles and bill text are therefore not used (`docs/MODEL_CARD.md`, D-29).
@@ -104,6 +104,7 @@ Counts are from 2026-12-24. Of the 142 end-to-end tests, 9 skip in a normal buil
 ## Data sources and licenses
 - **Virginia Legislative Information System data files:** https://lis.virginia.gov/data-files. The raw CSV files are never committed or published; the site publishes derived data with attribution.
 - **LegiScan** datasets for 2016-2022 history, under CC BY 4.0: https://legiscan.com.
+- **The forecasts and derived fields** on the download page are published under CC BY 4.0 (D-59).
 - **Fonts:** Inter and JetBrains Mono (SIL Open Font License), served from the site itself.
 - **Code license:** not chosen yet.
 
@@ -114,10 +115,12 @@ Requirements: Python 3.12 with [uv](https://docs.astral.sh/uv/), and Node 24.
 uv sync
 uv run python -m ingest.run --sessions 20271          # fetch the 2027 LIS files (polite: 1 request/s)
 uv run python -m ingest.build_warehouse               # build the DuckDB warehouse (about 70 s)
-uv run python -m model.score_live --model baseline2 --dry-run   # score locally into data/_local/
-uv run python -m model.publish                        # write the site's JSON
+uv run python -m model.score_live --model baseline2 --dry-run   # the simple baseline, into data/_local/
+uv run python -m model.publish                        # write the site's JSON from that run
 cd web && npm ci && npm run build && npx next start -p 3100
 ```
+
+This builds the site from Baseline 2 (a rate table by stage), which needs no trained model. The staged model's local dry run is `uv run python -m model.score_live --model candidate --dry-run`; it imports LightGBM, which on a Mac needs the OpenMP library on its load path. The published forecasts come only from the frozen model, in CI.
 
 The history sessions come from the private archive (`uv run python -m ingest.archive_sync pull`, which needs bucket credentials), or can be rebuilt with `uv run python -m ingest.run --backfill`. Decisions and their reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md), and every column is described in [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md).
 

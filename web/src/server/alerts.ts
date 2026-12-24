@@ -126,8 +126,7 @@ export async function subscribe(d: Deps, body: unknown, ip: string): Promise<Res
   }
   const now = d.now();
   const salt = d.config.hashSalt;
-  // Rate-limit counters are kept two days at most (the privacy page says so).
-  await d.db.query("DELETE FROM rate_limits WHERE window_start < $1", [new Date(now.getTime() - 2 * 86400_000).toISOString()]);
+  await pruneRateLimits(d.db, now);
   if (!(await allow(d.db, `subscribe:ip:${saltedHash(salt, "ip", ip)}`, 3600, LIMITS.subscribePerIpHour, now))) {
     log(d, "subscribe_rate_limited", { by: "ip" });
     return { status: 429, body: { ok: false, reason: "rate_limited" } };
@@ -142,24 +141,28 @@ export async function subscribe(d: Deps, body: unknown, ip: string): Promise<Res
   const expires = new Date(now.getTime() + LIMITS.confirmHours * 3600_000).toISOString();
   const keys = [...new Set(input.follows.map((f) => f.key))].sort();
   const sub = await d.db.transaction(async (q) => {
-    const [found] = await q.query<{ id: string; status: string; unsubscribe_nonce: string }>(
-      "SELECT id::text, status, unsubscribe_nonce FROM subscribers WHERE email = $1 FOR UPDATE",
-      [email],
+    // Insert first, doing nothing if the address exists: two sign-ups at once for a new address
+    // then never hit the unique key (whose error message would carry the address into logs).
+    let nonce = randomToken();
+    const [created] = await q.query<{ id: string }>(
+      `INSERT INTO subscribers (email, status, confirm_token_hash, confirm_expires_at, unsubscribe_nonce,
+                                unsubscribe_token_hash, experiment_variant, analytics_distinct_id)
+       VALUES ($1, 'pending', $2, $3, $4, $5, $6, $7) ON CONFLICT (email) DO NOTHING RETURNING id::text`,
+      [email, tokenHash, expires, nonce, `unset:${tokenHash}`, input.variant ?? null, input.distinct_id ?? null],
     );
+    const [found] = created
+      ? [undefined]
+      : await q.query<{ id: string; status: string; unsubscribe_nonce: string }>(
+          "SELECT id::text, status, unsubscribe_nonce FROM subscribers WHERE email = $1 FOR UPDATE",
+          [email],
+        );
     let id: string;
-    let nonce: string;
-    if (!found) {
-      nonce = randomToken();
-      [{ id }] = await q.query<{ id: string }>(
-        `INSERT INTO subscribers (email, status, confirm_token_hash, confirm_expires_at, unsubscribe_nonce,
-                                  unsubscribe_token_hash, experiment_variant, analytics_distinct_id)
-         VALUES ($1, 'pending', $2, $3, $4, $5, $6, $7) RETURNING id::text`,
-        [email, tokenHash, expires, nonce, `unset:${tokenHash}`, input.variant ?? null, input.distinct_id ?? null],
-      );
+    if (created) {
+      ({ id } = created);
       await q.query("UPDATE subscribers SET unsubscribe_token_hash = $2 WHERE id = $1", [id, sha256(links(d, id, nonce).token)]);
-    } else if (found.status === "unsubscribed") {
+    } else if (found!.status === "unsubscribed") {
       // Coming back: new unsubscribe links, and nothing is sent until the address confirms.
-      ({ id } = found);
+      ({ id } = found!);
       nonce = randomToken();
       await q.query(
         `UPDATE subscribers SET status = 'pending', confirm_token_hash = $2, confirm_expires_at = $3,
@@ -170,7 +173,7 @@ export async function subscribe(d: Deps, body: unknown, ip: string): Promise<Res
         [id, tokenHash, expires, nonce, sha256(links(d, id, nonce).token), input.variant ?? null, input.distinct_id ?? null],
       );
     } else {
-      ({ id, unsubscribe_nonce: nonce } = found);
+      ({ id, unsubscribe_nonce: nonce } = found!);
       await q.query("UPDATE subscribers SET confirm_token_hash = $2, confirm_expires_at = $3 WHERE id = $1", [id, tokenHash, expires]);
     }
     for (const key of keys) {
@@ -256,9 +259,19 @@ export async function unsubscribe(d: Deps, token: unknown): Promise<void> {
 }
 
 // ------------------------------------------------------------------ the daily digest
+// Rate-limit counters are kept two days at most (the privacy page says so). Pruned on every
+// sign-up and by the daily digest run.
+async function pruneRateLimits(db: Db, now: Date): Promise<void> {
+  await db.query("DELETE FROM rate_limits WHERE window_start < $1", [new Date(now.getTime() - 2 * 86400_000).toISOString()]);
+}
+
+const PENDING_DAYS = 3;
+
 export async function sendDigest(d: Deps): Promise<Result> {
   if (!d.readData) throw new Error("sendDigest needs readData");
   const now = d.now();
+  // The daily run also prunes, so the two-day limit holds on days nobody signs up.
+  await pruneRateLimits(d.db, now);
   const st = statusSchema.safeParse(await d.readData("status.json"));
   if (!st.success) {
     log(d, "digest_refused", { reason: "no_status" });
@@ -308,27 +321,32 @@ export async function sendDigest(d: Deps): Promise<Result> {
     }
   });
 
-  // 2. Send every pending batch: today's new ones and any a failed run left behind.
-  const batches = await d.db.query<{ b: number }>(
-    "SELECT DISTINCT batch_no AS b FROM sends WHERE digest_date = $1 AND status = 'pending' ORDER BY b",
+  // 2. Send every pending batch: today's new ones, and any a failed run or the daily cap left
+  // behind in the last PENDING_DAYS days (each under its own date and key, with the items fixed
+  // when it was batched). Older ones are news no longer worth sending and are skipped.
+  const earliest = new Date(Date.parse(`${date}T00:00:00Z`) - PENDING_DAYS * 86400_000).toISOString().slice(0, 10);
+  await d.db.query("UPDATE sends SET status = 'skipped' WHERE status = 'pending' AND digest_date < $1", [earliest]);
+  const batches = await d.db.query<{ day: string; b: number }>(
+    `SELECT DISTINCT to_char(digest_date, 'YYYY-MM-DD') AS day, batch_no AS b FROM sends
+     WHERE status = 'pending' AND digest_date <= $1 ORDER BY day, b`,
     [date],
   );
   let sent = 0;
   let failed = 0;
   let deferred = 0;
-  for (const { b } of batches) {
+  for (const { day, b } of batches) {
     const rows = await d.db.query<{ id: string; items: Digest["items"]; email: string; status: string; nonce: string }>(
       `SELECT x.subscriber_id::text AS id, x.items, s.email::text AS email, s.status, s.unsubscribe_nonce AS nonce
        FROM sends x JOIN subscribers s ON s.id = x.subscriber_id
        WHERE x.digest_date = $1 AND x.batch_no = $2 AND x.status = 'pending' ORDER BY x.subscriber_id`,
-      [date, b],
+      [day, b],
     );
     const active = rows.filter((r) => r.status === "active");
     for (const r of rows.filter((r) => r.status !== "active")) {
-      await d.db.query("UPDATE sends SET status = 'skipped' WHERE subscriber_id = $1 AND digest_date = $2", [r.id, date]);
+      await d.db.query("UPDATE sends SET status = 'skipped' WHERE subscriber_id = $1 AND digest_date = $2", [r.id, day]);
     }
     if (!active.length) continue;
-    const key = `digest-${date}-${b}`;
+    const key = `digest-${day}-${b}`;
     if (!(await reserve(d, key, active.length))) {
       deferred += active.length; // stays pending; the next run sends it if the cap allows
       break;
@@ -336,7 +354,7 @@ export async function sendDigest(d: Deps): Promise<Result> {
     const emails: Email[] = active.map((r) =>
       digestEmail(r.email, {
         siteUrl: d.config.siteUrl,
-        digestDate: date,
+        digestDate: day,
         items: typeof r.items === "string" ? JSON.parse(r.items) : r.items,
         unsubscribeUrl: links(d, r.id, r.nonce).url,
       }),
@@ -346,18 +364,17 @@ export async function sendDigest(d: Deps): Promise<Result> {
       for (const [i, r] of active.entries()) {
         await d.db.query(
           "UPDATE sends SET status = 'sent', resend_id = $3, sent_at = $4 WHERE subscriber_id = $1 AND digest_date = $2",
-          [r.id, date, ids[i] ?? null, now.toISOString()],
+          [r.id, day, ids[i] ?? null, now.toISOString()],
         );
       }
       sent += active.length;
-      log(d, "digest_batch_sent", { date, batch: b, n: active.length });
+      log(d, "digest_batch_sent", { date: day, batch: b, n: active.length });
     } catch (e) {
       // Left pending under the same key: the next run retries it and cannot send twice.
       failed += active.length;
-      log(d, "digest_batch_failed", { date, batch: b, n: active.length, kind: e instanceof MailError ? e.kind : "error" });
+      log(d, "digest_batch_failed", { date: day, batch: b, n: active.length, kind: e instanceof MailError ? e.kind : "error" });
     }
   }
-  await d.db.query("DELETE FROM rate_limits WHERE window_start < $1", [new Date(now.getTime() - 2 * 86400_000).toISOString()]);
   log(d, "digest_done", { date, sent, failed, deferred });
   return { status: failed ? 502 : 200, body: { ok: failed === 0, date, sent, failed, deferred } };
 }

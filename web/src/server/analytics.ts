@@ -18,7 +18,14 @@ export function posthogServer(key: string, host: string, fetchImpl: typeof fetch
           method: "POST",
           headers: { "Content-Type": "application/json" },
           // $ip null: PostHog must not record the server's (or anyone's) address.
-          body: JSON.stringify({ api_key: key, event, distinct_id: distinctId, properties: { ...properties, $ip: null } }),
+          // $process_person_profile false: no person profile, as in the browser
+          // (person_profiles "identified_only", and nobody is ever identified).
+          body: JSON.stringify({
+            api_key: key,
+            event,
+            distinct_id: distinctId,
+            properties: { ...properties, $ip: null, $process_person_profile: false },
+          }),
           signal: AbortSignal.timeout(3_000),
         });
       } catch {

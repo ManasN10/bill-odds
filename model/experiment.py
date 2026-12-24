@@ -118,8 +118,13 @@ VISITOR_COLUMNS = (
 
 def from_events(events: pl.DataFrame) -> pl.DataFrame:
     """One row per visitor from a PostHog event export (columns distinct_id, event, timestamp,
-    and the properties `$feature_flag`, `$feature_flag_response`, `internal`, `is_bot`).
+    and the properties `$feature_flag`, `$feature_flag_response`, and optionally `internal` and
+    `is_bot`). posthog-js already drops the events of browsers it recognizes as bots, so an
+    export without `is_bot` (or without `internal`, if no device was marked) reads as false.
     A visitor's variant is the response of its first exposure to this experiment."""
+    for optional in ("internal", "is_bot"):
+        if optional not in events.columns:
+            events = events.with_columns(pl.lit(None, pl.Boolean).alias(optional))
     e = events.with_columns(
         pl.col("internal").fill_null(False).cast(pl.Boolean),
         pl.col("is_bot").fill_null(False).cast(pl.Boolean),

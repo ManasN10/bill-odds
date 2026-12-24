@@ -28,6 +28,9 @@ const PAGES: [string, string][] = [
   ["download", "/download"],
   ["about", "/about"],
   ["privacy", "/privacy"],
+  ["status", "/status"],
+  ["confirm", "/confirm"],
+  ["unsubscribe", "/unsubscribe"],
   ["not-found", "/bill/HB99999"],
 ];
 

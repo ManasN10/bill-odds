@@ -60,7 +60,7 @@ Before anything else, the assignment counts of exposed visitors are tested again
 
 ## Exclusions
 - Visitors who refuse tracking are never in the data (Do Not Track, Global Privacy Control).
-- **Bots:** events PostHog marks as bots (`is_bot`).
+- **Bots:** posthog-js drops the events of browsers it recognizes as bots before sending. If the export has an `is_bot` column, rows marked true are dropped too; without it, nothing more is filtered.
 - **The owner's own devices:** opening any page with `#internal` once marks the browser, and every later event carries `internal: true`.
 - **Not exposed:** visitors who never viewed a bill page.
 
@@ -68,7 +68,7 @@ Before anything else, the assignment counts of exposed visitors are tested again
 Run from the day it is switched on until the end of the regular session (adjournment, `config/session_calendar.yaml`, estimated Feb 27, 2027), unless a guardrail breaks. Results are not peeked at to decide when to stop. The readout is run once, after the stop.
 
 ## Readout
-- Export the experiment's events from PostHog as CSV (columns `distinct_id`, `event`, `timestamp`, `$feature_flag`, `$feature_flag_response`, `internal`, `is_bot`).
+- Export the experiment's events from PostHog as CSV (columns `distinct_id`, `event`, `timestamp`, `$feature_flag`, `$feature_flag_response`, `internal`; `is_bot` if available).
 - Then run `uv run python -m model.experiment readout events.csv`. It writes `data/_local/experiment/readout.md`, which follows this template:
 
 ```

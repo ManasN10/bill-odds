@@ -1,4 +1,4 @@
-"""The daily movers draft (prompt 07, section 7.4): biggest moves of the day, each with the
+"""The daily movers draft (D-62): biggest moves of the day, each with the
 recorded actions that explain it, in one neutral template. A file only."""
 
 from __future__ import annotations

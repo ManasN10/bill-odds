@@ -70,12 +70,23 @@ KEEP = (
 
 
 # ---------------------------------------------------------------- what was published
+def graded_manifest(m: dict) -> bool:
+    """Only published forecasts of a frozen version are graded: a rehearsal or a local commit
+    of the audit log (D-60) never becomes a phantom version on the scorecard."""
+    from model.frozen import VERSION_RE
+
+    return bool(m.get("publishable")) and bool(VERSION_RE.match(str(m.get("model_version", ""))))
+
+
 def load_snapshots(audit_dir: Path) -> pl.DataFrame:
     """Every snapshot row of the audit log, after checking its hash chain."""
     audit.verify(audit_dir)
     rows = []
     for path in audit.manifests(audit_dir):
         m = json.loads(path.read_text())
+        if not graded_manifest(m):
+            log.info("event=manifest_skipped stamp=%s", m.get("generated_at_utc"))
+            continue
         rows += [{k: r[k] for k in KEEP} for r in audit.read_snapshot(audit_dir, m)]
     if not rows:
         raise ValueError(f"{audit_dir} holds no snapshot")
@@ -115,6 +126,28 @@ def checkpoint_forecasts(snaps: pl.DataFrame, checkpoint: str, day: dt.date | No
     return s.join(standing, on="model_version").filter(pl.col("as_of") == pl.col("standing_from"))
 
 
+def first_forecast_days(snaps: pl.DataFrame) -> pl.DataFrame:
+    """Each bill's first as-of day with a published forecast, by any version."""
+    s = snaps.filter((pl.col("status") == "open") & pl.col("p_law").is_not_null())
+    return s.group_by("bill_key").agg(pl.col("as_of").min().alias("first_any"))
+
+
+def graded_forecasts(
+    snaps: pl.DataFrame, version: str, checkpoint: str, day: dt.date | None
+) -> pl.DataFrame:
+    """One version's graded forecasts at a checkpoint. At filing, a later version is graded only
+    on bills whose first forecast by any version came on or after its release: a bill filed
+    before then was first forecast by the earlier version, and its later forecast is better
+    informed and conditioned on the bill's survival (pre-registration section 6)."""
+    v = snaps.filter(pl.col("model_version") == version)
+    fc = checkpoint_forecasts(v, checkpoint, day)
+    if checkpoint != "at_filing":
+        return fc
+    released = v["as_of"].min()
+    new = first_forecast_days(snaps).filter(pl.col("first_any") >= released)
+    return fc.join(new.select("bill_key"), on="bill_key", how="semi")
+
+
 def open_on(t: pl.DataFrame, day: dt.date | None) -> pl.DataFrame:
     """Still open on the checkpoint day by the official record (matters when an earlier
     snapshot stands for a held day)."""
@@ -136,7 +169,10 @@ def grade_table(
     unresolved = sorted(t.filter(pl.col("enacted").is_null())["bill_key"].to_list())
     t = t.filter(pl.col("enacted").is_not_null())
     b = baselines.filter(pl.col("checkpoint") == checkpoint).drop("checkpoint")
-    t = t.join(b, on="bill_key", how="left")
+    n = t.height
+    t = t.join(b, on=["bill_key", "model_version"], how="left")
+    if t.height != n:
+        raise ValueError(f"{checkpoint}: more than one baseline row for a graded forecast")
     missing = t.filter(pl.col("p_B3").is_null())["bill_key"].to_list()
     if missing:
         raise ValueError(f"{checkpoint}: no baseline forecast for {missing[:5]}")
@@ -201,6 +237,39 @@ def views(t: pl.DataFrame, checkpoint: str) -> list[dict]:
     return out
 
 
+PARTY_GROUPS = ("patron_party", "patron_is_majority")
+
+
+def by_party(t: pl.DataFrame, checkpoint: str) -> list[dict]:
+    """The neutrality check (pre-registration section 3): calibration in the large (mean
+    forecast minus observed rate) by patron party and by majority status, the forecast next to
+    B3, with a gap over 5 points flagged. The groups are the bill's own on its forecast row."""
+    out = []
+    for g in PARTY_GROUPS:
+        if g not in t.columns:
+            continue
+        agg = t.group_by(g).agg(
+            pl.len().alias("n_bills"),
+            pl.col("enacted").mean().alias("observed"),
+            (pl.col("p_staged").mean() - pl.col("enacted").mean()).alias("citl_staged"),
+            (pl.col("p_B3").mean() - pl.col("enacted").mean()).alias("citl_B3"),
+        )
+        for row in agg.sort(g, nulls_last=True).iter_rows(named=True):
+            out.append(
+                {
+                    "checkpoint": checkpoint,
+                    "group": g,
+                    "value": str(row[g]),
+                    "n_bills": row["n_bills"],
+                    "observed": row["observed"],
+                    "citl_staged": row["citl_staged"],
+                    "citl_B3": row["citl_B3"],
+                    "flag": abs(row["citl_staged"]) > ev.CITL_FLAG,
+                }
+            )
+    return out
+
+
 def final(
     snaps: pl.DataFrame,
     outcomes: pl.DataFrame,
@@ -215,12 +284,12 @@ def final(
     for version in sorted(snaps["model_version"].unique()):
         v = snaps.filter(pl.col("model_version") == version)
         released = v["as_of"].min()
-        by_checkpoint, unresolved, side, held = {}, {}, [], {}
+        by_checkpoint, unresolved, side, held, party = {}, {}, [], {}, []
         for k, c in enumerate(CHECKPOINTS):
             day = days.get(c)
             if day is not None and day < released:
                 continue  # a version is graded only after its release (D-18)
-            fc = checkpoint_forecasts(v, c, day)
+            fc = graded_forecasts(snaps, version, c, day)
             t, unresolved[c] = grade_table(fc, outcomes, baselines, c, day)
             if t.height == 0:
                 continue
@@ -228,6 +297,7 @@ def final(
             if day is not None:
                 held[c] = sorted({str(d) for d in t["standing_from"].unique() if d != day})
             side += views(t, c)
+            party += by_party(t, c)
         complete = len(by_checkpoint) == len(CHECKPOINTS)
         result["versions"][version] = {
             "released_as_of": str(released),
@@ -236,6 +306,7 @@ def final(
             "standing_for_held_days": held,
             "unresolved": unresolved,
             "views": side,
+            "by_party": party,
         }
         result["preliminary"] |= any(unresolved.values())
     return result
@@ -254,9 +325,8 @@ def interim(
     the stages not yet reached, as in the backtest's stage-level scores."""
     out = []
     for version in sorted(snaps["model_version"].unique()):
-        v = snaps.filter(pl.col("model_version") == version)
         for k, c in enumerate(("at_filing", "launch")):
-            fc = checkpoint_forecasts(v, c, days.get(c))
+            fc = graded_forecasts(snaps, version, c, days.get(c))
             t = open_on(fc.join(outcomes, on="bill_key", how="left"), days.get(c))
             for milestone in (1, 2):
                 part = t.filter(
@@ -351,25 +421,47 @@ def checkpoint_days(dates: dict[str, dt.date]) -> dict[str, dt.date]:
 def live_baselines(
     con, snaps: pl.DataFrame, days: dict[str, dt.date], year: int = SESSION_YEAR
 ) -> pl.DataFrame:
-    """B1-B3 at each checkpoint for the graded bills: fitted on the production training sessions
-    (the frozen model's, D-18), applied to each bill's row on the day its graded forecast stands
-    for, read as live scoring reads it (`splits.live_frame`). The baselines' cells (stage,
-    patron's party position, government) do not change between the as-of and the full build."""
+    """B1-B3 at each checkpoint for each version's graded bills, fitted on the production
+    training sessions (the frozen model's, D-18), with the bill's party groups.
+
+    Each baseline is applied to the row its forecast used: the bill's latest row on or before the
+    snapshot's as-of day (before day 1 the spine is weekly), read as live scoring reads it
+    (`splits.live_frame`), with the stage the snapshot published. The full build's stage can be
+    later than the published one when an action dated on or before the day was recorded after
+    that day's run; B3 must condition on what the forecast knew. The other cells (session
+    length, patron's majority and governor's party, government) are fixed for the session."""
     from model import baselines, splits
 
     train = splits.production_frame(con, baselines.FEATURES)
+    cols = sorted(set(baselines.FEATURES) | set(PARTY_GROUPS))
     parts = []
-    for c in CHECKPOINTS:
-        fc = checkpoint_forecasts(snaps, c, days.get(c))
-        for day in sorted(fc["as_of"].unique()):
-            keys = fc.filter(pl.col("as_of") == day)["bill_key"].implode()
-            rows = splits.live_frame(con, year, day, baselines.FEATURES)
-            rows = rows.filter((pl.col("snapshot_date") == day) & pl.col("bill_key").is_in(keys))
-            out = rows.select("bill_key")
-            for b in baselines.BASELINES:
-                p = baselines.predict(b, train, rows, c)["p"]
-                out = out.with_columns(p.alias(f"p_{b.name}"))
-            parts.append(out.with_columns(pl.lit(c).alias("checkpoint")))
+    for version in sorted(snaps["model_version"].unique()):
+        for c in CHECKPOINTS:
+            fc = graded_forecasts(snaps, version, c, days.get(c))
+            for day in sorted(fc["as_of"].unique()):
+                published = fc.filter(pl.col("as_of") == day).select(
+                    "bill_key", pl.col("current_stage").alias("_published_stage")
+                )
+                rows = (
+                    splits.live_frame(con, year, day, cols)
+                    .sort("bill_key", "snapshot_date")
+                    .group_by("bill_key", maintain_order=True)
+                    .last()
+                    .join(published, on="bill_key", how="inner")
+                )
+                rows = rows.with_columns(
+                    pl.col("_published_stage").cast(rows["current_stage"].dtype)
+                    .alias("current_stage")
+                ).drop("_published_stage")  # fmt: skip
+                out = rows.select("bill_key", *PARTY_GROUPS)
+                for b in baselines.BASELINES:
+                    p = baselines.predict(b, train, rows, c)["p"]
+                    out = out.with_columns(p.alias(f"p_{b.name}"))
+                parts.append(
+                    out.with_columns(
+                        pl.lit(c).alias("checkpoint"), pl.lit(version).alias("model_version")
+                    )
+                )
     return pl.concat(parts) if parts else pl.DataFrame()
 
 
@@ -378,6 +470,16 @@ def write(out: Path, name: str, result) -> None:
     tmp = out / f".{name}.json.tmp"
     tmp.write_text(json.dumps(result, indent=1, sort_keys=True, default=str) + "\n")
     tmp.replace(out / f"{name}.json")
+
+
+def history_cover(session_code: str) -> dt.date:
+    """The last day the loaded History.csv covers (`asof.covered_date`, the same rule as the
+    pipeline's as-of day)."""
+    from model import asof as asof_rule
+
+    complete_hour, _ = asof_rule.freshness_config()
+    sha = asof_rule.loaded_history_sha(session_code)
+    return asof_rule.covered_date(asof_rule.history_last_modified(session_code, sha), complete_hour)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -398,12 +500,17 @@ def main(argv: list[str] | None = None) -> int:
     dates = asof_rule.calendar_dates(session)
     days = checkpoint_days(dates)
     today = dt.datetime.now(asof_rule.EASTERN).date()
-    if args.kind == "interim" and today <= dates["crossover"]:
-        log.error("event=too_early reason=the interim scorecard waits until after crossover")
+    cover = history_cover(session)
+    if args.kind == "interim" and cover <= dates["crossover"]:
+        # The interim grade counts the stage each bill reached by crossover; until History
+        # covers the day after it, crossover-day floor passages may be missing (false 0s).
+        log.error("event=too_early history_covers=%s crossover=%s", cover, dates["crossover"])
         return 2
     snaps = load_snapshots(args.audit_dir)
     with duckdb.connect(str(args.db or DB_PATH), read_only=True) as con:
-        through = min(today, dates["crossover"]) if args.kind == "interim" else today
+        # Outcomes only through the day the official history covers: a bill decided after it
+        # stays unresolved, and the scorecard says it is preliminary.
+        through = dates["crossover"] if args.kind == "interim" else min(today, cover)
         firsts = first_bills_versions(args.audit_dir, snaps)
         outcomes = official_outcomes(con, session, through, asof_rule.BRONZE_BILLS, firsts)
         if args.kind == "interim":

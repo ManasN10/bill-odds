@@ -128,10 +128,16 @@ def bronze_bills(tmp_path) -> Path:
 def test_bills_actions_keep_versions_written_by_the_snapshot_and_dates_up_to_the_day(tmp_path):
     base = bronze_bills(tmp_path)
     through = dt.datetime(2027, 1, 13, 3, 17, tzinfo=UTC)
-    seen = hc.bills_actions(base, "20271", through, DAY, {})
+    seen = hc.bills_actions(base, "20271", through, DAY)
     assert seen == {"HB1": {("2026-12-10", "committee referral pending")}}
-    late = hc.bills_actions(base, "20271", dt.datetime(2027, 1, 14, tzinfo=UTC), DAY, {})
+    late = hc.bills_actions(base, "20271", dt.datetime(2027, 1, 14, tzinfo=UTC), DAY)
     assert late == seen  # v2's action is dated after the as-of day
+
+
+def test_a_version_fetched_after_the_snapshot_was_not_seen_by_option_b(tmp_path):
+    """Seen means fetched by the snapshot's time, whatever the version's Last-Modified."""
+    base = bronze_bills(tmp_path)
+    assert hc.bills_actions(base, "20271", dt.datetime(2027, 1, 12, 14, tzinfo=UTC), DAY) == {}
 
 
 def history_db(tmp_path, listed=("HB1", "HB2", "HB3")) -> duckdb.DuckDBPyConnection:
@@ -194,7 +200,7 @@ def test_a_full_run_reports_the_moves_and_never_touches_the_audit_log(audit_dir,
         threshold=0.10,
         rebuild=rebuild,
         score=score,
-        bills_seen=lambda day, through: hc.bills_actions(base, "20271", through, day, {}),
+        bills_seen=lambda day, through: hc.bills_actions(base, "20271", through, day),
         history_seen=lambda con, day: hc.history_actions(con, "20271", day),
         cover=DAY,
         ready=lambda con, day, cov, bills: hc.history_ready(con, "20271", day, cov, bills),

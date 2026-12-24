@@ -6,8 +6,10 @@ name: digest
 
 on:
   schedule:
-    # 01:30 UTC is 20:30 Eastern in winter: after the day's actions, before the next day's dockets.
-    - cron: "30 1 * * *"
+    # 12:35 UTC is 7:35 a.m. Eastern in winter (8:35 from Mar 14, 2027), as D-15 planned: after
+    # the nightly History update and the first daily pipeline run (06:17 ET), so the email
+    # reports the finished previous day and that morning's dockets.
+    - cron: "35 12 * * *"
   workflow_dispatch:
 
 permissions: {}

@@ -214,31 +214,48 @@ def _bill(number: str, **over) -> wc.BillDetail:
 
 def test_the_digest_lists_stage_changes_big_moves_and_tomorrows_hearings_only():
     """D-15: a stage change on the forecast day, a move of 15 points or more, or a hearing the
-    next day. A referral, a 14-point move or a hearing later in the week are not news."""
+    next day. A referral, a 14-point move or a hearing later in the week are not news, and
+    neither is an action from the day before, which that day's digest listed (every bill here
+    was forecast on Jan 19 and Jan 20)."""
     day, tomorrow = dt.date(2027, 1, 20), dt.date(2027, 1, 21)
+    daily = [{"date": "2027-01-19", "p_law": 0.5}, {"date": "2027-01-20", "p_law": 0.5}]
     committee = {"name": "Courts of Justice", "chamber": "House"}
     ev = lambda kind, d=day: {"date": d.isoformat(), "kind": kind, "text": f"A {kind} action"}  # noqa: E731
     payloads = {
         "bills/HB1.json": _bill(
-            "HB1", events=[ev("committee")], p_law_change_24h=0.02, next_hearing=None
+            "HB1",
+            trajectory=daily,
+            events=[ev("committee")],
+            p_law_change_24h=0.02,
+            next_hearing=None,
         ),
         "bills/HB2.json": _bill(
-            "HB2", events=[ev("referred")], p_law_change_24h=-0.16, next_hearing=None
+            "HB2",
+            trajectory=daily,
+            events=[ev("referred")],
+            p_law_change_24h=-0.16,
+            next_hearing=None,
         ),
         "bills/HB3.json": _bill(
             "HB3",
+            trajectory=daily,
             events=[ev("committee", dt.date(2027, 1, 19))],
             p_law_change_24h=0.14,
             next_hearing={"date": tomorrow.isoformat(), "committee": committee},
         ),
         "bills/HB4.json": _bill(
             "HB4",
+            trajectory=daily,
             events=[ev("referred")],
             p_law_change_24h=0.149,
             next_hearing={"date": "2027-01-23", "committee": committee},
         ),
         "bills/HB10.json": _bill(
-            "HB10", events=[ev("referred"), ev("ended")], p_law_change_24h=None, next_hearing=None
+            "HB10",
+            trajectory=daily,
+            events=[ev("referred"), ev("ended")],
+            p_law_change_24h=None,
+            next_hearing=None,
         ),
     }
     now = dt.datetime(2027, 1, 21, 2, tzinfo=dt.UTC)
@@ -254,6 +271,25 @@ def test_the_digest_lists_stage_changes_big_moves_and_tomorrows_hearings_only():
     assert d.items[0].event.text == "A committee action" and d.items[2].event is None
     assert publish.schema_name(f"digest/{day}.json") == "digest"
     publish.validators()["digest"].validate(json.loads(publish.serialize(d)))
+
+
+def test_the_digest_keeps_actions_from_days_the_forecasts_were_held():
+    """A bill last forecast on Jan 17 (Jan 18-19 held) gets its Jan 19 committee action in the
+    Jan 20 digest; an action already in an earlier digest (Jan 17) does not come back."""
+    day, tomorrow = dt.date(2027, 1, 20), dt.date(2027, 1, 21)
+    ev = lambda d: {"date": d.isoformat(), "kind": "committee", "text": f"Action {d}"}  # noqa: E731
+    traj = [{"date": "2027-01-17", "p_law": 0.4}, {"date": "2027-01-20", "p_law": 0.41}]
+    payloads = {
+        "bills/HB1.json": _bill(
+            "HB1",
+            events=[ev(dt.date(2027, 1, 17)), ev(dt.date(2027, 1, 19))],
+            p_law_change_24h=0.01,
+            next_hearing=None,
+            trajectory=traj,
+        ),
+    }
+    d = publish.digest_payload(payloads, day, tomorrow, dt.datetime(2027, 1, 21, 2, tzinfo=dt.UTC))
+    assert [(i.bill_number, i.event.text) for i in d.items] == [("HB1", "Action 2027-01-19")]
 
 
 def test_the_published_tree_carries_the_digest_of_its_forecast_day(payloads):

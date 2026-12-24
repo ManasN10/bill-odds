@@ -1,7 +1,7 @@
 """The D-58 check on option B: once History lists the new bills, how far would the forecasts
 have moved had History been there?
 
-    python -m model.history_compare --audit-dir audit [--version v1.0.0] [--threshold 0.10]
+    python -m model.history_compare --audit-dir audit [--root <frozen models>] [--threshold 0.10]
 
 Before History.csv is regenerated, option B forecasts every open bill from the hourly Bills.csv
 alone (D-58). Bills.csv shows only each chamber's latest action per hourly version, so a bill
@@ -35,7 +35,6 @@ import math
 import statistics
 import sys
 from collections.abc import Callable
-from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from model import asof as asof_rule
@@ -87,9 +86,8 @@ def bills_actions(
     session_code: str,
     through_utc: dt.datetime,
     day: dt.date,
-    last_modified: dict[str, dt.datetime],
 ) -> dict[str, set]:
-    """What option B saw: each bill's (date, action) pairs over the Bills.csv versions written
+    """What option B saw: each bill's (date, action) pairs over the Bills.csv versions fetched
     by the time the snapshot was made, dated on or before the as-of day."""
     import duckdb
 
@@ -102,14 +100,16 @@ def bills_actions(
         for m in MARKERS
     )
     rows = duckdb.sql(
-        f"SELECT b, d, t, source_sha256, fetched_at_utc FROM ({union}) "
+        f"SELECT b, d, t, fetched_at_utc FROM ({union}) "
         f"WHERE d <= DATE '{day}' AND nullif(t, '') IS NOT NULL"
     ).fetchall()
     out: dict[str, set] = {}
-    for b, d, t, sha, fetched in rows:
+    for b, d, t, fetched in rows:
         if fetched.tzinfo is None:
             fetched = fetched.replace(tzinfo=dt.UTC)
-        if last_modified.get(sha, fetched) <= through_utc:
+        # Seen by option B only if the version was fetched by the snapshot's time: a version
+        # written before it but fetched after it was not in hand.
+        if fetched <= through_utc:
             out.setdefault(b, set()).add((d.isoformat(), _norm(t)))
     return out
 
@@ -351,14 +351,8 @@ def _real(session_code: str, version_root: Path, out: Path):
             if r["p_law"] is not None
         }
 
-    lms = {
-        sha_: parsedate_to_datetime(r["last_modified"]).astimezone(dt.UTC)
-        for sha_, r in asof_rule.first_fetches("Bills", session_code).items()
-        if r.get("last_modified")
-    }
-
     def bills_seen(day, through):
-        return bills_actions(asof_rule.BRONZE_BILLS, session_code, through, day, lms)
+        return bills_actions(asof_rule.BRONZE_BILLS, session_code, through, day)
 
     def ready(con, day, cov, bills):
         history_ready(con, session_code, day, cov, bills)

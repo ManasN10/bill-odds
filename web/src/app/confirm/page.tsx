@@ -19,7 +19,7 @@ const RESULT: Record<string, { title: string; text: string }> = {
 };
 
 // The confirmation email links here. Confirming takes a press of the button (a POST), so a mail
-// scanner that opens the link confirms nothing (D-62).
+// scanner that opens the link confirms nothing (D-63).
 export default async function ConfirmPage({ searchParams }: { searchParams: Params }) {
   const p = await searchParams;
   const state = typeof p.state === "string" && p.state in RESULT ? p.state : null;

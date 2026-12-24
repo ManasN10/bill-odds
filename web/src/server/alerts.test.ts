@@ -154,6 +154,12 @@ describe("the same answer whoever signs up", () => {
     expect(mail.calls).toHaveLength(0);
   });
 
+  it("two sign-ups at once for a new address keep one row and both get the same answer", async () => {
+    const [a, b] = await Promise.all([signup(), signup()]);
+    expect(a).toEqual(b);
+    expect(await db.query("SELECT id FROM subscribers")).toHaveLength(1);
+  });
+
   it("rejects malformed input", async () => {
     expect((await subscribe(deps(), { email: "nope", follows: [{ kind: "bill", key: "HB1" }] }, "x")).status).toBe(400);
     expect((await signup(ADDRESS, ["HJ1"])).status).toBe(400);
@@ -280,6 +286,19 @@ describe("stale data and the daily cap", () => {
     expect((await signup()).status).toBe(200);
   });
 
+  it("sends a deferred batch the next day even when the next day has its own digest", async () => {
+    await signup();
+    await confirm(deps(), confirmToken());
+    await reserve(deps(), "filler", LIMITS.dailyCap - 1);
+    expect((await sendDigest(deps())).body).toMatchObject({ sent: 0, deferred: 1 });
+    clock = new Date("2027-01-14T00:10:00Z");
+    data["status.json"] = { ...statusExample, generated_at_utc: "2027-01-14T00:05:00Z", data_through_date: "2027-01-13" };
+    data["digest/2027-01-13.json"] = { ...digestExample, digest_date: "2027-01-13" };
+    expect((await sendDigest(deps())).body).toMatchObject({ sent: 2, deferred: 0 });
+    const dates = mail.delivered.slice(-2).map((m) => m.key);
+    expect(dates).toEqual(["digest-2027-01-12-1", "digest-2027-01-13-1"]);
+  });
+
   it("defers a digest batch that would pass the cap and sends it the next day", async () => {
     await signup();
     await confirm(deps(), confirmToken());
@@ -316,6 +335,15 @@ describe("privacy", () => {
       const urls = d.email.text.match(/https:\/\/\S+/g) ?? [];
       for (const u of urls) if (u.includes("token=")) expect(u).toMatch(/^https:\/\/bills\.example\.org\/(confirm|api\/unsubscribe)\?token=/);
     }
+  });
+
+  it("deletes rate-limit counts older than two days on the daily run, even with no sign-ups", async () => {
+    await signup();
+    expect(await db.query("SELECT * FROM rate_limits")).not.toHaveLength(0);
+    clock = new Date(NOW.getTime() + 3 * 86400_000);
+    data["status.json"] = { ...statusExample, generated_at_utc: clock.toISOString(), data_through_date: "2027-01-15" };
+    await sendDigest(deps());
+    expect(await db.query("SELECT * FROM rate_limits")).toHaveLength(0);
   });
 
   it("the logger refuses an address or a token", async () => {

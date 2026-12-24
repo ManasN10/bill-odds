@@ -138,6 +138,9 @@ def test_visitors_are_built_from_the_event_export():
     assert ex.readout(v)["n_excluded"] == 1
     md = ex.render(ex.readout(v))
     assert md.startswith("# Readout: exp-why-card-position-v1") and "Split check" in md
+    # an export without the optional is_bot column (PostHog drops known bots in the browser)
+    # reads the same
+    assert ex.from_events(events.drop("is_bot")).sort("visitor_id").equals(v)
 
 
 def test_a_visitor_in_both_variants_stops_the_readout():

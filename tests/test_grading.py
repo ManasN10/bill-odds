@@ -73,7 +73,10 @@ def replay():
         .with_columns(pl.lit(None, pl.Boolean).alias("has_committee_at_first"))
         .join(res, on="bill_key", how="left")
     )
-    base = d.select("bill_key", "checkpoint", "p_B1", "p_B2", "p_B3")
+    base = d.select(
+        "bill_key", "checkpoint", "p_B1", "p_B2", "p_B3", *gr.PARTY_GROUPS,
+        pl.lit("backtest-2025").alias("model_version"),
+    )  # fmt: skip
     return {"snaps": rows, "outcomes": outcomes, "base": base, "days": days, "orders": orders}
 
 
@@ -148,14 +151,16 @@ def test_read_back_from_a_real_audit_log_the_numbers_hold_to_six_decimals(replay
     snaps = replay["snaps"]
     for (day,), part in snaps.sort("as_of").group_by("as_of", maintain_order=True):
         rows = part.drop("model_version", "as_of", "generated_at_utc").to_dicts()
-        meta = {"model_version": "backtest-2025", "session_code": "20251", "as_of": str(day)}
+        meta = {"model_version": "v2025.0.0", "session_code": "20251", "as_of": str(day),
+                "publishable": True}  # fmt: skip
         audit.write(tmp_path, rows, meta, dt.datetime.combine(day, dt.time(23), dt.UTC))
     loaded = gr.load_snapshots(tmp_path)
     assert loaded.height == snaps.height
-    got = gr.final(loaded, replay["outcomes"], replay["base"], replay["days"], year=2025)
+    base = replay["base"].with_columns(pl.lit("v2025.0.0").alias("model_version"))
+    got = gr.final(loaded, replay["outcomes"], base, replay["days"], year=2025)
     want = json.loads(METRICS_2025.read_text())["checkpoints"]
     for c, w in want.items():
-        g = got["versions"]["backtest-2025"]["checkpoints"][c]
+        g = got["versions"]["v2025.0.0"]["checkpoints"][c]
         assert g["n_bills"] == w["n_bills"]
         for k in ("brier", "log_loss", "auc"):
             assert g["models"]["staged"][k] == pytest.approx(w["models"]["staged"][k], abs=2e-6)
@@ -215,14 +220,16 @@ def outcomes(**over):
     return pl.DataFrame([{"bill_key": k, **v} for k, v in base.items()])
 
 
-def baselines():
+def baselines(versions=("v1.0.0",), p_b3=0.5):
     return pl.DataFrame(
         [
-            {"bill_key": k, "checkpoint": c, "p_B1": 0.4, "p_B2": 0.45, "p_B3": 0.5}
-            for k in BILLS
+            {"bill_key": k, "model_version": v, "checkpoint": c, "p_B1": 0.4, "p_B2": 0.45,
+             "p_B3": p_b3, "patron_party": "D" if i % 2 else "R", "patron_is_majority": i % 2 == 1}
+            for i, k in enumerate(BILLS)
+            for v in versions
             for c in gr.CHECKPOINTS
         ]
-    )
+    )  # fmt: skip
 
 
 def season(version="v1.0.0", skip=()):
@@ -285,10 +292,11 @@ def test_two_model_versions_are_graded_apart_and_a_new_one_only_after_its_releas
         + [r | {"p_law": 0.9} for r in later]
         + snap(dt.date(2027, 1, 20), "v1.1.0", [(k, 0.9) for k in BILLS])
     )
-    got = gr.final(snaps, outcomes(), baselines(), DAYS)["versions"]
+    got = gr.final(snaps, outcomes(), baselines(("v1.0.0", "v1.1.0")), DAYS)["versions"]
     assert set(got) == {"v1.0.0", "v1.1.0"}
     assert set(got["v1.0.0"]["checkpoints"]) == set(gr.CHECKPOINTS)
-    assert set(got["v1.1.0"]["checkpoints"]) == {"at_filing", "crossover_eve", "adjournment_eve"}
+    # every bill was first forecast by v1.0 before v1.1's release: no at-filing grade for v1.1
+    assert set(got["v1.1.0"]["checkpoints"]) == {"crossover_eve", "adjournment_eve"}
     assert got["v1.1.0"]["criteria"] is None  # not every checkpoint: no verdict
     assert got["v1.0.0"]["checkpoints"]["crossover_eve"]["models"]["staged"]["mean_p"] == (
         pytest.approx(0.475)
@@ -366,6 +374,11 @@ def test_live_baselines_give_every_graded_2027_bill_all_three_baselines():
             }
         )
         out = gr.live_baselines(con, snaps, {"launch": day})
+        # B3 conditions on the stage the snapshot published, not the warehouse's
+        later = gr.live_baselines(con, snaps.with_columns(pl.lit(2).alias("current_stage")), {})
+        # a pre-day-1 as-of day with no spine row of its own takes the latest row before it
+        next_day = snaps.with_columns(pl.lit(day + dt.timedelta(days=1)).alias("as_of"))
+        off_spine = gr.live_baselines(con, next_day, {})
     assert keys
     for c in ("at_filing", "launch"):
         rows = out.filter(pl.col("checkpoint") == c)
@@ -373,3 +386,110 @@ def test_live_baselines_give_every_graded_2027_bill_all_three_baselines():
         for b in ("p_B1", "p_B2", "p_B3"):
             assert rows[b].is_between(0, 1, closed="none").all()
     assert out.filter(pl.col("checkpoint") == "crossover_eve").is_empty()
+    first = out.filter(pl.col("checkpoint") == "at_filing").sort("bill_key")
+    assert not first["p_B3"].equals(later.sort("bill_key")["p_B3"])
+    assert sorted(off_spine["bill_key"]) == sorted(keys)
+    assert {"patron_party", "patron_is_majority", "model_version"} <= set(out.columns)
+
+
+def test_a_later_version_is_graded_at_filing_only_on_bills_first_forecast_after_its_release():
+    """A bill filed after v1.1's release is in v1.1's at-filing grade; one first forecast by
+    v1.0 earlier is not, even though v1.1 also forecast it (pre-registration section 6)."""
+    rel = dt.date(2027, 1, 20)
+    snaps = frame(
+        snap(dt.date(2026, 12, 20), "v1.0.0", [(k, 0.3) for k in BILLS[:6]])
+        + snap(rel, "v1.1.0", [(k, 0.4) for k in BILLS])  # HB7, HB8 first appear here
+    )
+    fc = gr.graded_forecasts(snaps, "v1.1.0", "at_filing", None)
+    assert sorted(fc["bill_key"]) == BILLS[6:]
+    assert gr.graded_forecasts(snaps, "v1.0.0", "at_filing", None).height == 6
+
+
+def test_baselines_join_per_version_and_a_duplicate_baseline_stops_the_grade():
+    """Each version's rows take that version's baseline row (its own standing day), and a
+    second baseline row for one graded forecast is an error, never a silent doubling."""
+    later = [r for r in season("v1.1.0") if r["as_of"] >= dt.date(2027, 1, 20)]
+    snaps = frame(season() + [r | {"p_law": 0.9} for r in later])
+    base = pl.concat([baselines(("v1.0.0",), 0.5), baselines(("v1.1.0",), 0.2)])
+    got = gr.final(snaps, outcomes(), base, DAYS)["versions"]
+    assert got["v1.0.0"]["checkpoints"]["crossover_eve"]["n_bills"] == 8
+    assert got["v1.1.0"]["checkpoints"]["crossover_eve"]["n_bills"] == 8
+    assert got["v1.0.0"]["checkpoints"]["crossover_eve"]["models"]["B3"]["mean_p"] == (
+        pytest.approx(0.5)
+    )
+    assert got["v1.1.0"]["checkpoints"]["crossover_eve"]["models"]["B3"]["mean_p"] == (
+        pytest.approx(0.2)
+    )
+    with pytest.raises(ValueError, match="more than one baseline row"):
+        gr.final(frame(season()), outcomes(), pl.concat([baselines(), baselines()]), DAYS)
+
+
+def test_the_party_check_reports_calibration_in_the_large_by_group_next_to_b3():
+    v = gr.final(frame(season()), outcomes(), baselines(), DAYS)["versions"]["v1.0.0"]
+    rows = [r for r in v["by_party"] if r["checkpoint"] == "launch"]
+    assert {(r["group"], r["value"]) for r in rows} == {
+        ("patron_party", "D"), ("patron_party", "R"),
+        ("patron_is_majority", "True"), ("patron_is_majority", "False"),
+    }  # fmt: skip
+    d = next(r for r in rows if r["value"] == "D")
+    # D bills are HB2, HB4, HB6, HB8 (odd index): outcomes i % 2 with i = 2, 4, 6, 8 -> 0
+    assert d["n_bills"] == 4 and d["observed"] == 0
+    assert d["citl_B3"] == pytest.approx(0.5) and d["flag"]
+
+
+@needs_backtest
+def test_the_party_check_gives_back_the_committed_2025_fold_rows(replay):
+    """The by-party rows equal the backtest's "Political groups, fold by fold" rows for 2025."""
+    v = gr.final(replay["snaps"], replay["outcomes"], replay["base"], replay["days"],
+                 year=2025)["versions"]["backtest-2025"]  # fmt: skip
+    got = {(r["checkpoint"], r["group"], r["value"]): r for r in v["by_party"]}
+    n = 0
+    for line in SUMMARY.read_text().splitlines():
+        m = re.match(
+            r"^\| (\w+) \| (patron_party|patron_is_majority) \| (\w+) \| 2025 \| (\d+) \| "
+            r"([\d.]+) \| ([-\d.]+)(?: \*\*flagged\*\*)? \| ([-\d.]+) \|$",
+            line,
+        )
+        if not m:
+            continue
+        c, g, value, bills, observed, staged, b3 = m.groups()
+        r = got[(c, g, value)]
+        assert r["n_bills"] == int(bills)
+        assert f"{r['observed']:.3f}" == observed
+        assert f"{r['citl_staged']:.3f}" == staged and f"{r['citl_B3']:.3f}" == b3
+        n += 1
+    assert n >= 12  # 3 checkpoints x (2 parties + 2 majority values)
+
+
+def test_rehearsal_and_unpublishable_manifests_are_not_graded(tmp_path):
+    rows = [{"bill_key": "20271:HB1", "status": "open", "current_stage": 0, "p_law": 0.4,
+             "p1": 0.6, "p2": 0.8, "p3": None, "p4": None}]  # fmt: skip
+    t = dt.datetime(2027, 1, 12, 23, tzinfo=dt.UTC)
+    base = {"session_code": "20271", "as_of": "2027-01-12"}
+    audit.write(
+        tmp_path, rows, base | {"model_version": "rehearsal-abc123", "publishable": False}, t
+    )
+    with pytest.raises(ValueError, match="holds no snapshot"):
+        gr.load_snapshots(tmp_path)
+    rows[0]["p_law"] = 0.5
+    audit.write(tmp_path, rows, base | {"model_version": "v1.0.0", "publishable": True},
+                t + dt.timedelta(hours=1))  # fmt: skip
+    got = gr.load_snapshots(tmp_path)
+    assert got["model_version"].unique().to_list() == ["v1.0.0"]
+
+
+def test_the_interim_grade_waits_until_history_covers_the_day_after_crossover(
+    monkeypatch, tmp_path
+):
+    from model import asof as asof_rule
+    from model import score_live
+
+    dates = {"day_1": dt.date(2027, 1, 13), "crossover": dt.date(2027, 2, 9),
+             "adjournment_sine_die": dt.date(2027, 2, 27)}  # fmt: skip
+    monkeypatch.setattr(score_live, "live_session_code", lambda: "20271")
+    monkeypatch.setattr(asof_rule, "calendar_dates", lambda s: dates)
+    monkeypatch.setattr(gr, "history_cover", lambda s: dates["crossover"])
+    called = []
+    monkeypatch.setattr(gr, "load_snapshots", lambda d: called.append(d))
+    assert gr.main(["interim", "--audit-dir", str(tmp_path)]) == 2
+    assert not called  # refused before reading anything

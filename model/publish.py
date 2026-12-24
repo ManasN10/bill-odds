@@ -90,6 +90,7 @@ DRIVERS_NOTE = (
 OVERDUE_DAYS = 7  # a governor-stage bill still awaiting its record this long after the deadline
 MOVER_MIN_CHANGE = 0.01  # a move under 1 point is noise on a page that shows whole percentages
 MOVERS_MAX = 10
+ONE_DAY = dt.timedelta(days=1)
 DIGEST_MIN_MOVE = 0.15  # D-15: an email for a move of 15 points or more
 # Event kinds that change a bill's stage or settle it; referrals and filings do not.
 DIGEST_STAGE_KINDS = ("committee", "floor", "enrolled", "governor", "law", "ended")
@@ -410,13 +411,15 @@ def digest_payload(
 ) -> wc.Digest:
     """The day's digest (D-15), from the bill pages just built, so an email can never say
     something the site does not. Stage change: a committee, floor, enrolment, governor or
-    final action recorded on the forecast day. Move: |24-hour change| of 15 points or more.
+    final action recorded after the bill's previous forecast day, up to the forecast day (so a
+    day the forecasts were held is not lost). Move: |24-hour change| of 15 points or more.
     Hearing: on a committee docket the next day."""
     items = []
     for rel, b in sorted(payloads.items()):
         if not (rel.startswith("bills/") and isinstance(b, wc.BillDetail)):
             continue
-        acted = [e for e in b.events if e.date == as_of and e.kind in DIGEST_STAGE_KINDS]
+        since = max((t.date for t in b.trajectory if t.date < as_of), default=as_of - ONE_DAY)
+        acted = [e for e in b.events if since < e.date <= as_of and e.kind in DIGEST_STAGE_KINDS]
         moved = b.p_law_change_24h is not None and abs(b.p_law_change_24h) >= DIGEST_MIN_MOVE
         hearing = b.next_hearing if b.next_hearing and b.next_hearing.date == tomorrow else None
         reasons = [

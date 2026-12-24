@@ -1,4 +1,4 @@
-"""The day's movers, drafted for the owner to review and post (prompt 07, section 7.4).
+"""The day's movers, drafted for the owner to review and post (D-62).
 
     python -m pipeline.movers --audit-dir audit --db data/_local/live/asof.duckdb \
         [--tree web/public/data] [--out data/_local/social]
