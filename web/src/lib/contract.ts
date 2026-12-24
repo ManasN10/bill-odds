@@ -183,6 +183,9 @@ export const status = z.strictObject({
       age_minutes: z.int().nullable(),
     }),
   ),
+  overdue_records: z.array(
+    z.strictObject({ bill_number: indexRow.shape.bill_number, deadline_date: isoDate, days_past: z.int().min(0) }),
+  ),
 });
 
 const billRef = { bill_number: indexRow.shape.bill_number, title_short: z.string() };

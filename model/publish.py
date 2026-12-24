@@ -85,6 +85,7 @@ DRIVERS_NOTE = (
     "overlap, so they do not add up to the forecast. These are patterns the model learned from "
     "past sessions, not causes."
 )
+OVERDUE_DAYS = 7  # a governor-stage bill still awaiting its record this long after the deadline
 MOVER_MIN_CHANGE = 0.01  # a move under 1 point is noise on a page that shows whole percentages
 MOVERS_MAX = 10
 NEW_BILL_DAYS = 7
@@ -641,8 +642,31 @@ def build_payloads(
         data_through_date=as_of,
         stale_after_minutes=int(site["publish"]["stale_after_minutes"]),
         lis_files=lis_files(session_code, now),
+        overdue_records=overdue_records(payloads, today),
     )
     return payloads
+
+
+def overdue_records(payloads: dict[str, wc.Contract], today: dt.date) -> list[wc.OverdueRecord]:
+    """Bills awaiting the record of the governor's action OVERDUE_DAYS or more after the
+    deadline: LIS is usually days behind, not weeks, so these need a person to look them up."""
+    out = []
+    for model in payloads.values():
+        a = getattr(model, "awaiting", None)
+        if (
+            a is not None
+            and a.deadline == "governor"
+            and (today - a.deadline_date).days >= OVERDUE_DAYS
+        ):
+            days = (today - a.deadline_date).days
+            out.append(
+                wc.OverdueRecord(
+                    bill_number=model.bill_number, deadline_date=a.deadline_date, days_past=days
+                )
+            )
+    if out:
+        log.warning("event=overdue_records n=%d bills=%s", len(out), [o.bill_number for o in out])
+    return sorted(out, key=lambda o: bill_sort_key(o.bill_number))
 
 
 def schema_name(rel_path: str) -> str:

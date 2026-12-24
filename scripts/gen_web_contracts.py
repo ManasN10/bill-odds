@@ -200,6 +200,9 @@ def examples() -> dict[str, wc.Contract]:
                     age_minutes=None,
                 ),
             ],
+            overdue_records=[
+                wc.OverdueRecord(bill_number="HB3", deadline_date=dt.date(2027, 1, 2), days_past=10)
+            ],
         ),  # fmt: skip
     }
 

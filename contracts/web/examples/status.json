@@ -20,5 +20,12 @@
       "last_checked_utc": "2027-01-12T15:00:00Z",
       "age_minutes": null
     }
+  ],
+  "overdue_records": [
+    {
+      "bill_number": "HB3",
+      "deadline_date": "2027-01-02",
+      "days_past": 10
+    }
   ]
 }

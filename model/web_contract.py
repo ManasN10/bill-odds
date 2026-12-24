@@ -323,6 +323,12 @@ class LisFile(Contract):
     age_minutes: int | None = Field(description="generated_at_utc minus last_modified_utc.")
 
 
+class OverdueRecord(Contract):
+    bill_number: BillNumber
+    deadline_date: dt.date
+    days_past: int = Field(ge=0)
+
+
 class Status(Contract):
     schema_version: Version
     generated_at_utc: dt.datetime
@@ -331,6 +337,11 @@ class Status(Contract):
     data_through_date: dt.date
     stale_after_minutes: int = Field(gt=0, description="The site warns past this age.")
     lis_files: list[LisFile]
+    overdue_records: list[OverdueRecord] = Field(
+        description="Bills still awaiting the record of the governor's action 7 or more days "
+        "after the governor's deadline, for the owner to look up (owner, 2026-12-23; Phase 5 "
+        "opens a GitHub issue from this list)."
+    )
 
 
 # ---------------------------------------------------------------- home.json

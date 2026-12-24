@@ -179,3 +179,22 @@ def test_chart_markers_run_from_filing_to_law_in_order(warehouse):
     assert len({(e.date, e.kind) for e in events}) == len(events)
     earlier = publish.bill_events(warehouse, "20251", enacted_on - dt.timedelta(days=1))[key]
     assert "law" not in [e.kind for e in earlier] and all(e.date < enacted_on for e in earlier)
+
+
+def _awaiting_bill(number: str, deadline: str, day: dt.date) -> wc.BillDetail:
+    ex = json.loads((publish.CONTRACTS_DIR / "examples" / "bill_awaiting.json").read_text())
+    ex.update(bill_number=number, awaiting={"deadline": deadline, "deadline_date": day.isoformat()})
+    return wc.BillDetail.model_validate(ex)
+
+
+def test_governor_stage_bills_awaiting_a_week_past_the_deadline_are_listed():
+    """Owner, 2026-12-23: a bill still awaiting the governor's action 7 days after the deadline
+    is listed for a person to look up; other deadlines and fresher cases are not."""
+    deadline = dt.date(2027, 3, 29)
+    payloads = {
+        "bills/HB3.json": _awaiting_bill("HB3", "governor", deadline),
+        "bills/HB10.json": _awaiting_bill("HB10", "governor", deadline + dt.timedelta(days=1)),
+        "bills/SB4.json": _awaiting_bill("SB4", "crossover", deadline - dt.timedelta(days=40)),
+    }
+    got = publish.overdue_records(payloads, deadline + dt.timedelta(days=7))
+    assert [(o.bill_number, o.days_past) for o in got] == [("HB3", 7)]

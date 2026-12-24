@@ -54,6 +54,33 @@
       ],
       "title": "LisFile",
       "type": "object"
+    },
+    "OverdueRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "bill_number": {
+          "pattern": "^(HB|SB)[1-9][0-9]*$",
+          "title": "Bill Number",
+          "type": "string"
+        },
+        "days_past": {
+          "minimum": 0,
+          "title": "Days Past",
+          "type": "integer"
+        },
+        "deadline_date": {
+          "format": "date",
+          "title": "Deadline Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bill_number",
+        "deadline_date",
+        "days_past"
+      ],
+      "title": "OverdueRecord",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -74,6 +101,14 @@
         "$ref": "#/$defs/LisFile"
       },
       "title": "Lis Files",
+      "type": "array"
+    },
+    "overdue_records": {
+      "description": "Bills still awaiting the record of the governor's action 7 or more days after the governor's deadline, for the owner to look up (owner, 2026-12-23; Phase 5 opens a GitHub issue from this list).",
+      "items": {
+        "$ref": "#/$defs/OverdueRecord"
+      },
+      "title": "Overdue Records",
       "type": "array"
     },
     "run_seconds": {
@@ -105,7 +140,8 @@
     "run_seconds",
     "data_through_date",
     "stale_after_minutes",
-    "lis_files"
+    "lis_files",
+    "overdue_records"
   ],
   "title": "Status",
   "type": "object"
