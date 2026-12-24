@@ -335,6 +335,19 @@ class OverdueRecord(Contract):
     days_past: int = Field(ge=0)
 
 
+class PipelineLag(Contract):
+    """How long the pipeline takes to put new LIS data on the site: from the newest hourly LIS
+    file's Last-Modified to the deploy that carried it, over the last `window_days` (D-60)."""
+
+    window_days: int = Field(gt=0)
+    n_deploys: int = Field(gt=0, description="Deploys that carried newer LIS data.")
+    median_minutes: float = Field(ge=0)
+    p95_minutes: float = Field(ge=0, description="Nearest-rank 95th percentile.")
+    max_minutes: float = Field(ge=0)
+    target_minutes: int = Field(gt=0, description="The goal: within this in 95% of deploys.")
+    share_within_target: float = Field(ge=0, le=1)
+
+
 class Status(Contract):
     schema_version: Version
     generated_at_utc: dt.datetime
@@ -343,6 +356,9 @@ class Status(Contract):
     data_through_date: dt.date
     stale_after_minutes: int = Field(gt=0, description="The site warns past this age.")
     lis_files: list[LisFile]
+    pipeline_lag: PipelineLag | None = Field(
+        description="The last 7 days of the pipeline's own delay; null before any measured deploy."
+    )
     overdue_records: list[OverdueRecord] = Field(
         description="Bills still awaiting the record of the governor's action 7 or more days "
         "after the governor's deadline, for the owner to look up (owner, 2026-12-23; Phase 5 "

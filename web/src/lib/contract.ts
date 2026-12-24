@@ -219,6 +219,17 @@ export const status = z.strictObject({
       age_minutes: z.int().nullable(),
     }),
   ),
+  pipeline_lag: z
+    .strictObject({
+      window_days: z.int().gt(0),
+      n_deploys: z.int().gt(0),
+      median_minutes: z.number().min(0),
+      p95_minutes: z.number().min(0),
+      max_minutes: z.number().min(0),
+      target_minutes: z.int().gt(0),
+      share_within_target: z.number().min(0).max(1),
+    })
+    .nullable(),
   overdue_records: z.array(
     z.strictObject({
       bill_number: indexRow.shape.bill_number,

@@ -43,3 +43,17 @@ crawler:
 
 raw_archive:
   provider: cloudflare_r2   # private bucket (D-04); bucket name and credentials come from the environment
+
+# Checks inside every live pipeline run (pipeline/monitors.py, Phase 5.4, D-60).
+monitors:
+  history_max_hours: 30          # History.csv regenerates nightly in session
+  hourly_max_hours: 3            # the other LIS files regenerate hourly in session hours
+  # Eastern hours, [start, end), on session days, when the hourly files are expected to be
+  # current. LIS does not regenerate them overnight (seen in December 2026); verify the
+  # in-session pattern in the first week of the session and adjust.
+  session_hours_et: [10, 19]
+  max_bill_count_drop: 0.01      # sanity: the bill count may not fall more than 1%
+  big_move: 0.30                 # sanity: a move of more than 30 points ...
+  max_share_big_moves: 0.02      # ... with no recorded action, in more than 2% of bills
+  lag_target_minutes: 90         # LIS Last-Modified -> live, in 95% of session hours
+  lag_window_days: 7

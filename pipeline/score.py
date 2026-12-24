@@ -126,9 +126,12 @@ def run(mode: str, audit_dir: Path, out: Path, *, now: dt.datetime, session_day:
                    "model_version": model_version, "as_of": a.as_of.isoformat(),
                    "scores": site_scores(snapshot, details, stages, trajectories)}  # fmt: skip
         notice = publish.bills_only_notice() if a.source == "bills" else None
+        lag_path = out / "lag.json"  # written before this step by pipeline.monitors lag-stats
+        lag = json.loads(lag_path.read_text()) if lag_path.exists() else None
         payloads = publish.build_payloads(con, payload, now, now, preview=None,
                                           data_notice=notice,
-                                          stale_after_minutes=stale_after(session_day))  # fmt: skip
+                                          stale_after_minutes=stale_after(session_day),
+                                          pipeline_lag=lag)  # fmt: skip
         snap_p = {r["bill_key"].split(":", 1)[1]: audit.fmt(r["p_law"]) for r in snapshot}
         publish.stage_tree(payloads, out / "web" / "data",
                            check=lambda t: reconcile.check(t, con, snap_p))  # fmt: skip

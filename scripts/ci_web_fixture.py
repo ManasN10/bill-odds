@@ -443,6 +443,15 @@ def build(seed: int = 0) -> dict[str, wc.Contract]:
         data_through_date=TODAY,
         stale_after_minutes=int(site["publish"]["stale_after_minutes"]),
         lis_files=[],
+        pipeline_lag=wc.PipelineLag(
+            window_days=7,
+            n_deploys=40,
+            median_minutes=28.0,
+            p95_minutes=71.0,
+            max_minutes=96.0,
+            target_minutes=90,
+            share_within_target=0.975,
+        ),
         overdue_records=[],
     )
     return payloads

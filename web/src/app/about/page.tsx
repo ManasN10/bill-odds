@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getMeta } from "@/lib/data";
+import { getMeta, getStatus } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "About",
@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 };
 
 export default async function AboutPage() {
-  const meta = await getMeta();
+  const [meta, status] = await Promise.all([getMeta(), getStatus()]);
+  const lag = status.pipeline_lag;
   return (
     <div className="max-w-3xl space-y-6 text-slate-800">
       <h1 className="text-2xl font-semibold tracking-tight">About</h1>
@@ -73,6 +74,11 @@ export default async function AboutPage() {
             LIS data files
           </a>
           . History before 2023: LegiScan (CC BY 4.0).
+        </p>
+        <p>
+          {lag
+            ? `Over the last ${lag.window_days} days, new state data reached this site a median of ${Math.round(lag.median_minutes)} minutes after the state published it (95th percentile ${Math.round(lag.p95_minutes)} minutes, longest ${Math.round(lag.max_minutes)}, over ${lag.n_deploys} updates). The goal is ${lag.target_minutes} minutes or less.`
+            : "The delay between a state data update and this site is measured once the hourly updates run."}
         </p>
       </section>
       <section aria-labelledby="contact-heading" className="space-y-2">

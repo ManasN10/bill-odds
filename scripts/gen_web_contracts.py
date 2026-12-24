@@ -266,6 +266,15 @@ def examples() -> dict[str, wc.Contract]:
                     age_minutes=None,
                 ),
             ],
+            pipeline_lag=wc.PipelineLag(
+                window_days=7,
+                n_deploys=42,
+                median_minutes=31.5,
+                p95_minutes=74.0,
+                max_minutes=118.0,
+                target_minutes=90,
+                share_within_target=0.976,
+            ),
             overdue_records=[
                 wc.OverdueRecord(bill_number="HB3", deadline_date=dt.date(2027, 1, 2), days_past=10)
             ],

@@ -81,6 +81,62 @@
       ],
       "title": "OverdueRecord",
       "type": "object"
+    },
+    "PipelineLag": {
+      "additionalProperties": false,
+      "description": "How long the pipeline takes to put new LIS data on the site: from the newest hourly LIS\nfile's Last-Modified to the deploy that carried it, over the last `window_days` (D-60).",
+      "properties": {
+        "max_minutes": {
+          "minimum": 0,
+          "title": "Max Minutes",
+          "type": "number"
+        },
+        "median_minutes": {
+          "minimum": 0,
+          "title": "Median Minutes",
+          "type": "number"
+        },
+        "n_deploys": {
+          "description": "Deploys that carried newer LIS data.",
+          "exclusiveMinimum": 0,
+          "title": "N Deploys",
+          "type": "integer"
+        },
+        "p95_minutes": {
+          "description": "Nearest-rank 95th percentile.",
+          "minimum": 0,
+          "title": "P95 Minutes",
+          "type": "number"
+        },
+        "share_within_target": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Share Within Target",
+          "type": "number"
+        },
+        "target_minutes": {
+          "description": "The goal: within this in 95% of deploys.",
+          "exclusiveMinimum": 0,
+          "title": "Target Minutes",
+          "type": "integer"
+        },
+        "window_days": {
+          "exclusiveMinimum": 0,
+          "title": "Window Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "window_days",
+        "n_deploys",
+        "median_minutes",
+        "p95_minutes",
+        "max_minutes",
+        "target_minutes",
+        "share_within_target"
+      ],
+      "title": "PipelineLag",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -110,6 +166,17 @@
       },
       "title": "Overdue Records",
       "type": "array"
+    },
+    "pipeline_lag": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PipelineLag"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The last 7 days of the pipeline's own delay; null before any measured deploy."
     },
     "run_seconds": {
       "minimum": 0,
@@ -141,6 +208,7 @@
     "data_through_date",
     "stale_after_minutes",
     "lis_files",
+    "pipeline_lag",
     "overdue_records"
   ],
   "title": "Status",

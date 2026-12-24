@@ -692,6 +692,7 @@ def build_payloads(
     preview: wc.Preview | None = None,
     data_notice: str | None = None,
     stale_after_minutes: int | None = None,
+    pipeline_lag: dict | None = None,
 ) -> dict[str, wc.Contract]:
     """Every file of the site's data tree, as {relative path: model}. `data_notice` is the
     D-58 option B label (`bills_only_notice` in config/site.yaml) when Bills.csv set the day.
@@ -890,6 +891,7 @@ def build_payloads(
         data_through_date=as_of,
         stale_after_minutes=stale_after_minutes or int(site["publish"]["stale_after_minutes"]),
         lis_files=lis_files(session_code, now),
+        pipeline_lag=wc.PipelineLag(**pipeline_lag) if pipeline_lag else None,
         overdue_records=overdue_records(payloads, today),
     )
     return payloads
