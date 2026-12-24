@@ -397,14 +397,23 @@ def awaiting_record(b: dict, today: dt.date, settled: dt.date | None) -> wc.Awai
 def docket_on(
     con: duckdb.DuckDBPyConnection, session_code: str, day: dt.date
 ) -> list[tuple[str, wc.Committee]]:
-    """(bill_key, committee) for every bill on a committee or subcommittee docket on `day`."""
+    """(bill_key, committee) for every bill on a committee or subcommittee docket on `day`.
+
+    One row per bill: the lowest docket number, rows with no number last, then the name. Not
+    `arg_min(name, docket_no)`: it skips rows whose docket_no is NULL (322 of 2025's 2,299, all
+    Senate), so a bill whose only row had none got no committee and the publish stopped on
+    it (the 2025 replay, D-67)."""
     rows = con.execute(
         """
-        SELECT d.bill_key, arg_min(c.committee_name, d.docket_no), arg_min(c.chamber, d.docket_no)
+        SELECT d.bill_key, c.committee_name, c.chamber
         FROM fact_docket AS d
         JOIN dim_committee AS c USING (session_code, committee_family_key)
         WHERE d.session_code = ? AND d.meeting_date = ?
-        GROUP BY d.bill_key ORDER BY d.bill_key
+        QUALIFY row_number() OVER (
+            PARTITION BY d.bill_key
+            ORDER BY d.docket_no NULLS LAST, c.committee_name, c.chamber
+        ) = 1
+        ORDER BY d.bill_key
         """,
         [session_code, day],
     ).fetchall()
