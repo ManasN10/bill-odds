@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const DATA = path.join(__dirname, "../public/data");
-const STATIC_PAGES = ["/committees", "/legislators"];
+const STATIC_PAGES = ["/committees", "/legislators", "/scorecard", "/methodology", "/download", "/about", "/privacy"];
 const read = (f: string) => JSON.parse(readFileSync(path.join(DATA, f), "utf8"));
 type Row = { bill_number: string; title_short: string; p_law: number | null; status: string; patron_party: string | null };
 const index = read("bills/index.json") as { bills: Row[] };
@@ -289,7 +289,7 @@ const share = (r: number) => `${Math.floor(r * 100 + 0.5)}%`;
 test("the site's menu reaches committees and legislators, and no topic pages", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Site" });
-  await expect(nav.getByRole("link")).toHaveText(["Bills", "Committees", "Legislators"]);
+  await expect(nav.getByRole("link")).toHaveText(["Bills", "Committees", "Legislators", "Scorecard", "Methodology"]);
   await expect(page.getByRole("link", { name: /topic/i })).toHaveCount(0);
 });
 
@@ -363,4 +363,63 @@ test("a member page shows every rate with its bill count", async ({ page }, info
     await page.goto(`/legislators/${few.id}`);
     await expect(page.getByText(/the rates are shown but not compared or ranked/)).toBeVisible();
   }
+});
+
+// ---------------------------------------------------------------- part 4: scorecard and the rest
+const card = read("scorecard.json") as {
+  test: { checkpoints: { checkpoint: string; brier: { value: number }; brier_b3: number; verdict: string }[] };
+};
+
+test("scorecard: the 2026 test as logged, the pre-fix note, a chart and its table", async ({ page }, info) => {
+  await page.goto("/scorecard");
+  await expect(page.getByRole("heading", { level: 1, name: "Scorecard" })).toBeVisible();
+  const test2026 = page.getByRole("table", { name: /2026 test by checkpoint/ });
+  for (const c of card.test.checkpoints) {
+    await expect(test2026).toContainText(`${c.brier.value.toFixed(4)} / ${c.brier_b3.toFixed(4)}`);
+  }
+  await expect(page.getByText(/before a fix to how training rows treat/)).toBeVisible();
+  await expect(page.getByText(/somewhat optimistic/)).toBeVisible();
+  await expect(page.getByRole("img", { name: /Reliability diagram/ }).locator("svg").first()).toBeVisible();
+  // Changing the checkpoint changes every view.
+  await page.getByText("At filing", { exact: true }).first().click();
+  await expect(page.getByRole("table", { name: /At filing, 2026 test/ })).toBeVisible();
+  await page.getByText(/^Backtest \d{4}-\d{4}$/).click();
+  await expect(page.getByRole("table", { name: /At filing, backtest/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Known weak spots" })).toBeVisible();
+  await page.screenshot({ path: `screenshots/scorecard-${info.project.name}.png`, fullPage: true });
+});
+
+test("methodology explains the machine learning and says no AI summaries are shown", async ({ page }, info) => {
+  await page.goto("/methodology");
+  await expect(page.getByRole("heading", { name: "How machine learning is used" })).toBeVisible();
+  await expect(page.getByText("No AI-written summaries are shown yet.")).toBeVisible();
+  await expect(page.getByText(/patterns the model learned from past sessions, not causes/)).toBeVisible();
+  await page.screenshot({ path: `screenshots/methodology-${info.project.name}.png`, fullPage: true });
+});
+
+test("download: the file, its checksum, and a dictionary matching its header", async ({ page, request }, info) => {
+  const m = read("meta.json") as { download: { path: string; sha256: string; rows: number } };
+  await page.goto("/download");
+  await expect(page.getByText(m.download.sha256)).toBeVisible();
+  const link = page.getByRole("link", { name: /^Download bill_odds_/ });
+  const res = await request.get((await link.getAttribute("href"))!);
+  expect(res.status()).toBe(200);
+  const body = await res.body();
+  const { createHash } = await import("node:crypto");
+  expect(createHash("sha256").update(body).digest("hex")).toBe(m.download.sha256);
+  const header = body.toString("utf8").split("\n")[0].split(",");
+  const dictionary = await page.getByRole("table", { name: /Columns of the forecasts file/ }).locator("tbody th").allTextContents();
+  expect(dictionary).toEqual(header);
+  await page.screenshot({ path: `screenshots/download-${info.project.name}.png`, fullPage: true });
+});
+
+test("about and privacy are reachable from every page's footer", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible();
+  await expect(page.getByText(/No accounts, no cookies, no advertising and no analytics/)).toBeVisible();
+  await page.screenshot({ path: `screenshots/privacy-${info.project.name}.png`, fullPage: true });
+  await page.getByRole("contentinfo").getByRole("link", { name: "About" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "About" })).toBeVisible();
+  await page.screenshot({ path: `screenshots/about-${info.project.name}.png`, fullPage: true });
 });

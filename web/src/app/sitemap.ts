@@ -3,7 +3,7 @@ import { getCommittees, getIndex, getLegislators, getMeta } from "@/lib/data";
 
 // Every page: home, the listing pages, committees, members, and every bill with the day it last
 // had a recorded action.
-const STATIC_PAGES = ["/committees", "/legislators"];
+const STATIC_PAGES = ["/committees", "/legislators", "/scorecard", "/methodology", "/download", "/about", "/privacy"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [meta, index, committees, legislators] = await Promise.all([

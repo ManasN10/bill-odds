@@ -44,6 +44,8 @@ const NAV = [
   ["/", "Bills"],
   ["/committees", "Committees"],
   ["/legislators", "Legislators"],
+  ["/scorecard", "Scorecard"],
+  ["/methodology", "Methodology"],
 ] as const;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
@@ -102,6 +104,17 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <a className="underline" href={`mailto:${meta.site.contact_email}`}>
                 {meta.site.contact_email}
               </a>
+            </p>
+            <p className="flex flex-wrap gap-x-4">
+              <Link className="underline" href="/about">
+                About
+              </Link>
+              <Link className="underline" href="/download">
+                Download
+              </Link>
+              <Link className="underline" href="/privacy">
+                Privacy
+              </Link>
             </p>
           </div>
         </footer>
