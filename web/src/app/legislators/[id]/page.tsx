@@ -239,7 +239,8 @@ export default async function MemberPage({ params }: PageProps<"/legislators/[id
         <p>
           A bill counts for the member who filed it as chief patron, in the session it was filed. Bills continued from
           an earlier year count in that year. The stages are those on bill pages: cleared the first committee, passed
-          the chamber where it started, passed both chambers, and became law (a chapter in the Acts of Assembly).
+          the chamber where it started, passed both chambers in the same text (a bill whose two versions died in conference
+          does not count), and became law (a chapter in the Acts of Assembly).
         </p>
         <p>
           The effectiveness score is a simplified version of the Legislative Effectiveness Score of Craig Volden and

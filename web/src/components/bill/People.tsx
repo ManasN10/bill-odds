@@ -117,8 +117,8 @@ function CommitteeRecord({ record }: { record: NonNullable<BillDetail["committee
   const pct = (x: number) => (x === 0 ? "0%" : formatPercent(x));
   return (
     <p className="mt-1 text-sm text-slate-600 num">
-      In {record.session_year}, {pct(record.kill_rate)} of the {record.n_bills_referred} bills sent to this committee died
-      there ({pct(record.no_vote_death_rate)} without a recorded vote).
+      In {record.session_year}, {pct(record.kill_rate)} of the {record.n_bills_referred} bills sent to this committee stopped
+      there ({pct(record.no_vote_death_rate)} with no recorded vote).
     </p>
   );
 }

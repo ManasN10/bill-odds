@@ -7,7 +7,7 @@ export const COLUMNS: [string, string][] = [
   ["chief_patron", "The chief patron's name; empty if unknown."],
   ["patron_party", "The chief patron's party as a letter (D, R, I); empty if unknown."],
   ["status", "open, enacted, failed (a sustained veto included), incorporated, continued, or awaiting_record (a deadline passed and the official record has not caught up)."],
-  ["stage", "Highest step reached: 0 introduced, 1 cleared first committee, 2 passed its chamber, 3 passed both chambers, 4 became law."],
+  ["stage", "Highest step reached: 0 introduced, 1 cleared first committee, 2 passed its chamber, 3 passed both chambers in the same text, 4 became law."],
   ["stage_label", "The stage in words."],
   ["p_law", "Chance of becoming law, 0 to 1, six decimals; empty for a bill that is decided or awaiting its record."],
   ["tier", "likely (70% or more), toss_up (30-69%) or long_shot (under 30%); empty when p_law is empty."],

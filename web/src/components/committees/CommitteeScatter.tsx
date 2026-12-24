@@ -1,6 +1,6 @@
 "use client";
 // Where bills die, committee by committee, in the comparison session: x is the share of referred
-// bills that stopped in a committee, y the share that died there with no recorded vote, and the dot's
+// bills that stopped in a committee, y the share that died there with no recorded vote (a subset), and the dot's
 // area is the number of bills referred. One ink for every dot (identity is the label, not a
 // color), and House and Senate side by side as two panels on one shared scale, so the chambers
 // are compared without a color that could read as a party. The sortable table below is the

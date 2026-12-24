@@ -25,7 +25,7 @@ export default async function CommitteesPage() {
 
       <section aria-labelledby="where-heading" className="space-y-2">
         <h2 id="where-heading" className="text-lg font-semibold">
-          Where bills died in {year}
+          Where bills stopped in {year}
         </h2>
         <p className="max-w-3xl text-sm text-slate-700">
           Each dot is a committee; a bigger dot had more bills. Further right, a larger share of them stopped in committee; higher
