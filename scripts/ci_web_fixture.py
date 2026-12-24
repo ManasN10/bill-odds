@@ -194,7 +194,13 @@ def build(seed: int = 0) -> dict[str, wc.Contract]:
                 )
             trajectory[-1] = wc.TrajectoryPoint(date=TODAY, p_law=p)
         change = pub.change_24h([(t.date, t.p_law) for t in trajectory], TODAY) if p else None
-        fam = COMMITTEES[i % len(COMMITTEES)][0] if status == "open" and stage == 0 else None
+        # Every seventh open first-stage bill awaits its committee referral (D-61).
+        referred = i % 7 != 3
+        fam = (
+            COMMITTEES[i % len(COMMITTEES)][0]
+            if status == "open" and stage == 0 and referred
+            else None
+        )
         committee = (
             wc.Committee(name=families[fam]["name"], chamber=families[fam]["chamber"])
             if fam

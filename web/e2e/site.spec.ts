@@ -121,6 +121,22 @@ test("a bill with drivers explains itself, with the day it is true for", async (
   await expect(card).toContainText("These are patterns the model learned from past sessions, not causes.");
 });
 
+test("a bill awaiting its committee referral says so, and others do not", async ({ page }) => {
+  const details = readdirSync(path.join(DATA, "bills"))
+    .filter((f) => f !== "index.json")
+    .map((f) => read(`bills/${f}`));
+  const pending = details.find((b) => b.status === "open" && b.stage === 0 && b.committee === null);
+  const assigned = details.find((b) => b.committee !== null);
+  test.skip(!pending, "no bill awaiting referral in this data");
+  await page.goto(`/bill/${pending.bill_number}`);
+  await expect(page.getByTestId("referral-pending")).toContainText("Not assigned yet.");
+  await expect(page.getByTestId("referral-pending")).toContainText("does not use any committee information");
+  if (assigned) {
+    await page.goto(`/bill/${assigned.bill_number}`);
+    await expect(page.getByTestId("referral-pending")).toHaveCount(0);
+  }
+});
+
 test("a decided bill shows its outcome instead of a probability", async ({ page }) => {
   test.skip(!decidedBill, "no decided bills in the data");
   await page.goto(`/bill/${decidedBill!.bill_number}`);

@@ -4,6 +4,7 @@
 import Link from "next/link";
 import type { BillDetail } from "@/lib/contract";
 import { formatDate, patronText, sharePercent } from "@/lib/format";
+import { awaitingReferral, REFERRAL_PENDING_TEXT } from "@/lib/referral";
 
 const ROLE: Record<BillDetail["patrons"][number]["role"], string> = {
   chief_patron: "Chief patron",
@@ -51,6 +52,12 @@ export function People({ bill }: { bill: BillDetail }) {
         )}
         <dt className="font-medium text-slate-600">Stage</dt>
         <dd>{bill.stage_label}</dd>
+        {awaitingReferral(bill) && (
+          <>
+            <dt className="font-medium text-slate-600">Committee</dt>
+            <dd data-testid="referral-pending">{REFERRAL_PENDING_TEXT}</dd>
+          </>
+        )}
         {bill.committee && (
           <>
             <dt className="font-medium text-slate-600">In committee</dt>
