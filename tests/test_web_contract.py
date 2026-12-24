@@ -33,6 +33,7 @@ EXAMPLE_SCHEMA = {
     "scorecard": "scorecard",
     "meta": "meta",
     "status": "status",
+    "digest": "digest",
 }
 
 
@@ -203,3 +204,59 @@ def test_governor_stage_bills_awaiting_a_week_past_the_deadline_are_listed():
     }
     got = publish.overdue_records(payloads, deadline + dt.timedelta(days=7))
     assert [(o.bill_number, o.days_past) for o in got] == [("HB3", 7)]
+
+
+def _bill(number: str, **over) -> wc.BillDetail:
+    ex = json.loads((publish.CONTRACTS_DIR / "examples" / "bill_open.json").read_text())
+    ex.update(bill_number=number, **over)
+    return wc.BillDetail.model_validate(ex)
+
+
+def test_the_digest_lists_stage_changes_big_moves_and_tomorrows_hearings_only():
+    """D-15: a stage change on the forecast day, a move of 15 points or more, or a hearing the
+    next day. A referral, a 14-point move or a hearing later in the week are not news."""
+    day, tomorrow = dt.date(2027, 1, 20), dt.date(2027, 1, 21)
+    committee = {"name": "Courts of Justice", "chamber": "House"}
+    ev = lambda kind, d=day: {"date": d.isoformat(), "kind": kind, "text": f"A {kind} action"}  # noqa: E731
+    payloads = {
+        "bills/HB1.json": _bill(
+            "HB1", events=[ev("committee")], p_law_change_24h=0.02, next_hearing=None
+        ),
+        "bills/HB2.json": _bill(
+            "HB2", events=[ev("referred")], p_law_change_24h=-0.16, next_hearing=None
+        ),
+        "bills/HB3.json": _bill(
+            "HB3",
+            events=[ev("committee", dt.date(2027, 1, 19))],
+            p_law_change_24h=0.14,
+            next_hearing={"date": tomorrow.isoformat(), "committee": committee},
+        ),
+        "bills/HB4.json": _bill(
+            "HB4",
+            events=[ev("referred")],
+            p_law_change_24h=0.149,
+            next_hearing={"date": "2027-01-23", "committee": committee},
+        ),
+        "bills/HB10.json": _bill(
+            "HB10", events=[ev("referred"), ev("ended")], p_law_change_24h=None, next_hearing=None
+        ),
+    }
+    now = dt.datetime(2027, 1, 21, 2, tzinfo=dt.UTC)
+    d = publish.digest_payload(payloads, day, tomorrow, now)
+    got = {i.bill_number: i.reasons for i in d.items}
+    assert got == {
+        "HB1": ["stage_change"],
+        "HB2": ["moved"],
+        "HB3": ["hearing_tomorrow"],
+        "HB10": ["stage_change"],
+    }
+    assert [i.bill_number for i in d.items] == ["HB1", "HB2", "HB3", "HB10"]
+    assert d.items[0].event.text == "A committee action" and d.items[2].event is None
+    assert publish.schema_name(f"digest/{day}.json") == "digest"
+    publish.validators()["digest"].validate(json.loads(publish.serialize(d)))
+
+
+def test_the_published_tree_carries_the_digest_of_its_forecast_day(payloads):
+    digests = [k for k in payloads if k.startswith("digest/")]
+    status: wc.Status = payloads["status.json"]  # type: ignore[assignment]
+    assert digests == [f"digest/{status.data_through_date}.json"]

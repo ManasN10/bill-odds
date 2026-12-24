@@ -411,6 +411,39 @@ class Home(Contract):
     new_bills: list[NewBill] = Field(description="Newest first, then by bill number.")
 
 
+# ---------------------------------------------------------------- the email digest (D-15)
+DigestReason = Literal["stage_change", "moved", "hearing_tomorrow"]
+
+
+class DigestItem(Contract):
+    """One followed bill's news of the day: why it is in the digest and the event behind it."""
+
+    bill_number: BillNumber
+    title_short: str
+    status: BillStatus
+    stage_label: str
+    p_law: Probability | None
+    change_24h: Change | None
+    reasons: list[DigestReason] = Field(min_length=1)
+    event: LatestAction | None = Field(
+        description="The recorded action of the digest day that changed its stage, if any."
+    )
+    hearing: Hearing | None = Field(description="Set when the bill is on tomorrow's docket.")
+
+
+class Digest(Contract):
+    """`digest/{digest_date}.json`: what the daily email may say about each bill. A bill is in
+    it if its stage changed on the forecast day, its chance moved by 15 points or more, or it is
+    on a committee docket the next day. The email service reads it; it holds no subscriber data."""
+
+    schema_version: Version
+    generated_at_utc: dt.datetime
+    digest_date: dt.date = Field(description="The forecast day (status.json data_through_date).")
+    hearings_for: dt.date = Field(description="The docket day counted as tomorrow.")
+    min_move: float = Field(gt=0, lt=1, description="The smallest move that counts (0.15).")
+    items: list[DigestItem] = Field(description="By bill number.")
+
+
 # ---------------------------------------------------------------- committees and legislators
 # Every rate and count here is a mart value copied as is (mart_committee_bi, mart_legislator_bi):
 # the site has one definition per number and only formats it. model/reconcile.py checks each
@@ -697,4 +730,5 @@ SCHEMAS: dict[str, type[Contract]] = {
     "legislators": Legislators,
     "legislator": MemberDetail,
     "scorecard": Scorecard,
+    "digest": Digest,
 }

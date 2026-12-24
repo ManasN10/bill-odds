@@ -1,0 +1,224 @@
+{
+  "$defs": {
+    "Committee": {
+      "additionalProperties": false,
+      "properties": {
+        "chamber": {
+          "enum": [
+            "House",
+            "Senate"
+          ],
+          "title": "Chamber",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "chamber"
+      ],
+      "title": "Committee",
+      "type": "object"
+    },
+    "DigestItem": {
+      "additionalProperties": false,
+      "description": "One followed bill's news of the day: why it is in the digest and the event behind it.",
+      "properties": {
+        "bill_number": {
+          "pattern": "^(HB|SB)[1-9][0-9]*$",
+          "title": "Bill Number",
+          "type": "string"
+        },
+        "change_24h": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": -1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Change 24H"
+        },
+        "event": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LatestAction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The recorded action of the digest day that changed its stage, if any."
+        },
+        "hearing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hearing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when the bill is on tomorrow's docket."
+        },
+        "p_law": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P Law"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "stage_change",
+              "moved",
+              "hearing_tomorrow"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Reasons",
+          "type": "array"
+        },
+        "stage_label": {
+          "title": "Stage Label",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "awaiting_record",
+            "enacted",
+            "failed",
+            "incorporated",
+            "continued"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "title_short": {
+          "title": "Title Short",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bill_number",
+        "title_short",
+        "status",
+        "stage_label",
+        "p_law",
+        "change_24h",
+        "reasons",
+        "event",
+        "hearing"
+      ],
+      "title": "DigestItem",
+      "type": "object"
+    },
+    "Hearing": {
+      "additionalProperties": false,
+      "properties": {
+        "committee": {
+          "$ref": "#/$defs/Committee"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "date",
+        "committee"
+      ],
+      "title": "Hearing",
+      "type": "object"
+    },
+    "LatestAction": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "text": {
+          "description": "The LIS action text, as recorded.",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "date",
+        "text"
+      ],
+      "title": "LatestAction",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`digest/{digest_date}.json`: what the daily email may say about each bill. A bill is in\nit if its stage changed on the forecast day, its chance moved by 15 points or more, or it is\non a committee docket the next day. The email service reads it; it holds no subscriber data.",
+  "properties": {
+    "digest_date": {
+      "description": "The forecast day (status.json data_through_date).",
+      "format": "date",
+      "title": "Digest Date",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "hearings_for": {
+      "description": "The docket day counted as tomorrow.",
+      "format": "date",
+      "title": "Hearings For",
+      "type": "string"
+    },
+    "items": {
+      "description": "By bill number.",
+      "items": {
+        "$ref": "#/$defs/DigestItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "min_move": {
+      "description": "The smallest move that counts (0.15).",
+      "exclusiveMaximum": 1,
+      "exclusiveMinimum": 0,
+      "title": "Min Move",
+      "type": "number"
+    },
+    "schema_version": {
+      "const": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "digest_date",
+    "hearings_for",
+    "min_move",
+    "items"
+  ],
+  "title": "Digest",
+  "type": "object"
+}

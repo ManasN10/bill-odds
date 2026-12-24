@@ -1,13 +1,23 @@
 "use client";
-// Follow a bill by email. The form is complete; the sign-up endpoint arrives in Phase 5, and
-// until then submitting says plainly that nothing was sent or stored (lib/submit.ts).
+// Follow a bill by email (D-15). While alerts are switched off, submitting says plainly that
+// nothing was sent or stored (lib/submit.ts); switched on, it starts the double opt-in.
 import { useState } from "react";
-import { submitFollow } from "@/lib/submit";
+import { type SubmitResult, submitFollow } from "@/lib/submit";
+import { Honeypot } from "../Honeypot";
 import { Modal } from "../Modal";
+
+const MESSAGE: Record<Exclude<SubmitResult, { ok: true }>["reason"], string> = {
+  invalid: "Enter an email address such as name@example.org.",
+  not_available: "Email alerts are not available yet. Nothing was sent or stored.",
+  rate_limited: "Too many sign-ups from this connection. Please try again in an hour.",
+  busy: "Today's sign-ups are full. Please try again tomorrow.",
+  failed: "The sign-up did not go through. Please try again later.",
+};
 
 export function FollowButton({ billNumber }: { billNumber: string }) {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [website, setWebsite] = useState("");
   return (
     <Modal
       title={`Follow ${billNumber}`}
@@ -15,18 +25,12 @@ export function FollowButton({ billNumber }: { billNumber: string }) {
       triggerClassName="rounded border border-slate-900 bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
     >
         <form
-          className="space-y-3"
+          className="relative space-y-3"
           noValidate
           onSubmit={async (e) => {
             e.preventDefault();
-            const r = await submitFollow({ email, billNumber });
-            setMessage(
-              r.ok
-                ? "Check your inbox to confirm."
-                : r.reason === "invalid"
-                  ? "Enter an email address such as name@example.org."
-                  : "Email alerts are not available yet. Nothing was sent or stored.",
-            );
+            const r = await submitFollow({ email, billNumber, website });
+            setMessage(r.ok ? "Check your inbox and press the button in our email to confirm." : MESSAGE[r.reason]);
           }}
         >
           <p className="text-slate-700">
@@ -44,6 +48,7 @@ export function FollowButton({ billNumber }: { billNumber: string }) {
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
+          <Honeypot value={website} onChange={setWebsite} />
           <p className="text-xs text-slate-600">
             We keep only your email address and the bills you follow. Every email has a one-click unsubscribe link.
           </p>

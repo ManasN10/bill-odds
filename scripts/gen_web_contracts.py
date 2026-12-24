@@ -176,6 +176,37 @@ def examples() -> dict[str, wc.Contract]:
             session_code="20271",
             bills=[open_row, done_row, wait_row],
         ),  # fmt: skip
+        "digest": wc.Digest(
+            schema_version=v,
+            generated_at_utc=now,
+            digest_date=day,
+            hearings_for=day + dt.timedelta(days=1),
+            min_move=0.15,
+            items=[
+                wc.DigestItem(
+                    bill_number="HB1",
+                    title_short="Example short title.",
+                    status="open",
+                    stage_label=wc.STAGE_LABELS[1],
+                    p_law=0.71,
+                    change_24h=0.2,
+                    reasons=["stage_change", "moved", "hearing_tomorrow"],
+                    event=wc.LatestAction(date=day, text="Example action."),
+                    hearing=wc.Hearing(date=day + dt.timedelta(days=1), committee=committee),
+                ),
+                wc.DigestItem(
+                    bill_number="SB2",
+                    title_short="Another example.",
+                    status="failed",
+                    stage_label=wc.STAGE_LABELS[0],
+                    p_law=None,
+                    change_24h=None,
+                    reasons=["stage_change"],
+                    event=None,
+                    hearing=None,
+                ),
+            ],
+        ),
         "home": wc.Home(
             schema_version=v,
             generated_at_utc=now,

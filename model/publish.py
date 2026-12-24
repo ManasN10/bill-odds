@@ -90,6 +90,9 @@ DRIVERS_NOTE = (
 OVERDUE_DAYS = 7  # a governor-stage bill still awaiting its record this long after the deadline
 MOVER_MIN_CHANGE = 0.01  # a move under 1 point is noise on a page that shows whole percentages
 MOVERS_MAX = 10
+DIGEST_MIN_MOVE = 0.15  # D-15: an email for a move of 15 points or more
+# Event kinds that change a bill's stage or settle it; referrals and filings do not.
+DIGEST_STAGE_KINDS = ("committee", "floor", "enrolled", "governor", "law", "ended")
 NEW_BILL_DAYS = 7
 
 log = logging.getLogger("model.publish")
@@ -400,6 +403,52 @@ def docket_on(
         [session_code, day],
     ).fetchall()
     return [(k, wc.Committee(name=n, chamber=CHAMBERS[c])) for k, n, c in rows]
+
+
+def digest_payload(
+    payloads: dict[str, wc.Contract], as_of: dt.date, tomorrow: dt.date, now: dt.datetime
+) -> wc.Digest:
+    """The day's digest (D-15), from the bill pages just built, so an email can never say
+    something the site does not. Stage change: a committee, floor, enrolment, governor or
+    final action recorded on the forecast day. Move: |24-hour change| of 15 points or more.
+    Hearing: on a committee docket the next day."""
+    items = []
+    for rel, b in sorted(payloads.items()):
+        if not (rel.startswith("bills/") and isinstance(b, wc.BillDetail)):
+            continue
+        acted = [e for e in b.events if e.date == as_of and e.kind in DIGEST_STAGE_KINDS]
+        moved = b.p_law_change_24h is not None and abs(b.p_law_change_24h) >= DIGEST_MIN_MOVE
+        hearing = b.next_hearing if b.next_hearing and b.next_hearing.date == tomorrow else None
+        reasons = [
+            r
+            for r, on in (("stage_change", acted), ("moved", moved), ("hearing_tomorrow", hearing))
+            if on
+        ]
+        if reasons:
+            items.append(
+                wc.DigestItem(
+                    bill_number=b.bill_number,
+                    title_short=b.title_short,
+                    status=b.status,
+                    stage_label=b.stage_label,
+                    p_law=b.p_law,
+                    change_24h=b.p_law_change_24h,
+                    reasons=reasons,
+                    event=wc.LatestAction(date=acted[-1].date, text=acted[-1].text)
+                    if acted
+                    else None,
+                    hearing=hearing,
+                )
+            )
+    items.sort(key=lambda i: bill_sort_key(i.bill_number))
+    return wc.Digest(
+        schema_version=wc.SCHEMA_VERSION,
+        generated_at_utc=now,
+        digest_date=as_of,
+        hearings_for=tomorrow,
+        min_move=DIGEST_MIN_MOVE,
+        items=items,
+    )
 
 
 def change_24h(trajectory: list, as_of: dt.date) -> float | None:
@@ -820,6 +869,10 @@ def build_payloads(
             con, session_code, now, {p: sorted(v, key=by_chance) for p, v in sponsored.items()}
         )
     )
+    # The email digest of the day (D-15), from the bill pages above.
+    payloads[f"digest/{as_of.isoformat()}.json"] = digest_payload(
+        payloads, as_of, today + dt.timedelta(days=1), now
+    )
     # Accuracy numbers, copied from the committed reports (model/scorecard.py).
     payloads["scorecard.json"] = scorecard.build(now)
     payloads["home.json"] = wc.Home(
@@ -933,7 +986,12 @@ def schema_name(rel_path: str) -> str:
     if rel_path in fixed:
         return fixed[rel_path]
     prefix = rel_path.split("/", 1)[0]
-    return {"committees": "committee", "legislators": "legislator", "bills": "bill"}[prefix]
+    return {
+        "committees": "committee",
+        "legislators": "legislator",
+        "bills": "bill",
+        "digest": "digest",
+    }[prefix]
 
 
 def validators() -> dict[str, jsonschema.Draft202012Validator]:

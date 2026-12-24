@@ -1,0 +1,46 @@
+{
+  "schema_version": 2,
+  "generated_at_utc": "2027-01-12T15:00:00Z",
+  "digest_date": "2027-01-12",
+  "hearings_for": "2027-01-13",
+  "min_move": 0.15,
+  "items": [
+    {
+      "bill_number": "HB1",
+      "title_short": "Example short title.",
+      "status": "open",
+      "stage_label": "Reported from committee",
+      "p_law": 0.71,
+      "change_24h": 0.2,
+      "reasons": [
+        "stage_change",
+        "moved",
+        "hearing_tomorrow"
+      ],
+      "event": {
+        "date": "2027-01-12",
+        "text": "Example action."
+      },
+      "hearing": {
+        "date": "2027-01-13",
+        "committee": {
+          "name": "Example Committee",
+          "chamber": "House"
+        }
+      }
+    },
+    {
+      "bill_number": "SB2",
+      "title_short": "Another example.",
+      "status": "failed",
+      "stage_label": "Introduced",
+      "p_law": null,
+      "change_24h": null,
+      "reasons": [
+        "stage_change"
+      ],
+      "event": null,
+      "hearing": null
+    }
+  ]
+}

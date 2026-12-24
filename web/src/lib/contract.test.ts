@@ -101,6 +101,7 @@ const EXAMPLES = {
   scorecard: CONTRACTS.scorecard,
   meta: CONTRACTS.meta,
   status: CONTRACTS.status,
+  digest: CONTRACTS.digest,
 } as const;
 
 describe.each(Object.entries(EXAMPLES))("example %s", (name, schema) => {

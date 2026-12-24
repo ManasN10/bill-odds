@@ -187,6 +187,11 @@ test("with fewer than 3 forecasts, the sentence and table stand in for the chart
 });
 
 test("follow says plainly that nothing is sent yet", async ({ page }, info) => {
+  // With alerts switched off at build time, the address never leaves the browser.
+  const posted: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST") posted.push(r.url());
+  });
   await page.goto(`/bill/${openBill.bill_number}`);
   await page.getByRole("button", { name: "Follow", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `Follow ${openBill.bill_number}` });
@@ -194,6 +199,7 @@ test("follow says plainly that nothing is sent yet", async ({ page }, info) => {
   await dialog.getByLabel("Email address").fill("reader@example.org");
   await dialog.getByRole("button", { name: "Follow" }).click();
   await expect(dialog.getByRole("status")).toHaveText("Email alerts are not available yet. Nothing was sent or stored.");
+  expect(posted).toEqual([]);
   await page.screenshot({ path: `screenshots/follow-${info.project.name}.png` });
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -209,6 +215,32 @@ test("a data issue can be reported by email until the form's endpoint exists", a
     "href",
     new RegExp(`^mailto:.+subject=Data%20issue%3A%20${openBill.bill_number}&body=The%20chief`),
   );
+});
+
+test("with alerts off, the endpoints store nothing and the link pages say so", async ({ page, request }) => {
+  const sub = await request.post("/api/subscribe", { data: { email: "a@example.org", follows: [{ kind: "bill", key: "HB1" }] } });
+  expect(sub.status()).toBe(503);
+  expect(await sub.json()).toEqual({ ok: false, reason: "not_available" });
+  expect((await request.post("/api/report-error", { data: {} })).status()).toBe(503);
+  expect((await request.post("/api/cron/digest")).status()).toBe(503);
+  const token = "t".repeat(43);
+  await page.goto(`/unsubscribe?token=${token}`);
+  await expect(page.getByRole("heading", { name: "Unsubscribe", level: 1 })).toBeVisible();
+  await expect(page.getByText("Email alerts are not available yet")).toBeVisible();
+  await page.goto(`/confirm?token=${token}`);
+  await expect(page.getByRole("heading", { name: "Email alerts are not available yet", level: 1 })).toBeVisible();
+});
+
+test("opening an unsubscribe or confirmation link never acts on it (mail scanners)", async ({ request }) => {
+  const token = "t".repeat(43);
+  for (const route of ["unsubscribe", "confirm"]) {
+    const r = await request.get(`/api/${route}?token=${token}`, { maxRedirects: 0 });
+    expect(r.status()).toBe(303);
+    expect(new URL(r.headers().location).pathname + new URL(r.headers().location).search).toBe(`/${route}?token=${token}`);
+  }
+  const page = await (await request.get(`/unsubscribe?token=${token}`)).text();
+  expect(page).toContain('name="referrer" content="no-referrer"');
+  expect(page).toContain('content="noindex, nofollow"');
 });
 
 test("robots, sitemap and the shared-link image", async ({ request }) => {

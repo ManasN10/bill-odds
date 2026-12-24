@@ -504,6 +504,29 @@ export type Legislators = z.infer<typeof legislators>;
 export type MemberDetail = z.infer<typeof memberDetail>;
 export type MemberSeason = z.infer<typeof memberSeason>;
 
+// The email digest of one day (D-15): what the daily email may say about each bill.
+export const digest = z.strictObject({
+  schema_version: version,
+  generated_at_utc: utcTime,
+  digest_date: isoDate,
+  hearings_for: isoDate,
+  min_move: z.number().gt(0).lt(1),
+  items: z.array(
+    z.strictObject({
+      bill_number: indexRow.shape.bill_number,
+      title_short: z.string(),
+      status: billStatus,
+      stage_label: z.string(),
+      p_law: probability.nullable(),
+      change_24h: change.nullable(),
+      reasons: z.array(z.enum(["stage_change", "moved", "hearing_tomorrow"])).min(1),
+      event: z.strictObject({ date: isoDate, text: z.string() }).nullable(),
+      hearing: z.strictObject({ date: isoDate, committee }).nullable(),
+    }),
+  ),
+});
+export type Digest = z.infer<typeof digest>;
+
 // Schema file name in contracts/web/ -> zod schema. The contract test walks this map.
 export const CONTRACTS = {
   bill: billDetail,
@@ -516,4 +539,5 @@ export const CONTRACTS = {
   legislators,
   legislator: memberDetail,
   scorecard,
+  digest,
 } as const;

@@ -1103,3 +1103,30 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
   - **Fixtures** cover a held checkpoint day, a bill decided before the eve, each bill's first forecast, bills awaiting the record, incorporated bills, the carryover and committee views, two model versions, both criteria, and a missing baseline.
   - **Not run on 2027:** there are no 2027 outcomes. `live_baselines` (B1-B3 fitted on the production sessions, applied to each bill's features on its checkpoint day) is untested on real data until then.
 - **`pipeline/movers.py`** drafts `movers-YYYY-MM-DD.md` (default `data/_local/social/`). It lists the five largest moves of at least 5 points between the previous as-of day's last snapshot and today's (same model version), each with the recorded actions in between quoted from the state's text, in one neutral template. Nothing is posted. Wiring it into the workflow, and where the drafts live, is for the owner (see the overnight questions).
+
+### D-63 Email alerts as built — 2026-12-24 (sending off until D-16)
+- **Built:**
+  - `web/db/migrations/001_alerts.sql`, applied by `web/db/migrate.mjs`. It creates the tables `subscribers`, `follows`, `sends`, `error_reports`, plus `email_volume` and `rate_limits`.
+  - The routes `/api/subscribe`, `/api/confirm`, `/api/unsubscribe`, `/api/cron/digest` and `/api/report-error`, and the pages `/confirm` and `/unsubscribe`.
+  - The two email templates, `.github/workflows/digest.yml`, and the pipeline's `digest/{date}.json` file (the `digest` contract, written from the bill pages by `model/publish.py digest_payload`).
+  - The logic is in `web/src/server/alerts.ts`, with its dependencies passed in. The tests run it on PGlite (the Postgres engine in WebAssembly, with the real migration) with a fake Resend that honours Idempotency-Key the way Resend does, and a fake PostHog.
+- **Off by default, three ways:**
+  - The server needs every key and `ALERTS_SENDING=on` (`web/src/server/config.ts`).
+  - The browser sends a sign-up only when the site was built with `NEXT_PUBLIC_ALERTS=on`, so until then no address leaves the browser. That is checked in e2e.
+  - `digest.yml` runs only when the repository variable `DIGEST_ENABLED` is `true`.
+  - Data-issue reports have their own pair of switches: `ERROR_REPORTS` and `NEXT_PUBLIC_ERROR_REPORTS`. They do not depend on D-16 because they send no email.
+- **Choices:**
+  - *Confirming takes a button press.* The confirmation email links to the `/confirm` page, whose button POSTs. `GET /api/confirm` only redirects to that page. The plan had the GET confirm, but a mailbox's link scanner would then confirm an address that someone else typed in, which defeats double opt-in. It is reversible (see the owner questions).
+  - *Unsubscribe tokens are HMACs of (id, nonce) under `TOKEN_SECRET`.* They are derived rather than stored, so every digest can carry one while the database keeps only hashes. Rotating `TOKEN_SECRET` breaks the links in emails already sent. Re-subscribing issues a new nonce, which retires the old links.
+  - *Unsubscribing* deletes the follows and keeps the address marked unsubscribed, so nothing pending can send to it.
+  - *One email per sign-up attempt, the same answer for everyone.* A repeat sign-up sends a new confirmation for the new follows, and those stay unconfirmed until the address confirms. The answer is identical whether or not the address is known.
+  - *Limits:* 10 sign-ups an hour per IP hash. 3 a day per address hash: past that the answer is still ok, but nothing is sent. 5 reports an hour per IP hash. A honeypot answers ok and stores nothing. Rate-limit counters are deleted after 2 days.
+  - *The daily cap:* every email reserves its place under its Idempotency-Key in `email_volume` before sending, so a retry is never counted twice. A warning is logged from 80, and at 100 a sign-up answers "busy". Digest batches are 25 emails, so the last of a day's cap can still be used. A batch that does not fit stays pending for the next run.
+  - *Idempotency:* the day's `sends` rows are fixed, with their batch number and the items as they were, in one locked transaction. Each batch is sent with `Idempotency-Key: digest-{date}-{batch}` and retried once with the same key after a timeout or a 5xx. A failed batch stays pending, and the next run resends it under the same key.
+  - *Stale data:* the digest refuses to send when `status.json` is older than `stale_after_minutes` (invariant 9), when the digest file is for another day, or when there is no status file.
+  - *Digest items:* a stage change is a committee, floor, enrolment, governor or final action recorded on the forecast day. A move is a 24-hour change of 15 points or more. A hearing is one on the next day's docket. Topic follows exist in the schema but are not offered yet.
+- **Privacy, as tested** (`web/src/server/alerts.test.ts`):
+  - No address, token or IP reaches the logs (`log.ts` refuses them) or analytics.
+  - The database holds the address once and never a token or an IP.
+  - Tokens appear only in the emails' own links.
+  - A test pins the stored columns to the ones the privacy page lists, so a new column fails it until the page is updated.

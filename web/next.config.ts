@@ -8,7 +8,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Bill pages not prerendered at build are rendered on their first visit (D-51); the server
   // function then reads the bill's JSON from disk, so the data must ship with it.
-  outputFileTracingIncludes: { "/bill/*": ["./public/data/**/*.json"] },
+  outputFileTracingIncludes: {
+    "/bill/*": ["./public/data/**/*.json"],
+    // The digest route reads the day's status and digest files from disk (D-15).
+    "/api/cron/digest": ["./public/data/status.json", "./public/data/digest/*.json"],
+  },
   // Without these two settings, `next dev` writes extra instruction files into this folder.
   agentRules: false,
   experimental: { agentUpgrade: false },

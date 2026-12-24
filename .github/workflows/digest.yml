@@ -1,0 +1,34 @@
+# The daily email digest (D-15). It asks the site to send the day's digest; the site does the
+# work (web/src/app/api/cron/digest). It does nothing until the owner sets the repository
+# variable DIGEST_ENABLED to "true", after the sending domain is authenticated (D-16) and
+# ALERTS_SENDING=on is set in Vercel. Rerunning is safe: one digest per address per day.
+name: digest
+
+on:
+  schedule:
+    # 01:30 UTC is 20:30 Eastern in winter: after the day's actions, before the next day's dockets.
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: digest
+  cancel-in-progress: false
+
+jobs:
+  send:
+    if: vars.DIGEST_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the site to send the digest
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        # The answer holds counts only (no addresses). A failed batch answers 502 and stays
+        # queued under the same Resend Idempotency-Key, so the retries cannot send twice.
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 90 \
+            --retry 2 --retry-all-errors --retry-delay 30 \
+            -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${SITE_URL}/api/cron/digest"
