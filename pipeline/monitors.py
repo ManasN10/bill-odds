@@ -379,7 +379,16 @@ def main(argv: list[str] | None = None, *, store=None, now: dt.datetime | None =
             record["freshness_breaches"] = found.get("_breaches", {})
             put_record(store, RUNS_PREFIX, now, record)
         else:
-            newest = newest_lis_change(fetches)
+            # The publish job has no data/raw: the run job's findings carry the time.
+            carried = args.run_dir / "findings.json"
+            stamp_in = (
+                json.loads(carried.read_text()).get("_newest_lis_utc") if carried.exists() else None
+            )
+            newest = (
+                dt.datetime.fromisoformat(stamp_in.replace("Z", "+00:00"))
+                if stamp_in
+                else newest_lis_change(fetches)
+            )
             previous = store_records(store, LAG_PREFIX)
             last_newest = previous[-1].get("newest_lis_utc") if previous else None
             stamp = newest and newest.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -408,7 +417,11 @@ def main(argv: list[str] | None = None, *, store=None, now: dt.datetime | None =
     sanity_path = args.run_dir / "sanity.json"
     if sanity_path.exists():
         findings.append(Finding(**json.loads(sanity_path.read_text())))
-    out = {f.type: asdict(f) for f in findings} | {"_breaches": breaches}
+    newest = newest_lis_change(fetches)
+    out = {f.type: asdict(f) for f in findings} | {
+        "_breaches": breaches,
+        "_newest_lis_utc": newest and newest.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
     (args.run_dir / "findings.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     for f in findings:
         log.info("event=finding type=%s active=%s", f.type, str(f.active).lower())

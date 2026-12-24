@@ -48,13 +48,19 @@ DEPLOY_PREFIX = "_deploys/"
 log = logging.getLogger("model.deploy_gate")
 
 
-def fingerprint(commit: str, archive: dict[str, str], day: dt.date) -> str:
-    """SHA-256 over the commit, the archived versions (path and hash) and the Eastern date."""
+def fingerprint(
+    commit: str, archive: dict[str, str], day: dt.date, heartbeat: int | None = None
+) -> str:
+    """SHA-256 over the commit, the archived versions (path and hash) and the Eastern date,
+    plus, on session days, the heartbeat bucket (the Eastern hour // N): the hourly pipeline
+    then redeploys at least every N hours, so "Updated" stays honest (D-60)."""
     payload = {
         "commit": commit,
         "archive": sorted(f"{path} {sha}" for path, sha in archive.items()),
         "eastern_date": day.isoformat(),
     }
+    if heartbeat is not None:
+        payload["heartbeat"] = heartbeat
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
@@ -69,11 +75,16 @@ def current_commit() -> str:
     return out.stdout.strip()
 
 
-def current_fingerprint(now: dt.datetime | None = None) -> str:
+def current_fingerprint(now: dt.datetime | None = None, bucket_hours: int | None = None) -> str:
     now = now or dt.datetime.now(dt.UTC)
     path = settings.manifest_path()
     lines = manifest_lines(path.read_text(encoding="utf-8")) if path.exists() else set()
-    return fingerprint(current_commit(), archived_files(lines), eastern_date(now))
+    beat = None
+    if bucket_hours:
+        from model.asof import EASTERN
+
+        beat = now.astimezone(EASTERN).hour // bucket_hours
+    return fingerprint(current_commit(), archived_files(lines), eastern_date(now), beat)
 
 
 def marker_key(fp: str) -> str:
@@ -97,6 +108,7 @@ def main(argv: list[str] | None = None, *, store: Store | None = None) -> int:
     sub = ap.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check", help="should this run deploy?")
     check.add_argument("--force", action="store_true", help="deploy even if already deployed")
+    check.add_argument("--bucket-hours", type=int, help="session days: redeploy every N hours")
     mark = sub.add_parser("mark", help="record a successful deploy")
     mark.add_argument("--url", required=True, help="the deployment URL Vercel printed")
     mark.add_argument("--fingerprint", help="the value check printed (default: recompute)")
@@ -109,7 +121,7 @@ def main(argv: list[str] | None = None, *, store: Store | None = None) -> int:
         return EXIT_NOT_CONFIGURED
 
     if args.command == "check":
-        fp = current_fingerprint()
+        fp = current_fingerprint(bucket_hours=args.bucket_hours)
         seen = already_deployed(store, fp)
         deploy = args.force or not seen
         reason = "forced" if args.force else "already_deployed" if seen else "inputs_changed"

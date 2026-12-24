@@ -213,3 +213,15 @@ def test_eastern_date_follows_daylight_time():
     winter = dt.datetime(2027, 1, 13, 4, 30, tzinfo=dt.UTC)  # 23:30 EST on Jan 12
     assert eastern_date(summer) == dt.date(2027, 7, 1)
     assert eastern_date(winter) == dt.date(2027, 1, 12)
+
+
+def test_on_session_days_the_heartbeat_forces_a_redeploy_every_few_hours():
+    """Same commit, data and day: without a heartbeat one fingerprint all day; with a 4-hour
+    heartbeat a new one at 4 AM, 8 AM, ... Eastern, so the site's "Updated" stays honest."""
+    from model.deploy_gate import fingerprint
+
+    day = dt.date(2027, 1, 20)
+    archive = {"lis/20271/Bills/x.csv": "a" * 64}
+    assert fingerprint("c", archive, day) == fingerprint("c", archive, day)
+    assert fingerprint("c", archive, day, 2) != fingerprint("c", archive, day, 3)
+    assert fingerprint("c", archive, day, None) != fingerprint("c", archive, day, 0)
