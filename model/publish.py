@@ -42,7 +42,7 @@ import jsonschema
 import yaml
 
 from ingest.build_warehouse import DB_PATH
-from model import reconcile
+from model import reconcile, scorecard
 from model import web_contract as wc
 from model.baselines import training_years
 
@@ -811,6 +811,8 @@ def build_payloads(
             con, session_code, now, {p: sorted(v, key=by_chance) for p, v in sponsored.items()}
         )
     )
+    # Accuracy numbers, copied from the committed reports (model/scorecard.py).
+    payloads["scorecard.json"] = scorecard.build(now)
     payloads["home.json"] = wc.Home(
         schema_version=wc.SCHEMA_VERSION,
         generated_at_utc=now,
@@ -915,6 +917,7 @@ def schema_name(rel_path: str) -> str:
         "home.json": "home",
         "committees.json": "committees",
         "legislators.json": "legislators",
+        "scorecard.json": "scorecard",
     }
     if rel_path in fixed:
         return fixed[rel_path]

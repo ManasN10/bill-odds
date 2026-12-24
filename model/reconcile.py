@@ -15,6 +15,8 @@ written, and compare it with its sources before the tree is published:
    match the index, the CSV and its recorded hash. In the warehouse, per session: enacted +
    failed + incorporated + continued + open = the in-scope bills.
 
+4. **Scorecard.** `scorecard.json` equals the scorecard rebuilt from `reports/`.
+
 Any difference raises ReconciliationError. `model.publish.write_tree` runs this on the staged
 tree before swapping it in, so a mismatch stops the publish and the last good data stays live
 (invariant 9).
@@ -204,10 +206,24 @@ def totals_differences(tree: Path, con: duckdb.DuckDBPyConnection) -> list[str]:
     return out
 
 
+# ---------------------------------------------------------------- 4. scorecard
+def scorecard_differences(tree: Path) -> list[str]:
+    """The published scorecard equals one rebuilt from the committed reports, field for field."""
+    from model import scorecard  # here, not at the top: scorecard is only needed for this check
+
+    site = wc.Scorecard.model_validate_json((tree / "scorecard.json").read_text())
+    fresh = scorecard.build(site.generated_at_utc)
+    if site == fresh:
+        return []
+    a, b = site.model_dump(mode="json"), fresh.model_dump(mode="json")
+    return [f"scorecard {k}: differs from reports/" for k in ("test", "backtest") if a[k] != b[k]]
+
+
 def check(tree: Path, con: duckdb.DuckDBPyConnection, snapshot: dict[str, str]) -> None:
     """Every check; raises ReconciliationError listing the differences, if any."""
     found = (committee_differences(tree, con) + legislator_differences(tree, con)
-             + forecast_differences(tree, snapshot) + totals_differences(tree, con))  # fmt: skip
+             + forecast_differences(tree, snapshot) + totals_differences(tree, con)
+             + scorecard_differences(tree))  # fmt: skip
     if found:
         shown = "\n  ".join(found[:MAX_SHOWN])
         more = f"\n  ... and {len(found) - MAX_SHOWN} more" if len(found) > MAX_SHOWN else ""

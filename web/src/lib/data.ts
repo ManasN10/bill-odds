@@ -8,7 +8,7 @@ import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
 import type { z } from "zod";
-import { billDetail, billIndex, committeeDetail, committees, home, legislators, memberDetail, meta, status } from "./contract";
+import { billDetail, billIndex, committeeDetail, committees, home, legislators, memberDetail, meta, scorecard, status } from "./contract";
 
 const DATA_DIR = path.join(process.cwd(), "public", "data");
 
@@ -36,6 +36,7 @@ export const getStatus = cache(() => load("status.json", status));
 export const getHome = cache(() => load("home.json", home));
 export const getCommittees = cache(() => load("committees.json", committees));
 export const getLegislators = cache(() => load("legislators.json", legislators));
+export const getScorecard = cache(() => load("scorecard.json", scorecard));
 // The bill number comes from the URL, so it is checked against the contract's pattern before it
 // becomes part of a file path (no "../" tricks). Unknown bills return null, and the page 404s.
 const BILL_NUMBER = /^(HB|SB)[1-9][0-9]*$/;

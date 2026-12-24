@@ -131,7 +131,10 @@ def examples() -> dict[str, wc.Contract]:
         district="HD-001",
         n_bills_now=2, comparison=member_season,
     )  # fmt: skip
+    from model import scorecard
+
     return {
+        "scorecard": scorecard.build(now),
         "committees": wc.Committees(
             schema_version=v,
             generated_at_utc=now,

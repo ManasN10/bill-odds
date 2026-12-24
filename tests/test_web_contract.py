@@ -30,6 +30,7 @@ EXAMPLE_SCHEMA = {
     "committee": "committee",
     "legislators": "legislators",
     "legislator": "legislator",
+    "scorecard": "scorecard",
     "meta": "meta",
     "status": "status",
 }

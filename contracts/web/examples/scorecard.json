@@ -1,0 +1,1672 @@
+{
+  "schema_version": 2,
+  "generated_at_utc": "2027-01-12T15:00:00Z",
+  "test": {
+    "session_year": 2026,
+    "run_utc": "2026-12-22T16:04:11Z",
+    "commit": "ba19d8d",
+    "train_years": [
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "checkpoints": [
+      {
+        "checkpoint": "at_filing",
+        "n_bills": 2362,
+        "n_clusters": 1951,
+        "base_rate": 0.4758679085520745,
+        "brier": {
+          "lo": 0.21087805832338669,
+          "hi": 0.22327181465718327,
+          "value": 0.2167150395636405
+        },
+        "brier_b1": 0.2549181019870159,
+        "brier_b2": 0.2584133358382796,
+        "brier_b3": 0.23422041516264108,
+        "brier_minus_b3": {
+          "lo": -0.021960999621737698,
+          "hi": -0.01347927415840482
+        },
+        "log_loss": 0.621302651878015,
+        "log_loss_b3": 0.6610056020519185,
+        "log_loss_minus_b3": {
+          "lo": -0.049664849240924965,
+          "hi": -0.03040367728550736
+        },
+        "auc": 0.7013266863670597,
+        "auc_b3": 0.6210176412420446,
+        "ece": {
+          "lo": 0.02390061363914803,
+          "hi": 0.0565099751023267,
+          "value": 0.03326954856258875
+        },
+        "verdict": "beats B3",
+        "reliability": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "n": 53,
+            "mean_p": 0.06420683884450679,
+            "observed": 0.05660377358490566,
+            "wilson_lo": 0.019436661333595673,
+            "wilson_hi": 0.15370208413471226
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "n": 205,
+            "mean_p": 0.15611759977079342,
+            "observed": 0.13170731707317074,
+            "wilson_lo": 0.09211951992477109,
+            "wilson_hi": 0.18484396802985326
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.3,
+            "n": 146,
+            "mean_p": 0.23958303535151387,
+            "observed": 0.2945205479452055,
+            "wilson_lo": 0.226613783054483,
+            "wilson_hi": 0.3729629933066453
+          },
+          {
+            "lo": 0.3,
+            "hi": 0.4,
+            "n": 244,
+            "mean_p": 0.3574472124214563,
+            "observed": 0.27459016393442626,
+            "wilson_lo": 0.22240997444061944,
+            "wilson_hi": 0.3337579060402462
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "n": 348,
+            "mean_p": 0.4483971721168288,
+            "observed": 0.3936781609195402,
+            "wilson_lo": 0.3437756721294083,
+            "wilson_hi": 0.44590232592321455
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6,
+            "n": 657,
+            "mean_p": 0.5601445926742153,
+            "observed": 0.5966514459665144,
+            "wilson_lo": 0.5586829431348286,
+            "wilson_hi": 0.6334962827493822
+          },
+          {
+            "lo": 0.6,
+            "hi": 0.7,
+            "n": 679,
+            "mean_p": 0.6402752113294938,
+            "observed": 0.6406480117820325,
+            "wilson_lo": 0.6038600542010342,
+            "wilson_hi": 0.6758534832764891
+          },
+          {
+            "lo": 0.7,
+            "hi": 0.8,
+            "n": 30,
+            "mean_p": 0.721908553552606,
+            "observed": 0.6666666666666666,
+            "wilson_lo": 0.4878005150467802,
+            "wilson_hi": 0.8076950200327357
+          }
+        ]
+      },
+      {
+        "checkpoint": "launch",
+        "n_bills": 1533,
+        "n_clusters": 1311,
+        "base_rate": 0.5159817351598174,
+        "brier": {
+          "lo": 0.21106444964430685,
+          "hi": 0.224519364354217,
+          "value": 0.2177675716353929
+        },
+        "brier_b1": 0.2628042537666035,
+        "brier_b2": 0.2662881910082675,
+        "brier_b3": 0.23333205540534319,
+        "brier_minus_b3": {
+          "lo": -0.020526779409079186,
+          "hi": -0.010575981993872233
+        },
+        "log_loss": 0.6239199079867271,
+        "log_loss_b3": 0.6592215824437327,
+        "log_loss_minus_b3": {
+          "lo": -0.04643052482812687,
+          "hi": -0.023789581403437596
+        },
+        "auc": 0.6917307580905129,
+        "auc_b3": 0.61649333301529,
+        "ece": {
+          "lo": 0.024203356397261455,
+          "hi": 0.06448626675236331,
+          "value": 0.036522626740575874
+        },
+        "verdict": "beats B3",
+        "reliability": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "n": 33,
+            "mean_p": 0.06363365771717394,
+            "observed": 0.06060606060606061,
+            "wilson_lo": 0.016780882935808303,
+            "wilson_hi": 0.1960624495326847
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "n": 126,
+            "mean_p": 0.15751876665032113,
+            "observed": 0.15079365079365079,
+            "wilson_lo": 0.09871250005653451,
+            "wilson_hi": 0.22353787545371298
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.3,
+            "n": 88,
+            "mean_p": 0.24328680740276754,
+            "observed": 0.2727272727272727,
+            "wilson_lo": 0.19065479843862293,
+            "wilson_hi": 0.3738120503328069
+          },
+          {
+            "lo": 0.3,
+            "hi": 0.4,
+            "n": 145,
+            "mean_p": 0.35898461053447844,
+            "observed": 0.32413793103448274,
+            "wilson_lo": 0.25334643899844167,
+            "wilson_hi": 0.4040070941950653
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "n": 209,
+            "mean_p": 0.45309388377716564,
+            "observed": 0.4688995215311005,
+            "wilson_lo": 0.40241629268340917,
+            "wilson_hi": 0.5365053813723478
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6,
+            "n": 464,
+            "mean_p": 0.5588390357359442,
+            "observed": 0.6228448275862069,
+            "wilson_lo": 0.5779059414815948,
+            "wilson_hi": 0.6657663492824542
+          },
+          {
+            "lo": 0.6,
+            "hi": 0.7,
+            "n": 448,
+            "mean_p": 0.6380833827068374,
+            "observed": 0.6674107142857143,
+            "wilson_lo": 0.6225225190493227,
+            "wilson_hi": 0.7094523297646431
+          },
+          {
+            "lo": 0.7,
+            "hi": 0.8,
+            "n": 20,
+            "mean_p": 0.7128835879104336,
+            "observed": 0.65,
+            "wilson_lo": 0.4328542750684442,
+            "wilson_hi": 0.818808176876017
+          }
+        ]
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "n_bills": 1807,
+        "n_clusters": 1504,
+        "base_rate": 0.616491422246818,
+        "brier": {
+          "lo": 0.10241972998987935,
+          "hi": 0.12519463220456267,
+          "value": 0.11358090009428866
+        },
+        "brier_b1": 0.28256389064786624,
+        "brier_b2": 0.1303525798950366,
+        "brier_b3": 0.13151642099622896,
+        "brier_minus_b3": {
+          "lo": -0.024323961210761837,
+          "hi": -0.0118742576197252
+        },
+        "log_loss": 0.36316663770575314,
+        "log_loss_b3": 0.40886335181226086,
+        "log_loss_minus_b3": {
+          "lo": -0.06315637031866043,
+          "hi": -0.02783634753292179
+        },
+        "auc": 0.8681188649770337,
+        "auc_b3": 0.8339039277100319,
+        "ece": {
+          "lo": 0.03412634842821885,
+          "hi": 0.06419065201083313,
+          "value": 0.04728265239601869
+        },
+        "verdict": "beats B3",
+        "reliability": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "n": 435,
+            "mean_p": 0.008572100915797009,
+            "observed": 0.0,
+            "wilson_lo": 0.0,
+            "wilson_hi": 0.008753637113249804
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "n": 3,
+            "mean_p": 0.15861548844400622,
+            "observed": 0.0,
+            "wilson_lo": 0.0,
+            "wilson_hi": 0.5614970356393196
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.3,
+            "n": 1,
+            "mean_p": 0.2607977414227252,
+            "observed": 0.0,
+            "wilson_lo": 0.0,
+            "wilson_hi": 0.7934506882081973
+          },
+          {
+            "lo": 0.3,
+            "hi": 0.4,
+            "n": 1,
+            "mean_p": 0.3844557565431765,
+            "observed": 0.0,
+            "wilson_lo": 0.0,
+            "wilson_hi": 0.7934506882081973
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "n": 3,
+            "mean_p": 0.45998389175828397,
+            "observed": 0.6666666666666666,
+            "wilson_lo": 0.2076595988078242,
+            "wilson_hi": 0.9385080559790691
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6,
+            "n": 18,
+            "mean_p": 0.5669967574913841,
+            "observed": 0.8333333333333334,
+            "wilson_lo": 0.6077796169796655,
+            "wilson_hi": 0.9416342323981449
+          },
+          {
+            "lo": 0.6,
+            "hi": 0.7,
+            "n": 44,
+            "mean_p": 0.661633535766079,
+            "observed": 0.6818181818181818,
+            "wilson_lo": 0.5344310381914017,
+            "wilson_hi": 0.8000069236546012
+          },
+          {
+            "lo": 0.7,
+            "hi": 0.8,
+            "n": 159,
+            "mean_p": 0.758009420760594,
+            "observed": 0.710691823899371,
+            "wilson_lo": 0.6358999711740386,
+            "wilson_hi": 0.7755431616760541
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "n": 584,
+            "mean_p": 0.86176763429108,
+            "observed": 0.7773972602739726,
+            "wilson_lo": 0.7419073992155926,
+            "wilson_hi": 0.8092616194116321
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "n": 559,
+            "mean_p": 0.9257455484344154,
+            "observed": 0.8944543828264758,
+            "wilson_lo": 0.8662361564172057,
+            "wilson_hi": 0.9172882145069473
+          }
+        ]
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "n_bills": 1170,
+        "n_clusters": 893,
+        "base_rate": 0.9521367521367521,
+        "brier": {
+          "lo": 0.02994093812635161,
+          "hi": 0.05384574585461052,
+          "value": 0.041480073468569856
+        },
+        "brier_b1": 0.348549867042121,
+        "brier_b2": 0.04956812333167739,
+        "brier_b3": 0.046651335824641794,
+        "brier_minus_b3": {
+          "lo": -0.006613822949481283,
+          "hi": -0.0037337801458236066
+        },
+        "log_loss": 0.15941378049526042,
+        "log_loss_b3": 0.19730673723605735,
+        "log_loss_minus_b3": {
+          "lo": -0.051274876896543864,
+          "hi": -0.025870510924300382
+        },
+        "auc": 0.8451846627340344,
+        "auc_b3": 0.6966289433187997,
+        "ece": {
+          "lo": 0.008814001201344226,
+          "hi": 0.031638839862032024,
+          "value": 0.017053437492628745
+        },
+        "verdict": "beats B3",
+        "reliability": [
+          {
+            "lo": 0.7,
+            "hi": 0.8,
+            "n": 4,
+            "mean_p": 0.7727271412185981,
+            "observed": 0.25,
+            "wilson_lo": 0.04558726029536886,
+            "wilson_hi": 0.6993581599030918
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "n": 84,
+            "mean_p": 0.8775075613780313,
+            "observed": 0.7023809523809523,
+            "wilson_lo": 0.5975091486436803,
+            "wilson_hi": 0.7895518181595427
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "n": 1082,
+            "mean_p": 0.9770341757354405,
+            "observed": 0.9741219963031423,
+            "wilson_lo": 0.9628532705262457,
+            "wilson_hi": 0.9820360515825742
+          }
+        ]
+      }
+    ],
+    "party": [
+      {
+        "checkpoint": "at_filing",
+        "party": "D",
+        "n_bills": 1645,
+        "observed": 0.5623100303951368,
+        "gap": 0.0017983105827689139,
+        "gap_b3": -0.008633825791476313
+      },
+      {
+        "checkpoint": "at_filing",
+        "party": "R",
+        "n_bills": 717,
+        "observed": 0.2775453277545328,
+        "gap": 0.015490140694830401,
+        "gap_b3": 0.079610659056773
+      },
+      {
+        "checkpoint": "launch",
+        "party": "D",
+        "n_bills": 1145,
+        "observed": 0.5938864628820961,
+        "gap": -0.03519614086616407,
+        "gap_b3": -0.03148501042735252
+      },
+      {
+        "checkpoint": "launch",
+        "party": "R",
+        "n_bills": 388,
+        "observed": 0.2860824742268041,
+        "gap": -0.0030262224868932153,
+        "gap_b3": 0.05470033408338698
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "party": "D",
+        "n_bills": 1331,
+        "observed": 0.6874530428249437,
+        "gap": 0.04132149984813238,
+        "gap_b3": 0.0476366850805745
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "party": "R",
+        "n_bills": 476,
+        "observed": 0.4180672268907563,
+        "gap": 0.03747137468360495,
+        "gap_b3": 0.0005081094180752754
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "party": "D",
+        "n_bills": 967,
+        "observed": 0.9462254395036195,
+        "gap": 0.021329479009932983,
+        "gap_b3": -0.00219353165003211
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "party": "R",
+        "n_bills": 203,
+        "observed": 0.9802955665024631,
+        "gap": -0.003315686385367167,
+        "gap_b3": -0.055250475036814684
+      }
+    ]
+  },
+  "backtest": {
+    "folds_from": 2019,
+    "folds_to": 2025,
+    "mean": [
+      {
+        "checkpoint": "at_filing",
+        "model": "staged",
+        "n_bills": 14120,
+        "brier": {
+          "lo": 0.2234,
+          "hi": 0.2284,
+          "value": 0.2258
+        },
+        "log_loss": {
+          "lo": 0.6364,
+          "hi": 0.6475,
+          "value": 0.6417
+        },
+        "auc": {
+          "lo": 0.639,
+          "hi": 0.659,
+          "value": 0.649
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.051,
+          "hi": 0.07,
+          "value": 0.061
+        }
+      },
+      {
+        "checkpoint": "at_filing",
+        "model": "direct_lr",
+        "n_bills": 14120,
+        "brier": {
+          "lo": 0.2331,
+          "hi": 0.2401,
+          "value": 0.2366
+        },
+        "log_loss": {
+          "lo": 0.6645,
+          "hi": 0.6829,
+          "value": 0.6733
+        },
+        "auc": {
+          "lo": 0.609,
+          "hi": 0.629,
+          "value": 0.619
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.0,
+          "hi": 0.03,
+          "value": 0.016
+        }
+      },
+      {
+        "checkpoint": "at_filing",
+        "model": "B1",
+        "n_bills": 14120,
+        "brier": {
+          "lo": 0.2445,
+          "hi": 0.2483,
+          "value": 0.2464
+        },
+        "log_loss": {
+          "lo": 0.6823,
+          "hi": 0.6898,
+          "value": 0.686
+        },
+        "auc": {
+          "lo": 0.5,
+          "hi": 0.5,
+          "value": 0.5
+        },
+        "brier_skill_vs_b3": {
+          "lo": -0.032,
+          "hi": -0.019,
+          "value": -0.025
+        }
+      },
+      {
+        "checkpoint": "at_filing",
+        "model": "B2",
+        "n_bills": 14120,
+        "brier": {
+          "lo": 0.2447,
+          "hi": 0.248,
+          "value": 0.2464
+        },
+        "log_loss": {
+          "lo": 0.6827,
+          "hi": 0.6895,
+          "value": 0.6861
+        },
+        "auc": {
+          "lo": 0.5,
+          "hi": 0.5,
+          "value": 0.5
+        },
+        "brier_skill_vs_b3": {
+          "lo": -0.033,
+          "hi": -0.018,
+          "value": -0.025
+        }
+      },
+      {
+        "checkpoint": "at_filing",
+        "model": "B3",
+        "n_bills": 14120,
+        "brier": {
+          "lo": 0.238,
+          "hi": 0.2427,
+          "value": 0.2404
+        },
+        "log_loss": {
+          "lo": 0.6691,
+          "hi": 0.6791,
+          "value": 0.6742
+        },
+        "auc": {
+          "lo": 0.559,
+          "hi": 0.577,
+          "value": 0.568
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.0,
+          "hi": 0.0,
+          "value": 0.0
+        }
+      },
+      {
+        "checkpoint": "launch",
+        "model": "staged",
+        "n_bills": 9383,
+        "brier": {
+          "lo": 0.2229,
+          "hi": 0.2293,
+          "value": 0.2262
+        },
+        "log_loss": {
+          "lo": 0.6358,
+          "hi": 0.65,
+          "value": 0.6431
+        },
+        "auc": {
+          "lo": 0.639,
+          "hi": 0.663,
+          "value": 0.651
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.058,
+          "hi": 0.08,
+          "value": 0.069
+        }
+      },
+      {
+        "checkpoint": "launch",
+        "model": "direct_lr",
+        "n_bills": 9383,
+        "brier": {
+          "lo": 0.2283,
+          "hi": 0.2371,
+          "value": 0.2328
+        },
+        "log_loss": {
+          "lo": 0.6505,
+          "hi": 0.6706,
+          "value": 0.6606
+        },
+        "auc": {
+          "lo": 0.624,
+          "hi": 0.647,
+          "value": 0.635
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.026,
+          "hi": 0.057,
+          "value": 0.041
+        }
+      },
+      {
+        "checkpoint": "launch",
+        "model": "B1",
+        "n_bills": 9383,
+        "brier": {
+          "lo": 0.2461,
+          "hi": 0.2508,
+          "value": 0.2485
+        },
+        "log_loss": {
+          "lo": 0.6854,
+          "hi": 0.6949,
+          "value": 0.6902
+        },
+        "auc": {
+          "lo": 0.5,
+          "hi": 0.5,
+          "value": 0.5
+        },
+        "brier_skill_vs_b3": {
+          "lo": -0.031,
+          "hi": -0.015,
+          "value": -0.023
+        }
+      },
+      {
+        "checkpoint": "launch",
+        "model": "B2",
+        "n_bills": 9383,
+        "brier": {
+          "lo": 0.2459,
+          "hi": 0.2499,
+          "value": 0.2479
+        },
+        "log_loss": {
+          "lo": 0.6851,
+          "hi": 0.6932,
+          "value": 0.6891
+        },
+        "auc": {
+          "lo": 0.5,
+          "hi": 0.5,
+          "value": 0.5
+        },
+        "brier_skill_vs_b3": {
+          "lo": -0.03,
+          "hi": -0.011,
+          "value": -0.021
+        }
+      },
+      {
+        "checkpoint": "launch",
+        "model": "B3",
+        "n_bills": 9383,
+        "brier": {
+          "lo": 0.2401,
+          "hi": 0.246,
+          "value": 0.243
+        },
+        "log_loss": {
+          "lo": 0.6735,
+          "hi": 0.6859,
+          "value": 0.6796
+        },
+        "auc": {
+          "lo": 0.548,
+          "hi": 0.569,
+          "value": 0.558
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.0,
+          "hi": 0.0,
+          "value": 0.0
+        }
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "model": "staged",
+        "n_bills": 11250,
+        "brier": {
+          "lo": 0.0906,
+          "hi": 0.099,
+          "value": 0.0948
+        },
+        "log_loss": {
+          "lo": 0.2949,
+          "hi": 0.3176,
+          "value": 0.3063
+        },
+        "auc": {
+          "lo": 0.922,
+          "hi": 0.934,
+          "value": 0.928
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.244,
+          "hi": 0.284,
+          "value": 0.264
+        }
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "model": "direct_lr",
+        "n_bills": 11250,
+        "brier": {
+          "lo": 0.1093,
+          "hi": 0.1185,
+          "value": 0.1142
+        },
+        "log_loss": {
+          "lo": 0.3559,
+          "hi": 0.3823,
+          "value": 0.3701
+        },
+        "auc": {
+          "lo": 0.904,
+          "hi": 0.917,
+          "value": 0.91
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.081,
+          "hi": 0.133,
+          "value": 0.107
+        }
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "model": "B1",
+        "n_bills": 11250,
+        "brier": {
+          "lo": 0.2653,
+          "hi": 0.2693,
+          "value": 0.2674
+        },
+        "log_loss": {
+          "lo": 0.7246,
+          "hi": 0.7327,
+          "value": 0.7287
+        },
+        "auc": {
+          "lo": 0.5,
+          "hi": 0.5,
+          "value": 0.5
+        },
+        "brier_skill_vs_b3": {
+          "lo": -1.206,
+          "hi": -1.026,
+          "value": -1.105
+        }
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "model": "B2",
+        "n_bills": 11250,
+        "brier": {
+          "lo": 0.1309,
+          "hi": 0.1394,
+          "value": 0.1351
+        },
+        "log_loss": {
+          "lo": 0.395,
+          "hi": 0.4164,
+          "value": 0.4054
+        },
+        "auc": {
+          "lo": 0.839,
+          "hi": 0.853,
+          "value": 0.846
+        },
+        "brier_skill_vs_b3": {
+          "lo": -0.024,
+          "hi": -0.014,
+          "value": -0.019
+        }
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "model": "B3",
+        "n_bills": 11250,
+        "brier": {
+          "lo": 0.1283,
+          "hi": 0.1366,
+          "value": 0.1324
+        },
+        "log_loss": {
+          "lo": 0.3864,
+          "hi": 0.4071,
+          "value": 0.3967
+        },
+        "auc": {
+          "lo": 0.848,
+          "hi": 0.863,
+          "value": 0.856
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.0,
+          "hi": 0.0,
+          "value": 0.0
+        }
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "model": "staged",
+        "n_bills": 6062,
+        "brier": {
+          "lo": 0.0478,
+          "hi": 0.0567,
+          "value": 0.0521
+        },
+        "log_loss": {
+          "lo": 0.1684,
+          "hi": 0.197,
+          "value": 0.1821
+        },
+        "auc": {
+          "lo": 0.876,
+          "hi": 0.913,
+          "value": 0.895
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.174,
+          "hi": 0.271,
+          "value": 0.225
+        }
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "model": "direct_lr",
+        "n_bills": 6062,
+        "brier": {
+          "lo": 0.0635,
+          "hi": 0.0743,
+          "value": 0.0688
+        },
+        "log_loss": {
+          "lo": 0.2169,
+          "hi": 0.2526,
+          "value": 0.2345
+        },
+        "auc": {
+          "lo": 0.864,
+          "hi": 0.901,
+          "value": 0.883
+        },
+        "brier_skill_vs_b3": {
+          "lo": -0.357,
+          "hi": -0.053,
+          "value": -0.177
+        }
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "model": "B1",
+        "n_bills": 6062,
+        "brier": {
+          "lo": 0.3403,
+          "hi": 0.3435,
+          "value": 0.3419
+        },
+        "log_loss": {
+          "lo": 0.8768,
+          "hi": 0.8832,
+          "value": 0.88
+        },
+        "auc": {
+          "lo": 0.5,
+          "hi": 0.5,
+          "value": 0.5
+        },
+        "brier_skill_vs_b3": {
+          "lo": -5.791,
+          "hi": -4.496,
+          "value": -5.021
+        }
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "model": "B2",
+        "n_bills": 6062,
+        "brier": {
+          "lo": 0.0852,
+          "hi": 0.0979,
+          "value": 0.0916
+        },
+        "log_loss": {
+          "lo": 0.3123,
+          "hi": 0.3519,
+          "value": 0.3323
+        },
+        "auc": {
+          "lo": 0.699,
+          "hi": 0.741,
+          "value": 0.721
+        },
+        "brier_skill_vs_b3": {
+          "lo": -0.04,
+          "hi": -0.017,
+          "value": -0.028
+        }
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "model": "B3",
+        "n_bills": 6062,
+        "brier": {
+          "lo": 0.0815,
+          "hi": 0.0935,
+          "value": 0.0875
+        },
+        "log_loss": {
+          "lo": 0.2765,
+          "hi": 0.3114,
+          "value": 0.2935
+        },
+        "auc": {
+          "lo": 0.759,
+          "hi": 0.795,
+          "value": 0.777
+        },
+        "brier_skill_vs_b3": {
+          "lo": 0.0,
+          "hi": 0.0,
+          "value": 0.0
+        }
+      }
+    ],
+    "b3_differences": [
+      {
+        "checkpoint": "at_filing",
+        "brier": {
+          "lo": -0.017,
+          "hi": -0.0123,
+          "value": -0.0146
+        },
+        "log_loss": {
+          "lo": -0.0379,
+          "hi": -0.0274,
+          "value": -0.0325
+        }
+      },
+      {
+        "checkpoint": "launch",
+        "brier": {
+          "lo": -0.0195,
+          "hi": -0.0141,
+          "value": -0.0167
+        },
+        "log_loss": {
+          "lo": -0.0426,
+          "hi": -0.0309,
+          "value": -0.0364
+        }
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "brier": {
+          "lo": -0.0404,
+          "hi": -0.0347,
+          "value": -0.0376
+        },
+        "log_loss": {
+          "lo": -0.0976,
+          "hi": -0.0829,
+          "value": -0.0904
+        }
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "brier": {
+          "lo": -0.0404,
+          "hi": -0.0306,
+          "value": -0.0354
+        },
+        "log_loss": {
+          "lo": -0.1261,
+          "hi": -0.0977,
+          "value": -0.1114
+        }
+      }
+    ],
+    "folds": [
+      {
+        "checkpoint": "at_filing",
+        "fold": 2019,
+        "labels": "LegiScan",
+        "n_bills": 1998,
+        "base_rate": 0.424,
+        "brier": 0.223,
+        "brier_b3": 0.2422
+      },
+      {
+        "checkpoint": "at_filing",
+        "fold": 2020,
+        "labels": "LegiScan",
+        "n_bills": 2826,
+        "base_rate": 0.455,
+        "brier": 0.256,
+        "brier_b3": 0.2535
+      },
+      {
+        "checkpoint": "at_filing",
+        "fold": 2021,
+        "labels": "LegiScan",
+        "n_bills": 983,
+        "base_rate": 0.569,
+        "brier": 0.2144,
+        "brier_b3": 0.2417
+      },
+      {
+        "checkpoint": "at_filing",
+        "fold": 2022,
+        "labels": "LegiScan",
+        "n_bills": 2137,
+        "base_rate": 0.387,
+        "brier": 0.226,
+        "brier_b3": 0.243
+      },
+      {
+        "checkpoint": "at_filing",
+        "fold": 2023,
+        "labels": "LIS",
+        "n_bills": 1904,
+        "base_rate": 0.425,
+        "brier": 0.2228,
+        "brier_b3": 0.2469
+      },
+      {
+        "checkpoint": "at_filing",
+        "fold": 2024,
+        "labels": "LIS",
+        "n_bills": 2280,
+        "base_rate": 0.37,
+        "brier": 0.2241,
+        "brier_b3": 0.2322
+      },
+      {
+        "checkpoint": "at_filing",
+        "fold": 2025,
+        "labels": "LIS",
+        "n_bills": 1992,
+        "base_rate": 0.361,
+        "brier": 0.2145,
+        "brier_b3": 0.2235
+      },
+      {
+        "checkpoint": "launch",
+        "fold": 2019,
+        "labels": "LegiScan",
+        "n_bills": 1387,
+        "base_rate": 0.427,
+        "brier": 0.2216,
+        "brier_b3": 0.242
+      },
+      {
+        "checkpoint": "launch",
+        "fold": 2020,
+        "labels": "LegiScan",
+        "n_bills": 1962,
+        "base_rate": 0.451,
+        "brier": 0.2554,
+        "brier_b3": 0.2517
+      },
+      {
+        "checkpoint": "launch",
+        "fold": 2021,
+        "labels": "LegiScan",
+        "n_bills": 713,
+        "base_rate": 0.599,
+        "brier": 0.2112,
+        "brier_b3": 0.2438
+      },
+      {
+        "checkpoint": "launch",
+        "fold": 2022,
+        "labels": "LegiScan",
+        "n_bills": 1284,
+        "base_rate": 0.407,
+        "brier": 0.2287,
+        "brier_b3": 0.2476
+      },
+      {
+        "checkpoint": "launch",
+        "fold": 2023,
+        "labels": "LIS",
+        "n_bills": 1350,
+        "base_rate": 0.424,
+        "brier": 0.2165,
+        "brier_b3": 0.2484
+      },
+      {
+        "checkpoint": "launch",
+        "fold": 2024,
+        "labels": "LIS",
+        "n_bills": 1523,
+        "base_rate": 0.372,
+        "brier": 0.2266,
+        "brier_b3": 0.2339
+      },
+      {
+        "checkpoint": "launch",
+        "fold": 2025,
+        "labels": "LIS",
+        "n_bills": 1164,
+        "base_rate": 0.388,
+        "brier": 0.2236,
+        "brier_b3": 0.2332
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "fold": 2019,
+        "labels": "LegiScan",
+        "n_bills": 1668,
+        "base_rate": 0.507,
+        "brier": 0.0818,
+        "brier_b3": 0.1155
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "fold": 2020,
+        "labels": "LegiScan",
+        "n_bills": 1975,
+        "base_rate": 0.65,
+        "brier": 0.1056,
+        "brier_b3": 0.1115
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "fold": 2021,
+        "labels": "LegiScan",
+        "n_bills": 867,
+        "base_rate": 0.644,
+        "brier": 0.0907,
+        "brier_b3": 0.0992
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "fold": 2022,
+        "labels": "LegiScan",
+        "n_bills": 1686,
+        "base_rate": 0.489,
+        "brier": 0.0912,
+        "brier_b3": 0.1311
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "fold": 2023,
+        "labels": "LIS",
+        "n_bills": 1617,
+        "base_rate": 0.501,
+        "brier": 0.0954,
+        "brier_b3": 0.1451
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "fold": 2024,
+        "labels": "LIS",
+        "n_bills": 1703,
+        "base_rate": 0.495,
+        "brier": 0.0986,
+        "brier_b3": 0.1646
+      },
+      {
+        "checkpoint": "crossover_eve",
+        "fold": 2025,
+        "labels": "LIS",
+        "n_bills": 1734,
+        "base_rate": 0.415,
+        "brier": 0.1006,
+        "brier_b3": 0.1599
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "fold": 2019,
+        "labels": "LegiScan",
+        "n_bills": 757,
+        "base_rate": 0.923,
+        "brier": 0.0473,
+        "brier_b3": 0.0647
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "fold": 2020,
+        "labels": "LegiScan",
+        "n_bills": 1116,
+        "base_rate": 0.975,
+        "brier": 0.0475,
+        "brier_b3": 0.029
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "fold": 2021,
+        "labels": "LegiScan",
+        "n_bills": 575,
+        "base_rate": 0.911,
+        "brier": 0.0288,
+        "brier_b3": 0.0782
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "fold": 2022,
+        "labels": "LegiScan",
+        "n_bills": 858,
+        "base_rate": 0.93,
+        "brier": 0.061,
+        "brier_b3": 0.0597
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "fold": 2023,
+        "labels": "LIS",
+        "n_bills": 836,
+        "base_rate": 0.969,
+        "brier": 0.0274,
+        "brier_b3": 0.0351
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "fold": 2024,
+        "labels": "LIS",
+        "n_bills": 994,
+        "base_rate": 0.784,
+        "brier": 0.073,
+        "brier_b3": 0.1776
+      },
+      {
+        "checkpoint": "adjournment_eve",
+        "fold": 2025,
+        "labels": "LIS",
+        "n_bills": 926,
+        "base_rate": 0.778,
+        "brier": 0.0801,
+        "brier_b3": 0.1685
+      }
+    ],
+    "reliability": [
+      {
+        "lo": 0.0,
+        "hi": 0.1,
+        "n": 73,
+        "mean_p": 0.078,
+        "observed": 0.041,
+        "wilson_lo": 0.014,
+        "wilson_hi": 0.114,
+        "checkpoint": "at_filing"
+      },
+      {
+        "lo": 0.1,
+        "hi": 0.2,
+        "n": 965,
+        "mean_p": 0.158,
+        "observed": 0.155,
+        "wilson_lo": 0.134,
+        "wilson_hi": 0.18,
+        "checkpoint": "at_filing"
+      },
+      {
+        "lo": 0.2,
+        "hi": 0.3,
+        "n": 2294,
+        "mean_p": 0.253,
+        "observed": 0.291,
+        "wilson_lo": 0.273,
+        "wilson_hi": 0.31,
+        "checkpoint": "at_filing"
+      },
+      {
+        "lo": 0.3,
+        "hi": 0.4,
+        "n": 3096,
+        "mean_p": 0.352,
+        "observed": 0.384,
+        "wilson_lo": 0.367,
+        "wilson_hi": 0.402,
+        "checkpoint": "at_filing"
+      },
+      {
+        "lo": 0.4,
+        "hi": 0.5,
+        "n": 3497,
+        "mean_p": 0.45,
+        "observed": 0.441,
+        "wilson_lo": 0.425,
+        "wilson_hi": 0.458,
+        "checkpoint": "at_filing"
+      },
+      {
+        "lo": 0.5,
+        "hi": 0.6,
+        "n": 2584,
+        "mean_p": 0.546,
+        "observed": 0.506,
+        "wilson_lo": 0.487,
+        "wilson_hi": 0.525,
+        "checkpoint": "at_filing"
+      },
+      {
+        "lo": 0.6,
+        "hi": 0.7,
+        "n": 1349,
+        "mean_p": 0.641,
+        "observed": 0.621,
+        "wilson_lo": 0.595,
+        "wilson_hi": 0.647,
+        "checkpoint": "at_filing"
+      },
+      {
+        "lo": 0.7,
+        "hi": 0.8,
+        "n": 256,
+        "mean_p": 0.728,
+        "observed": 0.738,
+        "wilson_lo": 0.681,
+        "wilson_hi": 0.788,
+        "checkpoint": "at_filing"
+      },
+      {
+        "lo": 0.8,
+        "hi": 0.9,
+        "n": 6,
+        "mean_p": 0.845,
+        "observed": 0.5,
+        "wilson_lo": 0.188,
+        "wilson_hi": 0.812,
+        "checkpoint": "at_filing"
+      },
+      {
+        "lo": 0.0,
+        "hi": 0.1,
+        "n": 63,
+        "mean_p": 0.083,
+        "observed": 0.063,
+        "wilson_lo": 0.025,
+        "wilson_hi": 0.152,
+        "checkpoint": "launch"
+      },
+      {
+        "lo": 0.1,
+        "hi": 0.2,
+        "n": 706,
+        "mean_p": 0.156,
+        "observed": 0.188,
+        "wilson_lo": 0.161,
+        "wilson_hi": 0.219,
+        "checkpoint": "launch"
+      },
+      {
+        "lo": 0.2,
+        "hi": 0.3,
+        "n": 1663,
+        "mean_p": 0.253,
+        "observed": 0.307,
+        "wilson_lo": 0.285,
+        "wilson_hi": 0.329,
+        "checkpoint": "launch"
+      },
+      {
+        "lo": 0.3,
+        "hi": 0.4,
+        "n": 2025,
+        "mean_p": 0.351,
+        "observed": 0.391,
+        "wilson_lo": 0.37,
+        "wilson_hi": 0.413,
+        "checkpoint": "launch"
+      },
+      {
+        "lo": 0.4,
+        "hi": 0.5,
+        "n": 2277,
+        "mean_p": 0.45,
+        "observed": 0.448,
+        "wilson_lo": 0.427,
+        "wilson_hi": 0.468,
+        "checkpoint": "launch"
+      },
+      {
+        "lo": 0.5,
+        "hi": 0.6,
+        "n": 1618,
+        "mean_p": 0.546,
+        "observed": 0.543,
+        "wilson_lo": 0.518,
+        "wilson_hi": 0.567,
+        "checkpoint": "launch"
+      },
+      {
+        "lo": 0.6,
+        "hi": 0.7,
+        "n": 868,
+        "mean_p": 0.641,
+        "observed": 0.651,
+        "wilson_lo": 0.619,
+        "wilson_hi": 0.682,
+        "checkpoint": "launch"
+      },
+      {
+        "lo": 0.7,
+        "hi": 0.8,
+        "n": 163,
+        "mean_p": 0.727,
+        "observed": 0.718,
+        "wilson_lo": 0.644,
+        "wilson_hi": 0.781,
+        "checkpoint": "launch"
+      },
+      {
+        "lo": 0.0,
+        "hi": 0.1,
+        "n": 3348,
+        "mean_p": 0.012,
+        "observed": 0.0,
+        "wilson_lo": 0.0,
+        "wilson_hi": 0.002,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.1,
+        "hi": 0.2,
+        "n": 270,
+        "mean_p": 0.153,
+        "observed": 0.07,
+        "wilson_lo": 0.046,
+        "wilson_hi": 0.107,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.2,
+        "hi": 0.3,
+        "n": 255,
+        "mean_p": 0.25,
+        "observed": 0.161,
+        "wilson_lo": 0.121,
+        "wilson_hi": 0.211,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.3,
+        "hi": 0.4,
+        "n": 306,
+        "mean_p": 0.35,
+        "observed": 0.297,
+        "wilson_lo": 0.249,
+        "wilson_hi": 0.351,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.4,
+        "hi": 0.5,
+        "n": 285,
+        "mean_p": 0.449,
+        "observed": 0.453,
+        "wilson_lo": 0.396,
+        "wilson_hi": 0.511,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.5,
+        "hi": 0.6,
+        "n": 332,
+        "mean_p": 0.551,
+        "observed": 0.503,
+        "wilson_lo": 0.45,
+        "wilson_hi": 0.556,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.6,
+        "hi": 0.7,
+        "n": 429,
+        "mean_p": 0.653,
+        "observed": 0.569,
+        "wilson_lo": 0.521,
+        "wilson_hi": 0.615,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.7,
+        "hi": 0.8,
+        "n": 856,
+        "mean_p": 0.758,
+        "observed": 0.727,
+        "wilson_lo": 0.696,
+        "wilson_hi": 0.755,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.8,
+        "hi": 0.9,
+        "n": 2703,
+        "mean_p": 0.861,
+        "observed": 0.852,
+        "wilson_lo": 0.838,
+        "wilson_hi": 0.865,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.9,
+        "hi": 1.0,
+        "n": 2466,
+        "mean_p": 0.93,
+        "observed": 0.92,
+        "wilson_lo": 0.908,
+        "wilson_hi": 0.93,
+        "checkpoint": "crossover_eve"
+      },
+      {
+        "lo": 0.0,
+        "hi": 0.1,
+        "n": 15,
+        "mean_p": 0.079,
+        "observed": 0.0,
+        "wilson_lo": 0.0,
+        "wilson_hi": 0.204,
+        "checkpoint": "adjournment_eve"
+      },
+      {
+        "lo": 0.1,
+        "hi": 0.2,
+        "n": 96,
+        "mean_p": 0.168,
+        "observed": 0.031,
+        "wilson_lo": 0.011,
+        "wilson_hi": 0.088,
+        "checkpoint": "adjournment_eve"
+      },
+      {
+        "lo": 0.2,
+        "hi": 0.3,
+        "n": 166,
+        "mean_p": 0.246,
+        "observed": 0.181,
+        "wilson_lo": 0.13,
+        "wilson_hi": 0.246,
+        "checkpoint": "adjournment_eve"
+      },
+      {
+        "lo": 0.3,
+        "hi": 0.4,
+        "n": 103,
+        "mean_p": 0.346,
+        "observed": 0.495,
+        "wilson_lo": 0.401,
+        "wilson_hi": 0.59,
+        "checkpoint": "adjournment_eve"
+      },
+      {
+        "lo": 0.4,
+        "hi": 0.5,
+        "n": 84,
+        "mean_p": 0.449,
+        "observed": 0.583,
+        "wilson_lo": 0.477,
+        "wilson_hi": 0.683,
+        "checkpoint": "adjournment_eve"
+      },
+      {
+        "lo": 0.5,
+        "hi": 0.6,
+        "n": 81,
+        "mean_p": 0.55,
+        "observed": 0.432,
+        "wilson_lo": 0.33,
+        "wilson_hi": 0.541,
+        "checkpoint": "adjournment_eve"
+      },
+      {
+        "lo": 0.6,
+        "hi": 0.7,
+        "n": 110,
+        "mean_p": 0.652,
+        "observed": 0.736,
+        "wilson_lo": 0.647,
+        "wilson_hi": 0.81,
+        "checkpoint": "adjournment_eve"
+      },
+      {
+        "lo": 0.7,
+        "hi": 0.8,
+        "n": 179,
+        "mean_p": 0.753,
+        "observed": 0.793,
+        "wilson_lo": 0.728,
+        "wilson_hi": 0.846,
+        "checkpoint": "adjournment_eve"
+      },
+      {
+        "lo": 0.8,
+        "hi": 0.9,
+        "n": 549,
+        "mean_p": 0.859,
+        "observed": 0.809,
+        "wilson_lo": 0.774,
+        "wilson_hi": 0.839,
+        "checkpoint": "adjournment_eve"
+      },
+      {
+        "lo": 0.9,
+        "hi": 1.0,
+        "n": 4679,
+        "mean_p": 0.978,
+        "observed": 0.979,
+        "wilson_lo": 0.975,
+        "wilson_hi": 0.983,
+        "checkpoint": "adjournment_eve"
+      }
+    ]
+  }
+}

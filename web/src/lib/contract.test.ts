@@ -98,6 +98,7 @@ const EXAMPLES = {
   committee: CONTRACTS.committee,
   legislators: CONTRACTS.legislators,
   legislator: CONTRACTS.legislator,
+  scorecard: CONTRACTS.scorecard,
   meta: CONTRACTS.meta,
   status: CONTRACTS.status,
 } as const;

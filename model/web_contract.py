@@ -528,6 +528,120 @@ class Download(Contract):
     rows: int = Field(ge=0)
 
 
+# ---------------------------------------------------------------- scorecard
+# Accuracy numbers copied from the committed reports (model/scorecard.py), never recomputed.
+Checkpoint = Literal["at_filing", "launch", "crossover_eve", "adjournment_eve"]
+
+
+class Interval(Contract):
+    lo: float
+    hi: float
+
+
+class Estimate(Interval):
+    """A value with its 95% bootstrap interval (companion clusters, D-42)."""
+
+    value: float
+
+
+class ReliabilityBin(Contract):
+    lo: float
+    hi: float
+    n: int = Field(gt=0)
+    mean_p: Probability
+    observed: Rate
+    wilson_lo: Rate
+    wilson_hi: Rate
+
+
+class TestCheckpoint(Contract):
+    checkpoint: Checkpoint
+    n_bills: int = Field(gt=0)
+    n_clusters: int = Field(gt=0)
+    base_rate: Rate
+    brier: Estimate
+    brier_b1: float
+    brier_b2: float
+    brier_b3: float
+    brier_minus_b3: Interval
+    log_loss: float
+    log_loss_b3: float
+    log_loss_minus_b3: Interval
+    auc: float
+    auc_b3: float
+    ece: Estimate
+    verdict: Literal["beats B3", "loses to B3", "no clear difference"]
+    reliability: list[ReliabilityBin]
+
+
+class PartyGap(Contract):
+    """Calibration-in-the-large by patron party: mean forecast minus observed rate."""
+
+    checkpoint: Checkpoint
+    party: Party
+    n_bills: int = Field(gt=0)
+    observed: Rate
+    gap: float
+    gap_b3: float
+
+
+class TestResult(Contract):
+    session_year: int
+    run_utc: dt.datetime
+    commit: str = Field(pattern=r"^[0-9a-f]{7}$")
+    train_years: list[int]
+    checkpoints: list[TestCheckpoint]
+    party: list[PartyGap]
+
+
+class BacktestScore(Contract):
+    checkpoint: Checkpoint
+    model: Literal["staged", "direct_lr", "B1", "B2", "B3"]
+    n_bills: int = Field(gt=0)
+    brier: Estimate
+    log_loss: Estimate
+    auc: Estimate
+    brier_skill_vs_b3: Estimate
+
+
+class BacktestDiff(Contract):
+    """Staged minus B3, mean over folds, paired bootstrap (negative is better)."""
+
+    checkpoint: Checkpoint
+    brier: Estimate
+    log_loss: Estimate
+
+
+class FoldScore(Contract):
+    checkpoint: Checkpoint
+    fold: int
+    labels: Literal["LegiScan", "LIS"]
+    n_bills: int = Field(gt=0)
+    base_rate: Rate
+    brier: float
+    brier_b3: float
+
+
+class PooledBin(ReliabilityBin):
+    checkpoint: Checkpoint
+
+
+class Backtest(Contract):
+    folds_from: int
+    folds_to: int
+    mean: list[BacktestScore]
+    b3_differences: list[BacktestDiff]
+    folds: list[FoldScore]
+    reliability: list[PooledBin] = Field(description="Staged model, folds pooled.")
+
+
+class Scorecard(Contract):
+    schema_version: Version
+    generated_at_utc: dt.datetime
+    test: TestResult
+    backtest: Backtest
+
+
 # File name -> model, for the schema generator and the contract tests.
 SCHEMAS: dict[str, type[Contract]] = {
     "meta": Meta,
@@ -539,4 +653,5 @@ SCHEMAS: dict[str, type[Contract]] = {
     "committee": CommitteeDetail,
     "legislators": Legislators,
     "legislator": MemberDetail,
+    "scorecard": Scorecard,
 }

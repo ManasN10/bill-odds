@@ -375,6 +375,92 @@ export const memberDetail = z.strictObject({
   bills: z.array(billListItem),
 });
 
+// Scorecard: accuracy numbers copied from the committed reports (model/scorecard.py).
+const checkpoint = z.enum(["at_filing", "launch", "crossover_eve", "adjournment_eve"]);
+const interval = z.strictObject({ lo: z.number(), hi: z.number() });
+const estimate = z.strictObject({ value: z.number(), lo: z.number(), hi: z.number() });
+const reliabilityBin = z.strictObject({
+  lo: z.number(),
+  hi: z.number(),
+  n: z.int().gt(0),
+  mean_p: probability,
+  observed: rate,
+  wilson_lo: rate,
+  wilson_hi: rate,
+});
+
+export const scorecard = z.strictObject({
+  schema_version: version,
+  generated_at_utc: utcTime,
+  test: z.strictObject({
+    session_year: z.int(),
+    run_utc: utcTime,
+    commit: z.string().regex(/^[0-9a-f]{7}$/),
+    train_years: z.array(z.int()),
+    checkpoints: z.array(
+      z.strictObject({
+        checkpoint,
+        n_bills: z.int().gt(0),
+        n_clusters: z.int().gt(0),
+        base_rate: rate,
+        brier: estimate,
+        brier_b1: z.number(),
+        brier_b2: z.number(),
+        brier_b3: z.number(),
+        brier_minus_b3: interval,
+        log_loss: z.number(),
+        log_loss_b3: z.number(),
+        log_loss_minus_b3: interval,
+        auc: z.number(),
+        auc_b3: z.number(),
+        ece: estimate,
+        verdict: z.enum(["beats B3", "loses to B3", "no clear difference"]),
+        reliability: z.array(reliabilityBin),
+      }),
+    ),
+    party: z.array(
+      z.strictObject({
+        checkpoint,
+        party,
+        n_bills: z.int().gt(0),
+        observed: rate,
+        gap: z.number(),
+        gap_b3: z.number(),
+      }),
+    ),
+  }),
+  backtest: z.strictObject({
+    folds_from: z.int(),
+    folds_to: z.int(),
+    mean: z.array(
+      z.strictObject({
+        checkpoint,
+        model: z.enum(["staged", "direct_lr", "B1", "B2", "B3"]),
+        n_bills: z.int().gt(0),
+        brier: estimate,
+        log_loss: estimate,
+        auc: estimate,
+        brier_skill_vs_b3: estimate,
+      }),
+    ),
+    b3_differences: z.array(z.strictObject({ checkpoint, brier: estimate, log_loss: estimate })),
+    folds: z.array(
+      z.strictObject({
+        checkpoint,
+        fold: z.int(),
+        labels: z.enum(["LegiScan", "LIS"]),
+        n_bills: z.int().gt(0),
+        base_rate: rate,
+        brier: z.number(),
+        brier_b3: z.number(),
+      }),
+    ),
+    reliability: z.array(z.strictObject({ ...reliabilityBin.shape, checkpoint })),
+  }),
+});
+
+export type Scorecard = z.infer<typeof scorecard>;
+export type Checkpoint = z.infer<typeof checkpoint>;
 export type IndexRow = z.infer<typeof indexRow>;
 export type BillIndex = z.infer<typeof billIndex>;
 export type BillDetail = z.infer<typeof billDetail>;
@@ -399,4 +485,5 @@ export const CONTRACTS = {
   committee: committeeDetail,
   legislators,
   legislator: memberDetail,
+  scorecard,
 } as const;

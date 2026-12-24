@@ -112,3 +112,15 @@ def test_the_download_matches_the_site_row_for_row(payloads, warehouse, tmp_path
     lines = (target / meta.download.path).read_text().splitlines()
     assert lines[0].split(",")[:2] == ["bill_number", "title"]
     assert len(lines) - 1 == meta.counts.bills == meta.download.rows
+
+
+def test_a_scorecard_number_that_differs_from_the_reports_stops_the_publish(
+    payloads, warehouse, tmp_path
+):
+    card = payloads["scorecard.json"]
+    first = card.test.checkpoints[0]
+    wrong = first.model_copy(update={"auc": first.auc + 0.01})
+    test = card.test.model_copy(update={"checkpoints": [wrong, *card.test.checkpoints[1:]]})
+    broken = {**payloads, "scorecard.json": card.model_copy(update={"test": test})}
+    with pytest.raises(reconcile.ReconciliationError, match="scorecard test: differs"):
+        _publish(broken, warehouse, _live_tree(tmp_path))

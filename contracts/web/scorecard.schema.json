@@ -1,0 +1,597 @@
+{
+  "$defs": {
+    "Backtest": {
+      "additionalProperties": false,
+      "properties": {
+        "b3_differences": {
+          "items": {
+            "$ref": "#/$defs/BacktestDiff"
+          },
+          "title": "B3 Differences",
+          "type": "array"
+        },
+        "folds": {
+          "items": {
+            "$ref": "#/$defs/FoldScore"
+          },
+          "title": "Folds",
+          "type": "array"
+        },
+        "folds_from": {
+          "title": "Folds From",
+          "type": "integer"
+        },
+        "folds_to": {
+          "title": "Folds To",
+          "type": "integer"
+        },
+        "mean": {
+          "items": {
+            "$ref": "#/$defs/BacktestScore"
+          },
+          "title": "Mean",
+          "type": "array"
+        },
+        "reliability": {
+          "description": "Staged model, folds pooled.",
+          "items": {
+            "$ref": "#/$defs/PooledBin"
+          },
+          "title": "Reliability",
+          "type": "array"
+        }
+      },
+      "required": [
+        "folds_from",
+        "folds_to",
+        "mean",
+        "b3_differences",
+        "folds",
+        "reliability"
+      ],
+      "title": "Backtest",
+      "type": "object"
+    },
+    "BacktestDiff": {
+      "additionalProperties": false,
+      "description": "Staged minus B3, mean over folds, paired bootstrap (negative is better).",
+      "properties": {
+        "brier": {
+          "$ref": "#/$defs/Estimate"
+        },
+        "checkpoint": {
+          "enum": [
+            "at_filing",
+            "launch",
+            "crossover_eve",
+            "adjournment_eve"
+          ],
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "log_loss": {
+          "$ref": "#/$defs/Estimate"
+        }
+      },
+      "required": [
+        "checkpoint",
+        "brier",
+        "log_loss"
+      ],
+      "title": "BacktestDiff",
+      "type": "object"
+    },
+    "BacktestScore": {
+      "additionalProperties": false,
+      "properties": {
+        "auc": {
+          "$ref": "#/$defs/Estimate"
+        },
+        "brier": {
+          "$ref": "#/$defs/Estimate"
+        },
+        "brier_skill_vs_b3": {
+          "$ref": "#/$defs/Estimate"
+        },
+        "checkpoint": {
+          "enum": [
+            "at_filing",
+            "launch",
+            "crossover_eve",
+            "adjournment_eve"
+          ],
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "log_loss": {
+          "$ref": "#/$defs/Estimate"
+        },
+        "model": {
+          "enum": [
+            "staged",
+            "direct_lr",
+            "B1",
+            "B2",
+            "B3"
+          ],
+          "title": "Model",
+          "type": "string"
+        },
+        "n_bills": {
+          "exclusiveMinimum": 0,
+          "title": "N Bills",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checkpoint",
+        "model",
+        "n_bills",
+        "brier",
+        "log_loss",
+        "auc",
+        "brier_skill_vs_b3"
+      ],
+      "title": "BacktestScore",
+      "type": "object"
+    },
+    "Estimate": {
+      "additionalProperties": false,
+      "description": "A value with its 95% bootstrap interval (companion clusters, D-42).",
+      "properties": {
+        "hi": {
+          "title": "Hi",
+          "type": "number"
+        },
+        "lo": {
+          "title": "Lo",
+          "type": "number"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lo",
+        "hi",
+        "value"
+      ],
+      "title": "Estimate",
+      "type": "object"
+    },
+    "FoldScore": {
+      "additionalProperties": false,
+      "properties": {
+        "base_rate": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Base Rate",
+          "type": "number"
+        },
+        "brier": {
+          "title": "Brier",
+          "type": "number"
+        },
+        "brier_b3": {
+          "title": "Brier B3",
+          "type": "number"
+        },
+        "checkpoint": {
+          "enum": [
+            "at_filing",
+            "launch",
+            "crossover_eve",
+            "adjournment_eve"
+          ],
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "fold": {
+          "title": "Fold",
+          "type": "integer"
+        },
+        "labels": {
+          "enum": [
+            "LegiScan",
+            "LIS"
+          ],
+          "title": "Labels",
+          "type": "string"
+        },
+        "n_bills": {
+          "exclusiveMinimum": 0,
+          "title": "N Bills",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checkpoint",
+        "fold",
+        "labels",
+        "n_bills",
+        "base_rate",
+        "brier",
+        "brier_b3"
+      ],
+      "title": "FoldScore",
+      "type": "object"
+    },
+    "Interval": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "title": "Hi",
+          "type": "number"
+        },
+        "lo": {
+          "title": "Lo",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lo",
+        "hi"
+      ],
+      "title": "Interval",
+      "type": "object"
+    },
+    "PartyGap": {
+      "additionalProperties": false,
+      "description": "Calibration-in-the-large by patron party: mean forecast minus observed rate.",
+      "properties": {
+        "checkpoint": {
+          "enum": [
+            "at_filing",
+            "launch",
+            "crossover_eve",
+            "adjournment_eve"
+          ],
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "gap": {
+          "title": "Gap",
+          "type": "number"
+        },
+        "gap_b3": {
+          "title": "Gap B3",
+          "type": "number"
+        },
+        "n_bills": {
+          "exclusiveMinimum": 0,
+          "title": "N Bills",
+          "type": "integer"
+        },
+        "observed": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Observed",
+          "type": "number"
+        },
+        "party": {
+          "enum": [
+            "D",
+            "R",
+            "I"
+          ],
+          "title": "Party",
+          "type": "string"
+        }
+      },
+      "required": [
+        "checkpoint",
+        "party",
+        "n_bills",
+        "observed",
+        "gap",
+        "gap_b3"
+      ],
+      "title": "PartyGap",
+      "type": "object"
+    },
+    "PooledBin": {
+      "additionalProperties": false,
+      "properties": {
+        "checkpoint": {
+          "enum": [
+            "at_filing",
+            "launch",
+            "crossover_eve",
+            "adjournment_eve"
+          ],
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "hi": {
+          "title": "Hi",
+          "type": "number"
+        },
+        "lo": {
+          "title": "Lo",
+          "type": "number"
+        },
+        "mean_p": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Mean P",
+          "type": "number"
+        },
+        "n": {
+          "exclusiveMinimum": 0,
+          "title": "N",
+          "type": "integer"
+        },
+        "observed": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Observed",
+          "type": "number"
+        },
+        "wilson_hi": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Wilson Hi",
+          "type": "number"
+        },
+        "wilson_lo": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Wilson Lo",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lo",
+        "hi",
+        "n",
+        "mean_p",
+        "observed",
+        "wilson_lo",
+        "wilson_hi",
+        "checkpoint"
+      ],
+      "title": "PooledBin",
+      "type": "object"
+    },
+    "ReliabilityBin": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "title": "Hi",
+          "type": "number"
+        },
+        "lo": {
+          "title": "Lo",
+          "type": "number"
+        },
+        "mean_p": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Mean P",
+          "type": "number"
+        },
+        "n": {
+          "exclusiveMinimum": 0,
+          "title": "N",
+          "type": "integer"
+        },
+        "observed": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Observed",
+          "type": "number"
+        },
+        "wilson_hi": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Wilson Hi",
+          "type": "number"
+        },
+        "wilson_lo": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Wilson Lo",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lo",
+        "hi",
+        "n",
+        "mean_p",
+        "observed",
+        "wilson_lo",
+        "wilson_hi"
+      ],
+      "title": "ReliabilityBin",
+      "type": "object"
+    },
+    "TestCheckpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "auc": {
+          "title": "Auc",
+          "type": "number"
+        },
+        "auc_b3": {
+          "title": "Auc B3",
+          "type": "number"
+        },
+        "base_rate": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Base Rate",
+          "type": "number"
+        },
+        "brier": {
+          "$ref": "#/$defs/Estimate"
+        },
+        "brier_b1": {
+          "title": "Brier B1",
+          "type": "number"
+        },
+        "brier_b2": {
+          "title": "Brier B2",
+          "type": "number"
+        },
+        "brier_b3": {
+          "title": "Brier B3",
+          "type": "number"
+        },
+        "brier_minus_b3": {
+          "$ref": "#/$defs/Interval"
+        },
+        "checkpoint": {
+          "enum": [
+            "at_filing",
+            "launch",
+            "crossover_eve",
+            "adjournment_eve"
+          ],
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "ece": {
+          "$ref": "#/$defs/Estimate"
+        },
+        "log_loss": {
+          "title": "Log Loss",
+          "type": "number"
+        },
+        "log_loss_b3": {
+          "title": "Log Loss B3",
+          "type": "number"
+        },
+        "log_loss_minus_b3": {
+          "$ref": "#/$defs/Interval"
+        },
+        "n_bills": {
+          "exclusiveMinimum": 0,
+          "title": "N Bills",
+          "type": "integer"
+        },
+        "n_clusters": {
+          "exclusiveMinimum": 0,
+          "title": "N Clusters",
+          "type": "integer"
+        },
+        "reliability": {
+          "items": {
+            "$ref": "#/$defs/ReliabilityBin"
+          },
+          "title": "Reliability",
+          "type": "array"
+        },
+        "verdict": {
+          "enum": [
+            "beats B3",
+            "loses to B3",
+            "no clear difference"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "checkpoint",
+        "n_bills",
+        "n_clusters",
+        "base_rate",
+        "brier",
+        "brier_b1",
+        "brier_b2",
+        "brier_b3",
+        "brier_minus_b3",
+        "log_loss",
+        "log_loss_b3",
+        "log_loss_minus_b3",
+        "auc",
+        "auc_b3",
+        "ece",
+        "verdict",
+        "reliability"
+      ],
+      "title": "TestCheckpoint",
+      "type": "object"
+    },
+    "TestResult": {
+      "additionalProperties": false,
+      "properties": {
+        "checkpoints": {
+          "items": {
+            "$ref": "#/$defs/TestCheckpoint"
+          },
+          "title": "Checkpoints",
+          "type": "array"
+        },
+        "commit": {
+          "pattern": "^[0-9a-f]{7}$",
+          "title": "Commit",
+          "type": "string"
+        },
+        "party": {
+          "items": {
+            "$ref": "#/$defs/PartyGap"
+          },
+          "title": "Party",
+          "type": "array"
+        },
+        "run_utc": {
+          "format": "date-time",
+          "title": "Run Utc",
+          "type": "string"
+        },
+        "session_year": {
+          "title": "Session Year",
+          "type": "integer"
+        },
+        "train_years": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Train Years",
+          "type": "array"
+        }
+      },
+      "required": [
+        "session_year",
+        "run_utc",
+        "commit",
+        "train_years",
+        "checkpoints",
+        "party"
+      ],
+      "title": "TestResult",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "backtest": {
+      "$ref": "#/$defs/Backtest"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "test": {
+      "$ref": "#/$defs/TestResult"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "test",
+    "backtest"
+  ],
+  "title": "Scorecard",
+  "type": "object"
+}
