@@ -69,13 +69,15 @@ export function exposed(variant: Variant): void {
 }
 
 // URLs keep their path only: a query string or fragment can carry a search, a confirmation or
-// unsubscribe token, or anything else a reader typed.
-const URL_PROPS = ["$current_url", "$referrer", "$initial_referrer", "$pathname"] as const;
+// unsubscribe token, or anything else a reader typed. Every property whose name ends in "url",
+// "referrer" or "pathname" is cut, not a fixed list: posthog-js also adds session properties
+// to every event ($session_entry_url, $session_entry_referrer, ...), and a fixed list of four
+// let a token from /unsubscribe?token=... reach PostHog that way (the launch audit, D-67).
+const URL_PROP = /(url|referrer|pathname)$/i;
 export function stripUrls(props: Record<string, unknown>): Record<string, unknown> {
   const out = { ...props };
-  for (const k of URL_PROPS) {
-    const v = out[k];
-    if (typeof v === "string") out[k] = v.split(/[?#]/)[0];
+  for (const [k, v] of Object.entries(out)) {
+    if (URL_PROP.test(k) && typeof v === "string") out[k] = v.split(/[?#]/)[0];
   }
   delete out.$ip;
   return out;

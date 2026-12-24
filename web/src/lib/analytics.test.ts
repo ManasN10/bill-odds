@@ -27,6 +27,23 @@ describe("analytics", () => {
       bill_number: "HB1",
     });
   });
+
+  it("cuts the session properties posthog-js adds to every event too", () => {
+    // a session that starts on an unsubscribe link carries it in $session_entry_url
+    expect(
+      stripUrls({
+        $session_entry_url: "https://bills.example.org/unsubscribe?token=secret",
+        $session_entry_referrer: "https://mail.example/msg?id=1",
+        $session_entry_pathname: "/unsubscribe?token=secret",
+        $session_entry_host: "bills.example.org",
+      }),
+    ).toEqual({
+      $session_entry_url: "https://bills.example.org/unsubscribe",
+      $session_entry_referrer: "https://mail.example/msg",
+      $session_entry_pathname: "/unsubscribe",
+      $session_entry_host: "bills.example.org",
+    });
+  });
 });
 
 describe("queryType", () => {
