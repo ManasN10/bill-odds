@@ -14,7 +14,8 @@ WITH roster AS (
            trim(regexp_replace(mbr_name, '\s*\(deceased\)\s*', '', 'i')) AS member_name,
            'members' AS listed_in
     FROM {{ source('bronze', 'members') }}
-    QUALIFY fetched_at_utc = max(fetched_at_utc) OVER (PARTITION BY session_code)
+    -- the newest version, or in an as-of build the newest fetched by the end of the day (D-66)
+    QUALIFY {{ undated_version_filter('fetched_at_utc') }}
 ),
 
 -- [1b] What: patrons in Sponsors.csv who are missing from that session's Members.csv.
@@ -27,7 +28,7 @@ sponsor_only AS (
     WHERE regexp_matches(trim(s.member_id), '^[HS][0-9]{4}$')
       AND NOT EXISTS (SELECT 1 FROM roster AS r
                       WHERE r.session_code = s.session_code AND r.member_id = trim(s.member_id))
-    QUALIFY s.fetched_at_utc = max(s.fetched_at_utc) OVER (PARTITION BY s.session_code)
+    QUALIFY {{ undated_version_filter('s.fetched_at_utc', 's.session_code') }}  -- D-66
 ),
 -- [2] What: roster and sponsor-only members together. | Why: one list per session.
 --     | Edge cases: listed_in says which file the member came from.

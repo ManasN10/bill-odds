@@ -54,3 +54,30 @@
     CAST(year(DATE '{{ var("asof_date") }}')
          + CASE WHEN month(DATE '{{ var("asof_date") }}') >= 7 THEN 1 ELSE 0 END AS INTEGER)
 {%- endmacro %}
+
+{#
+  Which version of an LIS file with undated fields (Bills.csv, Members.csv, Sponsors.csv) a
+  build reads, one per session (D-66). Their fields carry no action date (chief patron,
+  introduction date, member chamber), so the date filter on events cannot cap them.
+  - Training warehouse (no asof_date): the newest version fetched.
+  - As-of build: the newest version fetched by the end of asof_date, Eastern time, so a
+    forecast for day d never reads a file first seen after d (invariant 1). When no version
+    was fetched by then (a past session downloaded after the fact, or a day before the hourly
+    archive began), the oldest version fetched, the closest to the day that exists.
+  Use it in a QUALIFY: `QUALIFY {{ undated_version_filter('fetched_at_utc') }}`, optionally
+  with a table alias in the column name.
+#}
+{% macro asof_fetch_cutoff() -%}
+    timezone('America/New_York', CAST(DATE '{{ var("asof_date") }}' + INTERVAL 1 DAY AS TIMESTAMP))
+{%- endmacro %}
+
+{% macro undated_version_filter(col, partition='session_code') -%}
+    {%- if var('asof_date') -%}
+    {{ col }} = coalesce(
+        max({{ col }}) FILTER (WHERE {{ col }} < {{ asof_fetch_cutoff() }})
+            OVER (PARTITION BY {{ partition }}),
+        min({{ col }}) OVER (PARTITION BY {{ partition }}))
+    {%- else -%}
+    {{ col }} = max({{ col }}) OVER (PARTITION BY {{ partition }})
+    {%- endif -%}
+{%- endmacro %}
