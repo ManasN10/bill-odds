@@ -32,6 +32,7 @@ import io
 import json
 import logging
 import shutil
+from collections.abc import Callable
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -41,6 +42,7 @@ import jsonschema
 import yaml
 
 from ingest.build_warehouse import DB_PATH
+from model import reconcile
 from model import web_contract as wc
 from model.baselines import training_years
 
@@ -467,6 +469,208 @@ def calendar(session_code: str) -> list[wc.CalendarDate]:
     return sorted(out, key=lambda c: c.date)
 
 
+# ---------------------------------------------------------------- committees and legislators
+MIN_BILLS_TO_RANK = 10  # owner, 2026-12-23: members with fewer bills are listed, not ranked
+COMMITTEE_SEASON_COLS = list(wc.CommitteeSeason.model_fields)
+MEMBER_SEASON_COLS = list(wc.MemberSeason.model_fields)
+
+
+def committee_slug(family_key: str) -> str:
+    """'S:Finance and Appropriations' -> 'senate-finance-and-appropriations'."""
+    chamber, name = family_key.split(":", 1)
+    words = "".join(c if c.isalnum() else " " for c in name.lower()).split()
+    return f"{CHAMBERS[chamber].lower()}-{'-'.join(words)}"
+
+
+def comparison_year(con: duckdb.DuckDBPyConnection, session_code: str) -> int | None:
+    """The last closed session of the same length: odd years are short sessions, even long."""
+    return con.execute(
+        """SELECT max(p.session_year) FROM dim_session AS p, dim_session AS c
+           WHERE c.session_code = ? AND p.session_year < c.session_year
+             AND p.session_year % 2 = c.session_year % 2""",
+        [session_code],
+    ).fetchone()[0]
+
+
+def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: list) -> list[dict]:
+    cur = con.execute(sql, params)
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
+
+
+def _committee_season(r: dict) -> wc.CommitteeSeason:
+    return wc.CommitteeSeason(**{c: r[c] for c in COMMITTEE_SEASON_COLS})
+
+
+def committee_payloads(
+    con: duckdb.DuckDBPyConnection,
+    session_code: str,
+    now: dt.datetime,
+    in_committee: dict[str, list[wc.BillRef]],
+) -> dict[str, wc.Contract]:
+    """committees.json and committees/{id}.json from mart_committee_bi, values as stored."""
+    year = int(session_code[:4])
+    comp = comparison_year(con, session_code)
+    rows = _rows(con, f"""
+        SELECT m.committee_family_key, m.committee_family, m.chamber, m.is_money_committee,
+               m.is_live_session, m.n_open_now, m.next_deadline, m.days_to_next_deadline,
+               {', '.join('m.' + c for c in COMMITTEE_SEASON_COLS)}
+        FROM mart_committee_bi AS m
+        WHERE m.session_year <= ?
+        ORDER BY m.committee_family_key, m.session_year""", [year])  # fmt: skip
+    fams: dict[str, list[dict]] = {}
+    for r in rows:
+        fams.setdefault(r["committee_family_key"], []).append(r)
+    out: dict[str, wc.Contract] = {}
+    summaries = []
+    for fam, rs in fams.items():
+        live = next((r for r in rs if r["is_live_session"]), None)
+        closed = [r for r in rs if not r["is_live_session"]]
+        if live is None and not any(r["session_year"] == comp for r in closed):
+            continue  # a committee that no longer exists: neither this session nor the last
+        last = rs[-1]
+        now_row = None
+        if live is not None:
+            now_row = wc.CommitteeNow(
+                n_open_now=live["n_open_now"],
+                next_deadline=live["next_deadline"],
+                days_to_next_deadline=live["days_to_next_deadline"],
+            )
+        summary = wc.CommitteeSummary(
+            id=committee_slug(fam), family_key=fam, name=last["committee_family"],
+            chamber=CHAMBERS[last["chamber"]], is_money_committee=last["is_money_committee"],
+            now=now_row,
+            comparison=next((_committee_season(r) for r in closed if r["session_year"] == comp),
+                            None),
+        )  # fmt: skip
+        summaries.append(summary)
+        out[f"committees/{summary.id}.json"] = wc.CommitteeDetail(
+            **summary.model_dump(), schema_version=wc.SCHEMA_VERSION, generated_at_utc=now,
+            seasons=[_committee_season(r) for r in closed], bills=in_committee.get(fam, []),
+        )  # fmt: skip
+    out["committees.json"] = wc.Committees(
+        schema_version=wc.SCHEMA_VERSION, generated_at_utc=now, session_year=year,
+        comparison_year=comp, committees=sorted(summaries, key=lambda c: (c.chamber, c.name)),
+    )  # fmt: skip
+    return out
+
+
+def legislator_payloads(
+    con: duckdb.DuckDBPyConnection,
+    session_code: str,
+    now: dt.datetime,
+    sponsored: dict[str, list[wc.BillRef]],
+) -> dict[str, wc.Contract]:
+    """legislators.json and legislators/{id}.json from mart_legislator_bi, values as stored.
+    The members are those of the live session (dim_member); their history is every closed
+    session they served in."""
+    year = int(session_code[:4])
+    comp = comparison_year(con, session_code)
+    members = _rows(con, """
+        SELECT d.person_key, d.person_name, d.chamber, d.party, d.district,
+               coalesce(m.n_bills, 0) AS n_bills_now
+        FROM dim_member AS d
+        LEFT JOIN mart_legislator_bi AS m USING (session_code, person_key)
+        WHERE d.session_code = ?
+        ORDER BY d.person_key""", [session_code])  # fmt: skip
+    # The mart is keyed by session_code; regular sessions only (type 1), the year from the code.
+    cols = ", ".join("m." + c for c in MEMBER_SEASON_COLS if c != "session_year")
+    history = _rows(con, f"""
+        SELECT m.person_key, CAST(left(m.session_code, 4) AS INTEGER) AS session_year, {cols}
+        FROM mart_legislator_bi AS m
+        WHERE right(m.session_code, 1) = '1'
+          AND CAST(left(m.session_code, 4) AS INTEGER) < ? AND list_contains(?, m.person_key)
+        ORDER BY m.person_key, m.session_code""",
+        [year, [r["person_key"] for r in members]])  # fmt: skip
+    seasons: dict[str, list[wc.MemberSeason]] = {}
+    for r in history:
+        r = {**r, "chamber": CHAMBERS[r["chamber"]]}
+        seasons.setdefault(r["person_key"], []).append(
+            wc.MemberSeason(**{c: r[c] for c in MEMBER_SEASON_COLS})
+        )
+    out: dict[str, wc.Contract] = {}
+    summaries = []
+    for r in members:
+        key = member_slug(str(r["person_key"]))
+        past = seasons.get(r["person_key"], [])
+        summary = wc.MemberSummary(
+            id=key, person_key=str(r["person_key"]), name=r["person_name"],
+            chamber=CHAMBERS[r["chamber"]], party=r["party"],
+            district=r["district"], n_bills_now=r["n_bills_now"],
+            comparison=next((x for x in past if x.session_year == comp), None),
+        )  # fmt: skip
+        summaries.append(summary)
+        out[f"legislators/{key}.json"] = wc.MemberDetail(
+            **summary.model_dump(), schema_version=wc.SCHEMA_VERSION, generated_at_utc=now,
+            seasons=past, bills=sponsored.get(key, []),
+        )  # fmt: skip
+    out["legislators.json"] = wc.Legislators(
+        schema_version=wc.SCHEMA_VERSION, generated_at_utc=now, session_year=year,
+        comparison_year=comp, min_bills_to_rank=MIN_BILLS_TO_RANK,
+        members=sorted(summaries, key=lambda m: (m.chamber, m.name)),
+    )  # fmt: skip
+    return out
+
+
+def member_slug(person_key: str) -> str:
+    """'16765' -> '16765'; 'lis:H0408' (no LegiScan id) -> 'lis-h0408'."""
+    return person_key.lower().replace(":", "-")
+
+
+def chief_patrons(con: duckdb.DuckDBPyConnection, session_code: str) -> dict[str, str]:
+    """bill_key -> the filing chief patron's person_key (dim_bill, D-42)."""
+    return dict(con.execute(
+        """SELECT bill_key, chief_patron_id FROM dim_bill
+           WHERE session_code = ? AND is_in_scope AND chief_patron_id IS NOT NULL""",
+        [session_code]).fetchall())  # fmt: skip
+
+
+# ---------------------------------------------------------------- the download
+DOWNLOAD_COLUMNS = [
+    "bill_number",
+    "title",
+    "chamber",
+    "chief_patron",
+    "patron_party",
+    "status",
+    "stage",
+    "stage_label",
+    "p_law",
+    "tier",
+    "p_law_change_24h",
+    "is_carryover",
+    "latest_action_date",
+    "model_version",
+    "generated_at_utc",
+    "lis_url",
+]
+
+
+def fmt_p(p: float | None) -> str:
+    """A probability as the snapshot and the download store it: 6 decimals, empty if none."""
+    return "" if p is None else f"{p:.6f}"
+
+
+def download_csv(payloads: dict[str, wc.Contract]) -> str:
+    """bill_odds_<year>_forecasts.csv: one row per bill, from the same payloads as the site."""
+    index: wc.BillIndex = payloads["bills/index.json"]  # type: ignore[assignment]
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(DOWNLOAD_COLUMNS)
+    for r in sorted(index.bills, key=lambda r: bill_sort_key(r.bill_number)):
+        b: wc.BillDetail = payloads[f"bills/{r.bill_number}.json"]  # type: ignore[assignment]
+        w.writerow([r.bill_number, r.title_short, r.chamber, r.patron_name or "",
+                    r.patron_party or "", r.status, r.stage, r.stage_label, fmt_p(r.p_law),
+                    r.tier or "", fmt_p(r.p_law_change_24h), str(r.is_carryover).lower(),
+                    r.updated_at.isoformat(), index.model_version,
+                    index.generated_at_utc.strftime("%Y-%m-%dT%H:%M:%SZ"), b.lis_url])  # fmt: skip
+    return buf.getvalue()
+
+
+def download_path(session_code: str) -> str:
+    return f"downloads/bill_odds_{session_code[:4]}_forecasts.csv"
+
+
 # ---------------------------------------------------------------- building
 def bill_sort_key(number: str) -> tuple[str, int]:
     """HB2 before HB10: chamber prefix, then the number as a number."""
@@ -581,6 +785,30 @@ def build_payloads(
             new_bills.append(wc.NewBill(bill_number=row.bill_number, title_short=row.title_short,
                                         first_seen=b["first_seen"], p_law=p))  # fmt: skip
     by_key = {s["bill_key"]: r for s, r in zip(scores["scores"], rows, strict=True)}
+    ref = {k: wc.BillRef(bill_number=r.bill_number, title_short=r.title_short, status=r.status,
+                         p_law=r.p_law) for k, r in by_key.items()}  # fmt: skip
+    in_committee: dict[str, list[wc.BillRef]] = {}
+    for k, (_, fam) in comms.items():
+        if k in ref and ref[k].status == "open":
+            in_committee.setdefault(fam, []).append(ref[k])
+    sponsored: dict[str, list[wc.BillRef]] = {}
+    for k, person in chief_patrons(con, session_code).items():
+        if k in ref:
+            sponsored.setdefault(member_slug(str(person)), []).append(ref[k])
+
+    def by_chance(b: wc.BillRef) -> tuple:
+        return (-(b.p_law if b.p_law is not None else -1), bill_sort_key(b.bill_number))
+
+    payloads.update(
+        committee_payloads(
+            con, session_code, now, {f: sorted(v, key=by_chance) for f, v in in_committee.items()}
+        )
+    )
+    payloads.update(
+        legislator_payloads(
+            con, session_code, now, {p: sorted(v, key=by_chance) for p, v in sponsored.items()}
+        )
+    )
     payloads["home.json"] = wc.Home(
         schema_version=wc.SCHEMA_VERSION,
         generated_at_utc=now,
@@ -611,6 +839,7 @@ def build_payloads(
         bills=rows,
     )
     counts = {k: sum(r.status == k for r in rows) for k in wc.Counts.model_fields if k != "bills"}
+    csv_text = download_csv(payloads)
     site = yaml.safe_load(SITE_YAML.read_text())
     payloads["meta.json"] = wc.Meta(
         schema_version=wc.SCHEMA_VERSION,
@@ -625,6 +854,12 @@ def build_payloads(
         session_clock=session_clock(dates, today),
         counts=wc.Counts(bills=len(rows), **counts),
         preview=preview,
+        download=wc.Download(
+            path=download_path(session_code),
+            sha256=hashlib.sha256(csv_text.encode()).hexdigest(),
+            bytes=len(csv_text.encode()),
+            rows=len(rows),
+        ),
         site=wc.Site(
             name=site["site"]["name"],
             url=site["site"]["url"],
@@ -676,8 +911,13 @@ def schema_name(rel_path: str) -> str:
         "status.json": "status",
         "bills/index.json": "bills_index",
         "home.json": "home",
+        "committees.json": "committees",
+        "legislators.json": "legislators",
     }
-    return fixed.get(rel_path, "bill")
+    if rel_path in fixed:
+        return fixed[rel_path]
+    prefix = rel_path.split("/", 1)[0]
+    return {"committees": "committee", "legislators": "legislator", "bills": "bill"}[prefix]
 
 
 def validators() -> dict[str, jsonschema.Draft202012Validator]:
@@ -696,8 +936,14 @@ def serialize(model: wc.Contract) -> str:
 
 
 # ---------------------------------------------------------------- writing
-def write_tree(payloads: dict[str, wc.Contract], target: Path = WEB_DATA) -> None:
-    """Validate every file against its schema, write the tree beside the target, then swap."""
+def write_tree(
+    payloads: dict[str, wc.Contract],
+    target: Path = WEB_DATA,
+    check: Callable[[Path], None] | None = None,
+) -> None:
+    """Validate every file against its schema, write the tree beside the target, run `check`
+    on the written tree (the reconciliation, model/reconcile.py), then swap. A failed check
+    raises before the swap, so the live tree stays as it was (invariant 9)."""
     checks = validators()
     staging = target.with_name(target.name + ".staging")
     if staging.exists():
@@ -709,6 +955,13 @@ def write_tree(payloads: dict[str, wc.Contract], target: Path = WEB_DATA) -> Non
         out = staging / rel
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text)
+    meta = payloads.get("meta.json")
+    if isinstance(meta, wc.Meta):  # the download, written beside the JSON it was made from
+        out = staging / meta.download.path
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(download_csv(payloads))
+    if check is not None:
+        check(staging)
     old = target.with_name(target.name + ".old")
     if old.exists():
         shutil.rmtree(old)
@@ -719,6 +972,12 @@ def write_tree(payloads: dict[str, wc.Contract], target: Path = WEB_DATA) -> Non
         shutil.rmtree(old)
 
 
+def snapshot_probabilities(payloads: dict[str, wc.Contract]) -> dict[str, str]:
+    """bill_number -> p_law exactly as the snapshot file stores it, for the reconciliation."""
+    index: wc.BillIndex = payloads["bills/index.json"]  # type: ignore[assignment]
+    return {r.bill_number: fmt_p(r.p_law) for r in index.bills}
+
+
 def write_snapshot(payloads: dict[str, wc.Contract], now: dt.datetime) -> Path:
     """The compact D-09 snapshot: one row per bill, gzipped, plus a hash-chained manifest."""
     index: wc.BillIndex = payloads["bills/index.json"]  # type: ignore[assignment]
@@ -726,7 +985,7 @@ def write_snapshot(payloads: dict[str, wc.Contract], now: dt.datetime) -> Path:
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(["bill_number", "status", "stage", "p_law"])
     for r in sorted(index.bills, key=lambda r: r.bill_number):
-        w.writerow([r.bill_number, r.status, r.stage, "" if r.p_law is None else f"{r.p_law:.6f}"])
+        w.writerow([r.bill_number, r.status, r.stage, fmt_p(r.p_law)])
     data = gzip.compress(buf.getvalue().encode(), mtime=0)  # mtime=0: same rows, same bytes
     previous = sorted(LOCAL_SNAPSHOTS.glob("*/manifest.json"))
     prev_hash = hashlib.sha256(previous[-1].read_bytes()).hexdigest() if previous else None
@@ -759,7 +1018,9 @@ def main(argv: list[str] | None = None) -> int:
     with duckdb.connect(str(DB_PATH), read_only=True) as con:
         now = dt.datetime.now(dt.UTC).replace(microsecond=0)
         payloads = build_payloads(con, scores, now, args.run_started_at or run_started)
-    write_tree(payloads)
+        snapshot = snapshot_probabilities(payloads)
+        # The reconciliation reads the staged tree back; a difference stops the swap.
+        write_tree(payloads, check=lambda staged: reconcile.check(staged, con, snapshot))
     snap = write_snapshot(payloads, now)
     meta: wc.Meta = payloads["meta.json"]  # type: ignore[assignment]
     log.info(

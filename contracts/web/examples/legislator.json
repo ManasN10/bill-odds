@@ -1,0 +1,71 @@
+{
+  "id": "12345",
+  "person_key": "12345",
+  "name": "Example Patron",
+  "chamber": "House",
+  "party": "I",
+  "district": "HD-001",
+  "n_bills_now": 2,
+  "comparison": {
+    "session_year": 2025,
+    "chamber": "House",
+    "party": "I",
+    "n_bills": 12,
+    "n_m1": 9,
+    "n_m2": 8,
+    "n_m3": 7,
+    "n_m4": 6,
+    "rate_m1": 0.75,
+    "rate_m2": 0.6667,
+    "rate_m3": 0.5833,
+    "rate_m4": 0.5,
+    "chamber_median_rate_m1": 0.7,
+    "chamber_median_rate_m2": 0.6,
+    "chamber_median_rate_m3": 0.5,
+    "chamber_median_rate_m4": 0.4,
+    "rate_m1_vs_chamber": 0.05,
+    "rate_m2_vs_chamber": 0.0667,
+    "rate_m3_vs_chamber": 0.0833,
+    "rate_m4_vs_chamber": 0.1,
+    "n_bills_bipartisan": 3,
+    "bipartisan_copatron_index": 0.25,
+    "les_score": 1.2
+  },
+  "schema_version": 2,
+  "generated_at_utc": "2027-01-12T15:00:00Z",
+  "seasons": [
+    {
+      "session_year": 2025,
+      "chamber": "House",
+      "party": "I",
+      "n_bills": 12,
+      "n_m1": 9,
+      "n_m2": 8,
+      "n_m3": 7,
+      "n_m4": 6,
+      "rate_m1": 0.75,
+      "rate_m2": 0.6667,
+      "rate_m3": 0.5833,
+      "rate_m4": 0.5,
+      "chamber_median_rate_m1": 0.7,
+      "chamber_median_rate_m2": 0.6,
+      "chamber_median_rate_m3": 0.5,
+      "chamber_median_rate_m4": 0.4,
+      "rate_m1_vs_chamber": 0.05,
+      "rate_m2_vs_chamber": 0.0667,
+      "rate_m3_vs_chamber": 0.0833,
+      "rate_m4_vs_chamber": 0.1,
+      "n_bills_bipartisan": 3,
+      "bipartisan_copatron_index": 0.25,
+      "les_score": 1.2
+    }
+  ],
+  "bills": [
+    {
+      "bill_number": "HB1",
+      "title_short": "Example short title.",
+      "status": "open",
+      "p_law": 0.71
+    }
+  ]
+}

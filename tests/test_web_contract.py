@@ -26,6 +26,10 @@ EXAMPLE_SCHEMA = {
     "bill_awaiting": "bill",
     "bills_index": "bills_index",
     "home": "home",
+    "committees": "committees",
+    "committee": "committee",
+    "legislators": "legislators",
+    "legislator": "legislator",
     "meta": "meta",
     "status": "status",
 }

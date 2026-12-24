@@ -309,6 +309,7 @@ class Meta(Contract):
     session_clock: SessionClock
     counts: Counts
     preview: Preview | None = Field(description="Null for published forecasts.")
+    download: Download = Field(description="The forecasts CSV of this run (D-09 columns).")
     site: Site
     attribution: str
     source_url: str
@@ -389,6 +390,144 @@ class Home(Contract):
     new_bills: list[NewBill] = Field(description="Newest first, then by bill number.")
 
 
+# ---------------------------------------------------------------- committees and legislators
+# Every rate and count here is a mart value copied as is (mart_committee_bi, mart_legislator_bi):
+# the site has one definition per number and only formats it. model/reconcile.py checks each
+# figure against its mart row before a tree is published. A rate is null when its denominator
+# is 0; its count always travels with it, so the site can show the number of bills beside it.
+Rate = Annotated[float, Field(ge=0, le=1)]
+
+
+class BillRef(Contract):
+    bill_number: BillNumber
+    title_short: str
+    status: BillStatus
+    p_law: Probability | None
+
+
+class CommitteeSeason(Contract):
+    """One mart_committee_bi row of a closed session (definitions in the mart's header)."""
+
+    session_year: int
+    n_bills_referred: int = Field(ge=0)
+    n_killed: int = Field(ge=0)
+    kill_rate: Rate | None
+    n_no_vote_deaths: int = Field(ge=0)
+    no_vote_death_rate: Rate | None
+    n_killed_in_subcommittee: int = Field(ge=0)
+    subcommittee_kill_share: Rate | None
+    n_reported: int = Field(ge=0)
+    n_reported_amended: int = Field(ge=0)
+    friction_rate: Rate | None
+    median_days_to_first_action: float | None
+    n_stays_no_action: int = Field(ge=0)
+    n_votes_party_known: int = Field(ge=0)
+    party_line_vote_share: Rate | None
+
+
+class CommitteeNow(Contract):
+    """The live session's row: bills filed this session still in the committee, and its next
+    scheduled deadline (estimated until the session's calendar is official)."""
+
+    n_open_now: int = Field(ge=0)
+    next_deadline: dt.date | None
+    days_to_next_deadline: int | None
+
+
+class CommitteeSummary(Contract):
+    id: str = Field(pattern=r"^(house|senate)-[a-z0-9-]+$", description="URL slug.")
+    family_key: str = Field(description="Committee family (D-40), stable across renames.")
+    name: str
+    chamber: Chamber
+    is_money_committee: bool
+    now: CommitteeNow | None
+    comparison: CommitteeSeason | None = Field(
+        description="The last closed session of the same length (odd years: short sessions)."
+    )
+
+
+class Committees(Contract):
+    schema_version: Version
+    generated_at_utc: dt.datetime
+    session_year: int
+    comparison_year: int | None
+    committees: list[CommitteeSummary]
+
+
+class CommitteeDetail(CommitteeSummary):
+    schema_version: Version
+    generated_at_utc: dt.datetime
+    seasons: list[CommitteeSeason] = Field(description="Every closed session, oldest first.")
+    bills: list[BillRef] = Field(description="Bills in the committee now, as on bill pages.")
+
+
+class MemberSeason(Contract):
+    """One mart_legislator_bi row of a closed session (definitions in the mart's header)."""
+
+    session_year: int
+    chamber: Chamber
+    party: Party | None
+    n_bills: int = Field(ge=0)
+    n_m1: int = Field(ge=0)
+    n_m2: int = Field(ge=0)
+    n_m3: int = Field(ge=0)
+    n_m4: int = Field(ge=0)
+    rate_m1: Rate | None
+    rate_m2: Rate | None
+    rate_m3: Rate | None
+    rate_m4: Rate | None
+    chamber_median_rate_m1: Rate | None
+    chamber_median_rate_m2: Rate | None
+    chamber_median_rate_m3: Rate | None
+    chamber_median_rate_m4: Rate | None
+    rate_m1_vs_chamber: Change | None
+    rate_m2_vs_chamber: Change | None
+    rate_m3_vs_chamber: Change | None
+    rate_m4_vs_chamber: Change | None
+    n_bills_bipartisan: int = Field(ge=0)
+    bipartisan_copatron_index: Rate | None
+    les_score: float | None = Field(ge=0)
+
+
+class MemberSummary(Contract):
+    id: str = Field(pattern=r"^[a-z0-9-]+$", description="URL slug of person_key.")
+    person_key: str = Field(
+        description="LegiScan people_id, or lis:<member id> for a member LegiScan lacks."
+    )
+    name: str
+    chamber: Chamber
+    party: Party | None
+    district: str | None
+    n_bills_now: int = Field(ge=0, description="Bills filed this session as chief patron.")
+    comparison: MemberSeason | None = Field(
+        description="The last closed session of the same length, if the member served then."
+    )
+
+
+class Legislators(Contract):
+    schema_version: Version
+    generated_at_utc: dt.datetime
+    session_year: int
+    comparison_year: int | None
+    min_bills_to_rank: int = Field(gt=0, description="Members with fewer bills are not ranked.")
+    members: list[MemberSummary]
+
+
+class MemberDetail(MemberSummary):
+    schema_version: Version
+    generated_at_utc: dt.datetime
+    seasons: list[MemberSeason] = Field(description="Every closed session served, oldest first.")
+    bills: list[BillRef] = Field(description="This session's bills as chief patron.")
+
+
+# ---------------------------------------------------------------- downloads
+class Download(Contract):
+    path: str = Field(description="Under /data/, e.g. downloads/bill_odds_2027_forecasts.csv.")
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    bytes: int = Field(gt=0)
+    rows: int = Field(ge=0)
+
+
 # File name -> model, for the schema generator and the contract tests.
 SCHEMAS: dict[str, type[Contract]] = {
     "meta": Meta,
@@ -396,4 +535,8 @@ SCHEMAS: dict[str, type[Contract]] = {
     "bills_index": BillIndex,
     "bill": BillDetail,
     "home": Home,
+    "committees": Committees,
+    "committee": CommitteeDetail,
+    "legislators": Legislators,
+    "legislator": MemberDetail,
 }

@@ -483,7 +483,7 @@ def write_candidate_web(
     into "awaiting official record" with the deadline that passed. A bill without a forecast
     gets its stage from its events (stage_as_of), as the baseline does.
     """
-    from model import publish
+    from model import publish, reconcile
     from model import web_contract as wc
 
     stages = stage_as_of(con, session_code, as_of)
@@ -506,7 +506,10 @@ def write_candidate_web(
     preview = wc.Preview(note=PREVIEW_NOTE.format(as_of=f"{as_of:%b} {as_of.day}, {as_of.year}"),
                          as_of=as_of)  # fmt: skip
     payloads = publish.build_payloads(con, payload, now, now, preview=preview)
-    publish.write_tree(payloads, target)
+    # The reconciliation compares the site with the snapshot this run writes next, value for
+    # value as the snapshot file stores it (_fmt, 6 decimals).
+    snap_p = {r["bill_key"].split(":", 1)[1]: _fmt(r["p_law"]) for r in snapshot}
+    publish.write_tree(payloads, target, check=lambda staged: reconcile.check(staged, con, snap_p))
 
 
 def run_candidate(override: date | None, dry_run: bool, now: dt.datetime | None = None) -> int:

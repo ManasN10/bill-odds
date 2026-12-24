@@ -94,6 +94,10 @@ const EXAMPLES = {
   bill_awaiting: CONTRACTS.bill,
   bills_index: CONTRACTS.bills_index,
   home: CONTRACTS.home,
+  committees: CONTRACTS.committees,
+  committee: CONTRACTS.committee,
+  legislators: CONTRACTS.legislators,
+  legislator: CONTRACTS.legislator,
   meta: CONTRACTS.meta,
   status: CONTRACTS.status,
 } as const;

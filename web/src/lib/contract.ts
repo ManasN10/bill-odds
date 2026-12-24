@@ -54,7 +54,11 @@ export const billIndex = z.strictObject({
 });
 
 const committee = z.strictObject({ name: z.string(), chamber });
-const driver = z.strictObject({ group: z.string(), effect: change, text: z.string() });
+const driver = z.strictObject({
+  group: z.string(),
+  effect: change,
+  text: z.string(),
+});
 
 export const billDetail = z.strictObject({
   ...indexRow.shape,
@@ -89,7 +93,17 @@ export const billDetail = z.strictObject({
     .array(
       z.strictObject({
         date: isoDate,
-        kind: z.enum(["filed", "referred", "subcommittee", "committee", "floor", "enrolled", "governor", "law", "ended"]),
+        kind: z.enum([
+          "filed",
+          "referred",
+          "subcommittee",
+          "committee",
+          "floor",
+          "enrolled",
+          "governor",
+          "law",
+          "ended",
+        ]),
         text: z.string(),
       }),
     )
@@ -107,11 +121,21 @@ export const billDetail = z.strictObject({
     .nullable(),
   trajectory: z.array(z.strictObject({ date: isoDate, p_law: probability })),
   drivers: z
-    .strictObject({ up: z.array(driver).max(3), down: z.array(driver).max(3), note: z.string() })
+    .strictObject({
+      up: z.array(driver).max(3),
+      down: z.array(driver).max(3),
+      note: z.string(),
+    })
     .nullable(),
   awaiting: z
     .strictObject({
-      deadline: z.enum(["crossover", "committee", "adjournment", "enrollment", "governor"]),
+      deadline: z.enum([
+        "crossover",
+        "committee",
+        "adjournment",
+        "enrollment",
+        "governor",
+      ]),
       deadline_date: isoDate,
     })
     .nullable(),
@@ -162,7 +186,18 @@ export const meta = z.strictObject({
     continued: count,
   }),
   preview: z.strictObject({ note: z.string(), as_of: isoDate }).nullable(),
-  site: z.strictObject({ name: z.string(), url: z.string(), owner_name: z.string(), contact_email: z.string() }),
+  download: z.strictObject({
+    path: z.string(),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    bytes: z.int().gt(0),
+    rows: z.int().min(0),
+  }),
+  site: z.strictObject({
+    name: z.string(),
+    url: z.string(),
+    owner_name: z.string(),
+    contact_email: z.string(),
+  }),
   attribution: z.string(),
   source_url: z.string(),
 });
@@ -184,11 +219,18 @@ export const status = z.strictObject({
     }),
   ),
   overdue_records: z.array(
-    z.strictObject({ bill_number: indexRow.shape.bill_number, deadline_date: isoDate, days_past: z.int().min(0) }),
+    z.strictObject({
+      bill_number: indexRow.shape.bill_number,
+      deadline_date: isoDate,
+      days_past: z.int().min(0),
+    }),
   ),
 });
 
-const billRef = { bill_number: indexRow.shape.bill_number, title_short: z.string() };
+const billRef = {
+  bill_number: indexRow.shape.bill_number,
+  title_short: z.string(),
+};
 
 export const home = z.strictObject({
   schema_version: version,
@@ -199,16 +241,138 @@ export const home = z.strictObject({
         ...billRef,
         p_law: probability,
         change_24h: change,
-        latest_action: z.strictObject({ date: isoDate, text: z.string() }).nullable(),
+        latest_action: z
+          .strictObject({ date: isoDate, text: z.string() })
+          .nullable(),
       }),
     )
     .max(10),
   docket_date: isoDate,
-  on_docket: z.array(z.strictObject({ ...billRef, committee, p_law: probability.nullable() })),
+  on_docket: z.array(
+    z.strictObject({ ...billRef, committee, p_law: probability.nullable() }),
+  ),
   new_since: isoDate,
   new_bills: z.array(
-    z.strictObject({ ...billRef, first_seen: isoDate, p_law: probability.nullable() }),
+    z.strictObject({
+      ...billRef,
+      first_seen: isoDate,
+      p_law: probability.nullable(),
+    }),
   ),
+});
+
+// Committees and legislators: mart values as stored (rates in 0-1, null when the denominator
+// is 0); the site formats them and never recomputes one.
+const rate = z.number().min(0).max(1);
+const billListItem = z.strictObject({
+  bill_number: indexRow.shape.bill_number,
+  title_short: z.string(),
+  status: billStatus,
+  p_law: probability.nullable(),
+});
+
+const committeeSeason = z.strictObject({
+  session_year: z.int(),
+  n_bills_referred: count,
+  n_killed: count,
+  kill_rate: rate.nullable(),
+  n_no_vote_deaths: count,
+  no_vote_death_rate: rate.nullable(),
+  n_killed_in_subcommittee: count,
+  subcommittee_kill_share: rate.nullable(),
+  n_reported: count,
+  n_reported_amended: count,
+  friction_rate: rate.nullable(),
+  median_days_to_first_action: z.number().nullable(),
+  n_stays_no_action: count,
+  n_votes_party_known: count,
+  party_line_vote_share: rate.nullable(),
+});
+
+const committeeSummary = z.strictObject({
+  id: z.string().regex(/^(house|senate)-[a-z0-9-]+$/),
+  family_key: z.string(),
+  name: z.string(),
+  chamber,
+  is_money_committee: z.boolean(),
+  now: z
+    .strictObject({
+      n_open_now: count,
+      next_deadline: isoDate.nullable(),
+      days_to_next_deadline: z.int().nullable(),
+    })
+    .nullable(),
+  comparison: committeeSeason.nullable(),
+});
+
+export const committees = z.strictObject({
+  schema_version: version,
+  generated_at_utc: utcTime,
+  session_year: z.int(),
+  comparison_year: z.int().nullable(),
+  committees: z.array(committeeSummary),
+});
+
+export const committeeDetail = z.strictObject({
+  ...committeeSummary.shape,
+  schema_version: version,
+  generated_at_utc: utcTime,
+  seasons: z.array(committeeSeason),
+  bills: z.array(billListItem),
+});
+
+const memberSeason = z.strictObject({
+  session_year: z.int(),
+  chamber,
+  party: party.nullable(),
+  n_bills: count,
+  n_m1: count,
+  n_m2: count,
+  n_m3: count,
+  n_m4: count,
+  rate_m1: rate.nullable(),
+  rate_m2: rate.nullable(),
+  rate_m3: rate.nullable(),
+  rate_m4: rate.nullable(),
+  chamber_median_rate_m1: rate.nullable(),
+  chamber_median_rate_m2: rate.nullable(),
+  chamber_median_rate_m3: rate.nullable(),
+  chamber_median_rate_m4: rate.nullable(),
+  rate_m1_vs_chamber: change.nullable(),
+  rate_m2_vs_chamber: change.nullable(),
+  rate_m3_vs_chamber: change.nullable(),
+  rate_m4_vs_chamber: change.nullable(),
+  n_bills_bipartisan: count,
+  bipartisan_copatron_index: rate.nullable(),
+  les_score: z.number().min(0).nullable(),
+});
+
+const memberSummary = z.strictObject({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  person_key: z.string(),
+  name: z.string(),
+  chamber,
+  party: party.nullable(),
+  district: z.string().nullable(),
+  n_bills_now: count,
+  comparison: memberSeason.nullable(),
+});
+
+export const legislators = z.strictObject({
+  schema_version: version,
+  generated_at_utc: utcTime,
+  session_year: z.int(),
+  comparison_year: z.int().nullable(),
+  min_bills_to_rank: z.int().gt(0),
+  members: z.array(memberSummary),
+});
+
+export const memberDetail = z.strictObject({
+  ...memberSummary.shape,
+  schema_version: version,
+  generated_at_utc: utcTime,
+  seasons: z.array(memberSeason),
+  bills: z.array(billListItem),
 });
 
 export type IndexRow = z.infer<typeof indexRow>;
@@ -217,6 +381,12 @@ export type BillDetail = z.infer<typeof billDetail>;
 export type Meta = z.infer<typeof meta>;
 export type Status = z.infer<typeof status>;
 export type Home = z.infer<typeof home>;
+export type Committees = z.infer<typeof committees>;
+export type CommitteeDetail = z.infer<typeof committeeDetail>;
+export type CommitteeSeason = z.infer<typeof committeeSeason>;
+export type Legislators = z.infer<typeof legislators>;
+export type MemberDetail = z.infer<typeof memberDetail>;
+export type MemberSeason = z.infer<typeof memberSeason>;
 
 // Schema file name in contracts/web/ -> zod schema. The contract test walks this map.
 export const CONTRACTS = {
@@ -225,4 +395,8 @@ export const CONTRACTS = {
   meta,
   status,
   home,
+  committees,
+  committee: committeeDetail,
+  legislators,
+  legislator: memberDetail,
 } as const;

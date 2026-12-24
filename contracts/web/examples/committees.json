@@ -1,0 +1,37 @@
+{
+  "schema_version": 2,
+  "generated_at_utc": "2027-01-12T15:00:00Z",
+  "session_year": 2027,
+  "comparison_year": 2025,
+  "committees": [
+    {
+      "id": "house-example-committee",
+      "family_key": "H:Example Committee",
+      "name": "Example Committee",
+      "chamber": "House",
+      "is_money_committee": false,
+      "now": {
+        "n_open_now": 12,
+        "next_deadline": "2027-01-12",
+        "days_to_next_deadline": 28
+      },
+      "comparison": {
+        "session_year": 2025,
+        "n_bills_referred": 300,
+        "n_killed": 36,
+        "kill_rate": 0.12,
+        "n_no_vote_deaths": 3,
+        "no_vote_death_rate": 0.01,
+        "n_killed_in_subcommittee": 20,
+        "subcommittee_kill_share": 0.5556,
+        "n_reported": 250,
+        "n_reported_amended": 100,
+        "friction_rate": 0.4,
+        "median_days_to_first_action": 9.5,
+        "n_stays_no_action": 4,
+        "n_votes_party_known": 0,
+        "party_line_vote_share": null
+      }
+    }
+  ]
+}

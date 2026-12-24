@@ -87,6 +87,39 @@
       "title": "Counts",
       "type": "object"
     },
+    "Download": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "exclusiveMinimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "path": {
+          "description": "Under /data/, e.g. downloads/bill_odds_2027_forecasts.csv.",
+          "title": "Path",
+          "type": "string"
+        },
+        "rows": {
+          "minimum": 0,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes",
+        "rows"
+      ],
+      "title": "Download",
+      "type": "object"
+    },
     "Preview": {
       "additionalProperties": false,
       "description": "Set on data that is not published forecasts: a local dry run of a model that is not live\nyet. The site shows `note` on every page.",
@@ -205,6 +238,10 @@
       "title": "Data Through Date",
       "type": "string"
     },
+    "download": {
+      "$ref": "#/$defs/Download",
+      "description": "The forecasts CSV of this run (D-09 columns)."
+    },
     "generated_at_utc": {
       "format": "date-time",
       "title": "Generated At Utc",
@@ -274,6 +311,7 @@
     "session_clock",
     "counts",
     "preview",
+    "download",
     "site",
     "attribution",
     "source_url"

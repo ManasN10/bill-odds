@@ -1,0 +1,330 @@
+{
+  "$defs": {
+    "BillRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bill_number": {
+          "pattern": "^(HB|SB)[1-9][0-9]*$",
+          "title": "Bill Number",
+          "type": "string"
+        },
+        "p_law": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P Law"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "awaiting_record",
+            "enacted",
+            "failed",
+            "incorporated",
+            "continued"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "title_short": {
+          "title": "Title Short",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bill_number",
+        "title_short",
+        "status",
+        "p_law"
+      ],
+      "title": "BillRef",
+      "type": "object"
+    },
+    "CommitteeNow": {
+      "additionalProperties": false,
+      "description": "The live session's row: bills filed this session still in the committee, and its next\nscheduled deadline (estimated until the session's calendar is official).",
+      "properties": {
+        "days_to_next_deadline": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Days To Next Deadline"
+        },
+        "n_open_now": {
+          "minimum": 0,
+          "title": "N Open Now",
+          "type": "integer"
+        },
+        "next_deadline": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Deadline"
+        }
+      },
+      "required": [
+        "n_open_now",
+        "next_deadline",
+        "days_to_next_deadline"
+      ],
+      "title": "CommitteeNow",
+      "type": "object"
+    },
+    "CommitteeSeason": {
+      "additionalProperties": false,
+      "description": "One mart_committee_bi row of a closed session (definitions in the mart's header).",
+      "properties": {
+        "friction_rate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Friction Rate"
+        },
+        "kill_rate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Kill Rate"
+        },
+        "median_days_to_first_action": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Days To First Action"
+        },
+        "n_bills_referred": {
+          "minimum": 0,
+          "title": "N Bills Referred",
+          "type": "integer"
+        },
+        "n_killed": {
+          "minimum": 0,
+          "title": "N Killed",
+          "type": "integer"
+        },
+        "n_killed_in_subcommittee": {
+          "minimum": 0,
+          "title": "N Killed In Subcommittee",
+          "type": "integer"
+        },
+        "n_no_vote_deaths": {
+          "minimum": 0,
+          "title": "N No Vote Deaths",
+          "type": "integer"
+        },
+        "n_reported": {
+          "minimum": 0,
+          "title": "N Reported",
+          "type": "integer"
+        },
+        "n_reported_amended": {
+          "minimum": 0,
+          "title": "N Reported Amended",
+          "type": "integer"
+        },
+        "n_stays_no_action": {
+          "minimum": 0,
+          "title": "N Stays No Action",
+          "type": "integer"
+        },
+        "n_votes_party_known": {
+          "minimum": 0,
+          "title": "N Votes Party Known",
+          "type": "integer"
+        },
+        "no_vote_death_rate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "No Vote Death Rate"
+        },
+        "party_line_vote_share": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party Line Vote Share"
+        },
+        "session_year": {
+          "title": "Session Year",
+          "type": "integer"
+        },
+        "subcommittee_kill_share": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Subcommittee Kill Share"
+        }
+      },
+      "required": [
+        "session_year",
+        "n_bills_referred",
+        "n_killed",
+        "kill_rate",
+        "n_no_vote_deaths",
+        "no_vote_death_rate",
+        "n_killed_in_subcommittee",
+        "subcommittee_kill_share",
+        "n_reported",
+        "n_reported_amended",
+        "friction_rate",
+        "median_days_to_first_action",
+        "n_stays_no_action",
+        "n_votes_party_known",
+        "party_line_vote_share"
+      ],
+      "title": "CommitteeSeason",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bills": {
+      "description": "Bills in the committee now, as on bill pages.",
+      "items": {
+        "$ref": "#/$defs/BillRef"
+      },
+      "title": "Bills",
+      "type": "array"
+    },
+    "chamber": {
+      "enum": [
+        "House",
+        "Senate"
+      ],
+      "title": "Chamber",
+      "type": "string"
+    },
+    "comparison": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CommitteeSeason"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The last closed session of the same length (odd years: short sessions)."
+    },
+    "family_key": {
+      "description": "Committee family (D-40), stable across renames.",
+      "title": "Family Key",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "id": {
+      "description": "URL slug.",
+      "pattern": "^(house|senate)-[a-z0-9-]+$",
+      "title": "Id",
+      "type": "string"
+    },
+    "is_money_committee": {
+      "title": "Is Money Committee",
+      "type": "boolean"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "now": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CommitteeNow"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema_version": {
+      "const": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "seasons": {
+      "description": "Every closed session, oldest first.",
+      "items": {
+        "$ref": "#/$defs/CommitteeSeason"
+      },
+      "title": "Seasons",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "family_key",
+    "name",
+    "chamber",
+    "is_money_committee",
+    "now",
+    "comparison",
+    "schema_version",
+    "generated_at_utc",
+    "seasons",
+    "bills"
+  ],
+  "title": "CommitteeDetail",
+  "type": "object"
+}

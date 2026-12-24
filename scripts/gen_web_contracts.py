@@ -103,7 +103,64 @@ def examples() -> dict[str, wc.Contract]:
         trajectory=[wc.TrajectoryPoint(date=day, p_law=0.9)], drivers=None,
         awaiting=wc.AwaitingRecord(deadline="governor", deadline_date=day), outcome=None,
     )  # fmt: skip
+    season = wc.CommitteeSeason(
+        session_year=2025, n_bills_referred=300, n_killed=36, kill_rate=0.12, n_no_vote_deaths=3,
+        no_vote_death_rate=0.01, n_killed_in_subcommittee=20, subcommittee_kill_share=0.5556,
+        n_reported=250, n_reported_amended=100, friction_rate=0.4,
+        median_days_to_first_action=9.5, n_stays_no_action=4, n_votes_party_known=0,
+        party_line_vote_share=None,
+    )  # fmt: skip
+    committee_summary = wc.CommitteeSummary(
+        id="house-example-committee", family_key="H:Example Committee", name="Example Committee",
+        chamber="House", is_money_committee=False,
+        now=wc.CommitteeNow(n_open_now=12, next_deadline=day, days_to_next_deadline=28),
+        comparison=season,
+    )  # fmt: skip
+    ref = wc.BillRef(bill_number="HB1", title_short="Example short title.", status="open",
+                     p_law=0.71)  # fmt: skip
+    member_season = wc.MemberSeason(
+        session_year=2025, chamber="House", party="I", n_bills=12, n_m1=9, n_m2=8, n_m3=7,
+        n_m4=6, rate_m1=0.75, rate_m2=0.6667, rate_m3=0.5833, rate_m4=0.5,
+        chamber_median_rate_m1=0.7, chamber_median_rate_m2=0.6, chamber_median_rate_m3=0.5,
+        chamber_median_rate_m4=0.4, rate_m1_vs_chamber=0.05, rate_m2_vs_chamber=0.0667,
+        rate_m3_vs_chamber=0.0833, rate_m4_vs_chamber=0.1, n_bills_bipartisan=3,
+        bipartisan_copatron_index=0.25, les_score=1.2,
+    )  # fmt: skip
+    member = wc.MemberSummary(
+        id="12345", person_key="12345", name="Example Patron", chamber="House", party="I",
+        district="HD-001",
+        n_bills_now=2, comparison=member_season,
+    )  # fmt: skip
     return {
+        "committees": wc.Committees(
+            schema_version=v,
+            generated_at_utc=now,
+            session_year=2027,
+            comparison_year=2025,
+            committees=[committee_summary],
+        ),  # fmt: skip
+        "committee": wc.CommitteeDetail(
+            **committee_summary.model_dump(),
+            schema_version=v,
+            generated_at_utc=now,
+            seasons=[season],
+            bills=[ref],
+        ),  # fmt: skip
+        "legislators": wc.Legislators(
+            schema_version=v,
+            generated_at_utc=now,
+            session_year=2027,
+            comparison_year=2025,
+            min_bills_to_rank=10,
+            members=[member],
+        ),  # fmt: skip
+        "legislator": wc.MemberDetail(
+            **member.model_dump(),
+            schema_version=v,
+            generated_at_utc=now,
+            seasons=[member_season],
+            bills=[ref],
+        ),  # fmt: skip
         "bill_open": bill_open,
         "bill_resolved": bill_done,
         "bill_awaiting": bill_wait,
@@ -168,6 +225,9 @@ def examples() -> dict[str, wc.Contract]:
                 bills=3, open=1, awaiting_record=1, enacted=1, failed=0, incorporated=0, continued=0
             ),
             preview=wc.Preview(note="Example preview note.", as_of=day),
+            download=wc.Download(
+                path="downloads/bill_odds_2027_forecasts.csv", sha256="0" * 64, bytes=1024, rows=3
+            ),
             site=wc.Site(
                 name="Example Site",
                 url="https://example.org",

@@ -1,0 +1,436 @@
+{
+  "$defs": {
+    "BillRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bill_number": {
+          "pattern": "^(HB|SB)[1-9][0-9]*$",
+          "title": "Bill Number",
+          "type": "string"
+        },
+        "p_law": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P Law"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "awaiting_record",
+            "enacted",
+            "failed",
+            "incorporated",
+            "continued"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "title_short": {
+          "title": "Title Short",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bill_number",
+        "title_short",
+        "status",
+        "p_law"
+      ],
+      "title": "BillRef",
+      "type": "object"
+    },
+    "MemberSeason": {
+      "additionalProperties": false,
+      "description": "One mart_legislator_bi row of a closed session (definitions in the mart's header).",
+      "properties": {
+        "bipartisan_copatron_index": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bipartisan Copatron Index"
+        },
+        "chamber": {
+          "enum": [
+            "House",
+            "Senate"
+          ],
+          "title": "Chamber",
+          "type": "string"
+        },
+        "chamber_median_rate_m1": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Chamber Median Rate M1"
+        },
+        "chamber_median_rate_m2": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Chamber Median Rate M2"
+        },
+        "chamber_median_rate_m3": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Chamber Median Rate M3"
+        },
+        "chamber_median_rate_m4": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Chamber Median Rate M4"
+        },
+        "les_score": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Les Score"
+        },
+        "n_bills": {
+          "minimum": 0,
+          "title": "N Bills",
+          "type": "integer"
+        },
+        "n_bills_bipartisan": {
+          "minimum": 0,
+          "title": "N Bills Bipartisan",
+          "type": "integer"
+        },
+        "n_m1": {
+          "minimum": 0,
+          "title": "N M1",
+          "type": "integer"
+        },
+        "n_m2": {
+          "minimum": 0,
+          "title": "N M2",
+          "type": "integer"
+        },
+        "n_m3": {
+          "minimum": 0,
+          "title": "N M3",
+          "type": "integer"
+        },
+        "n_m4": {
+          "minimum": 0,
+          "title": "N M4",
+          "type": "integer"
+        },
+        "party": {
+          "anyOf": [
+            {
+              "enum": [
+                "D",
+                "R",
+                "I"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party"
+        },
+        "rate_m1": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate M1"
+        },
+        "rate_m1_vs_chamber": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": -1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate M1 Vs Chamber"
+        },
+        "rate_m2": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate M2"
+        },
+        "rate_m2_vs_chamber": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": -1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate M2 Vs Chamber"
+        },
+        "rate_m3": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate M3"
+        },
+        "rate_m3_vs_chamber": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": -1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate M3 Vs Chamber"
+        },
+        "rate_m4": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate M4"
+        },
+        "rate_m4_vs_chamber": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": -1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate M4 Vs Chamber"
+        },
+        "session_year": {
+          "title": "Session Year",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "session_year",
+        "chamber",
+        "party",
+        "n_bills",
+        "n_m1",
+        "n_m2",
+        "n_m3",
+        "n_m4",
+        "rate_m1",
+        "rate_m2",
+        "rate_m3",
+        "rate_m4",
+        "chamber_median_rate_m1",
+        "chamber_median_rate_m2",
+        "chamber_median_rate_m3",
+        "chamber_median_rate_m4",
+        "rate_m1_vs_chamber",
+        "rate_m2_vs_chamber",
+        "rate_m3_vs_chamber",
+        "rate_m4_vs_chamber",
+        "n_bills_bipartisan",
+        "bipartisan_copatron_index",
+        "les_score"
+      ],
+      "title": "MemberSeason",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bills": {
+      "description": "This session's bills as chief patron.",
+      "items": {
+        "$ref": "#/$defs/BillRef"
+      },
+      "title": "Bills",
+      "type": "array"
+    },
+    "chamber": {
+      "enum": [
+        "House",
+        "Senate"
+      ],
+      "title": "Chamber",
+      "type": "string"
+    },
+    "comparison": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MemberSeason"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The last closed session of the same length, if the member served then."
+    },
+    "district": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "District"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "id": {
+      "description": "URL slug of person_key.",
+      "pattern": "^[a-z0-9-]+$",
+      "title": "Id",
+      "type": "string"
+    },
+    "n_bills_now": {
+      "description": "Bills filed this session as chief patron.",
+      "minimum": 0,
+      "title": "N Bills Now",
+      "type": "integer"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "party": {
+      "anyOf": [
+        {
+          "enum": [
+            "D",
+            "R",
+            "I"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Party"
+    },
+    "person_key": {
+      "description": "LegiScan people_id, or lis:<member id> for a member LegiScan lacks.",
+      "title": "Person Key",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "seasons": {
+      "description": "Every closed session served, oldest first.",
+      "items": {
+        "$ref": "#/$defs/MemberSeason"
+      },
+      "title": "Seasons",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "person_key",
+    "name",
+    "chamber",
+    "party",
+    "district",
+    "n_bills_now",
+    "comparison",
+    "schema_version",
+    "generated_at_utc",
+    "seasons",
+    "bills"
+  ],
+  "title": "MemberDetail",
+  "type": "object"
+}
