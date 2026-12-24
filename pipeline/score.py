@@ -80,6 +80,20 @@ def stale_after(session_day: bool, path: Path = SITE_YAML) -> int:
     return int(pub[key])
 
 
+def hourly_until_tomorrow(session_code: str, now: dt.datetime, session_day: bool) -> bool:
+    """Whether the tree built now will be followed by hourly runs through the night: only on a
+    session day followed by another. After the last session day (adjournment, the reconvened
+    day) the next run is the 06:17 daily, about ten hours after the last heartbeat, so the
+    in-session limit of 480 minutes put a false "out of date" notice on every page the next
+    morning (the launch audit, D-67)."""
+    from pipeline import schedule
+
+    if not session_day:
+        return False
+    tomorrow = now.astimezone(schedule.EASTERN).date() + dt.timedelta(days=1)
+    return schedule.is_session_day(tomorrow, asof_rule.calendar_dates(session_code))
+
+
 def site_scores(snapshot: list[dict], details: list[dict], stages: dict, trajectories: dict):
     """The scorer's rows in the shape model.publish.build_payloads reads."""
     by_key = {d["bill_key"]: d for d in details}
@@ -201,7 +215,7 @@ def run(
             stage_clock.run_started(marks, now),
             preview=None,
             data_notice=notice,
-            stale_after_minutes=stale_after(session_day),
+            stale_after_minutes=stale_after(hourly_until_tomorrow(session_code, now, session_day)),
             pipeline_lag=lag,
             stages=timed,
             tables=model_row_counts(db),
