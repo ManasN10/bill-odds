@@ -691,6 +691,7 @@ def build_payloads(
     run_started: dt.datetime,
     preview: wc.Preview | None = None,
     data_notice: str | None = None,
+    stale_after_minutes: int | None = None,
 ) -> dict[str, wc.Contract]:
     """Every file of the site's data tree, as {relative path: model}. `data_notice` is the
     D-58 option B label (`bills_only_notice` in config/site.yaml) when Bills.csv set the day.
@@ -887,7 +888,7 @@ def build_payloads(
         run_started_at_utc=run_started,
         run_seconds=round((now - run_started).total_seconds(), 1),
         data_through_date=as_of,
-        stale_after_minutes=int(site["publish"]["stale_after_minutes"]),
+        stale_after_minutes=stale_after_minutes or int(site["publish"]["stale_after_minutes"]),
         lis_files=lis_files(session_code, now),
         overdue_records=overdue_records(payloads, today),
     )
@@ -949,16 +950,15 @@ def serialize(model: wc.Contract) -> str:
 
 
 # ---------------------------------------------------------------- writing
-def write_tree(
+def stage_tree(
     payloads: dict[str, wc.Contract],
-    target: Path = WEB_DATA,
+    staging: Path,
     check: Callable[[Path], None] | None = None,
-) -> None:
-    """Validate every file against its schema, write the tree beside the target, run `check`
-    on the written tree (the reconciliation, model/reconcile.py), then swap. A failed check
-    raises before the swap, so the live tree stays as it was (invariant 9)."""
+) -> Path:
+    """Validate every file against its schema and write the tree to `staging` (replaced if it
+    exists), then run `check` on it (the reconciliation, model/reconcile.py). Nothing live is
+    touched: the production pipeline writes its snapshot between this and `swap_in`."""
     checks = validators()
-    staging = target.with_name(target.name + ".staging")
     if staging.exists():
         shutil.rmtree(staging)
     for rel, model in sorted(payloads.items()):
@@ -975,6 +975,11 @@ def write_tree(
         out.write_text(download_csv(payloads))
     if check is not None:
         check(staging)
+    return staging
+
+
+def swap_in(staging: Path, target: Path = WEB_DATA) -> None:
+    """Replace `target` with the staged tree (two renames, so a reader sees one or the other)."""
     old = target.with_name(target.name + ".old")
     if old.exists():
         shutil.rmtree(old)
@@ -983,6 +988,16 @@ def write_tree(
     staging.rename(target)
     if old.exists():
         shutil.rmtree(old)
+
+
+def write_tree(
+    payloads: dict[str, wc.Contract],
+    target: Path = WEB_DATA,
+    check: Callable[[Path], None] | None = None,
+) -> None:
+    """Validate, write beside the target, check, then swap. A failed check raises before the
+    swap, so the live tree stays as it was (invariant 9)."""
+    swap_in(stage_tree(payloads, target.with_name(target.name + ".staging"), check), target)
 
 
 def snapshot_probabilities(payloads: dict[str, wc.Contract]) -> dict[str, str]:

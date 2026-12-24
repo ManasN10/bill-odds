@@ -145,15 +145,15 @@ def test_manifest_metadata_must_name_model_session_and_day(tmp_path):
         audit.write(tmp_path, scores(), {"model_version": "v1.0.0", "session_code": "20271"}, T0)
 
 
-def test_delta_24h_is_against_the_previous_day_nearest_24_hours_before(tmp_path):
+def test_delta_24h_is_against_the_previous_days_last_snapshot(tmp_path):
     day1 = META | {"as_of": "2027-01-19"}
-    audit.write(tmp_path, scores(0.30), day1, T0 - dt.timedelta(hours=30))
-    audit.write(tmp_path, scores(0.40), day1, T0 - dt.timedelta(hours=23))
+    audit.write(tmp_path, scores(0.30), day1, T0 - dt.timedelta(hours=26))
+    audit.write(tmp_path, scores(0.40), day1, T0 - dt.timedelta(hours=14))  # the day's last
     path = audit.write(tmp_path, scores(0.45), META | {"as_of": "2027-01-20"}, T0)
     m = json.loads(path.read_text())
     rows = audit.read_snapshot(tmp_path, m)
     assert rows[0]["delta_24h"] == "0.050000"
-    assert m["delta_24h_against"] == (T0 - dt.timedelta(hours=23)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert m["delta_24h_against"] == (T0 - dt.timedelta(hours=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def test_no_delta_after_a_missed_day(tmp_path):

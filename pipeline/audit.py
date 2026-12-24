@@ -12,6 +12,9 @@
   removing or editing any earlier snapshot breaks the chain from that point on (a hash chain).
   The pipeline then attests the manifest (Sigstore), which fixes when it existed.
 
+**The 24-hour change** is today's forecast minus the previous as-of day's last published one,
+the same number the site shows (it reads the same snapshots as the bill's trajectory).
+
 **When a snapshot is written.** Only when the forecasts differ from the head snapshot (a
 probability, a status, a stage, the as-of day or the model version), so an hourly run with
 nothing new adds nothing. That also makes a retry safe: rerunning after a run that pushed its
@@ -113,18 +116,17 @@ def same_forecasts(a: list[dict], b: list[dict]) -> bool:
 
 
 def previous_for_delta(audit_dir: Path, as_of: dt.date, now: dt.datetime) -> dict | None:
-    """The snapshot of the previous as-of day generated nearest to 24 hours before `now`, as in
-    D-56; none after a missed night, so a two-day change is never labelled 24 hours."""
-    target, best = now - dt.timedelta(hours=24), None
+    """The last snapshot of the previous as-of day generated before `now`: the forecast the site
+    showed for that day, so the snapshot's delta_24h equals the site's 24-hour change (both are
+    today minus the previous day's published point). None after a missed day, so a two-day
+    change is never labelled 24 hours (D-56)."""
+    best = None
     for path in manifests(audit_dir):
         m = json.loads(path.read_text())
         t = dt.datetime.fromisoformat(m["generated_at_utc"].replace("Z", "+00:00"))
-        if m["as_of"] != str(as_of - dt.timedelta(days=1)) or t >= now:
-            continue
-        gap = abs((t - target).total_seconds())
-        if best is None or gap < best[0]:
-            best = (gap, m)
-    return None if best is None else best[1]
+        if m["as_of"] == str(as_of - dt.timedelta(days=1)) and t < now:
+            best = m  # manifests sort by time, so the last match is the day's last
+    return best
 
 
 def snapshot_rows(scores: list[dict], meta: dict, now: dt.datetime, prev: dict[str, str]) -> list:

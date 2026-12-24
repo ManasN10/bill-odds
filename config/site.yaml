@@ -17,6 +17,15 @@ publish:
   # runs daily until the session (D-51), so a day plus two hours of slack; Phase 5 tightens it
   # for hourly runs.
   stale_after_minutes: 1560
+  # On session days the pipeline runs hourly and redeploys at least every
+  # heartbeat_hours_in_session hours (D-60), so the site can call itself stale sooner: two
+  # missed heartbeats.
+  stale_after_minutes_in_session: 480
+  heartbeat_hours_in_session: 4
+  # The frozen model the live pipeline publishes (model/artifacts/frozen/<version>, D-18).
+  # null until the owner's freeze (D-60): with no frozen model nothing can be published, and
+  # manual runs are rehearsals.
+  model_version: null
   # Shown on every page while Bills.csv sets the as-of day because History.csv is not current
   # yet (D-58 option B; wording decided by the owner, D-60).
   bills_only_notice: "Based on hourly bill updates. The state's full history file is not current yet, so some actions may be missing."
