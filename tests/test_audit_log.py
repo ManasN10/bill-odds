@@ -223,6 +223,20 @@ def test_history_check_catches_a_commit_that_deleted_a_file(tmp_path):
         audit.check_history(a)
 
 
+def test_a_rehearsal_before_the_audit_log_branch_exists_checks_an_empty_repository(tmp_path):
+    """The first rehearsal from release-v1 (run 51842830751) stopped at `verify --git`: with no
+    `audit-log` branch yet the workflow starts from `git init`, and `git log HEAD` fails on a
+    repository with no commit. Empty, then after the rehearsal's local commit, both verify."""
+    empty = tmp_path / "audit"
+    git(tmp_path, "init", "-q", "-b", "audit-log", str(empty))
+    assert audit.main(["verify", "--audit-dir", str(empty), "--git"]) == 0
+    assert audit.check_history(empty) == 0
+    audit.write(empty, scores(), META, T0)
+    assert audit.commit_and_push(empty, "rehearsal check", push=False)
+    assert audit.main(["verify", "--audit-dir", str(empty), "--git"]) == 0
+    assert audit.check_history(empty) == 1
+
+
 def test_trajectory_points_stay_in_date_order_when_todays_day_is_earlier(tmp_path):
     """If a run ever carries an as-of day before the last snapshot's, its point is sorted into
     place, never appended after a later day (the scoring step holds such a run anyway)."""

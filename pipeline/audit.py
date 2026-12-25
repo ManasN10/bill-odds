@@ -291,7 +291,15 @@ def commit_and_push(
 
 def check_history(audit_dir: Path) -> int:
     """No commit on the branch ever modified, renamed or deleted a file; returns the commit
-    count. Run by CI, after branch protection (no force pushes) as a second line."""
+    count. Run by CI, after branch protection (no force pushes) as a second line.
+
+    A repository with no commit yet has no history to check (0). That is the rehearsal's local
+    stand-in before the owner creates `audit-log` (pipeline.yml); a publishing run refuses to
+    start without the real branch, so it never reaches this case."""
+    has_commit = subprocess.run(["git", "-C", str(audit_dir), "rev-parse", "--verify", "-q",
+                                 "HEAD"], capture_output=True).returncode == 0  # fmt: skip
+    if not has_commit:
+        return 0
     out = _git(
         audit_dir,
         "log",
