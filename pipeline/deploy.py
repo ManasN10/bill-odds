@@ -7,10 +7,15 @@
 artifact lasts (7 days). Re-running an old deploy job would put that run's forecasts back on the
 site over newer ones. So before it deploys, the deploy job compares this run's generation time
 with two others, and refuses if either is newer:
-- the live site's `status.json`, which is what readers see now (a 404 means nothing is live yet;
-  any other failure, after a few tries, refuses: the next run tries again);
 - the head manifest of the audit log, the newest forecast already on the record, which may not
-  be on the site yet if its own deploy failed.
+  be on the site yet if its own deploy failed. This check alone already keeps older forecasts
+  off the site: a newer run with different forecasts always writes a newer snapshot, and one
+  with the same forecasts writes none, so what an old run would restore is the same numbers;
+- the live site's `status.json`, which is what readers see now. It also catches that last case,
+  where the numbers are the same but the "Updated" time and the stale notice would go back. A
+  404 means nothing is live yet. If the site cannot be read after a few tries (an outage, or a
+  broken deploy), the check warns and relies on the audit log alone, so a deploy can still
+  repair a broken site.
 An equal time is the same run, so re-running a deploy that failed is still allowed.
 
 Vercel can report success and still serve the previous deployment for a moment, or a
@@ -85,11 +90,15 @@ def _http_get(u):
                      follow_redirects=True)  # fmt: skip
 
 
+class Unreadable(RuntimeError):
+    """The live site gave no usable answer."""
+
+
 def live_generated(url: str, *, get=None, tries: int = 4, wait: float = 15, sleep=time.sleep,
                    tag: str = "") -> dt.datetime | None:  # fmt: skip
     """When the forecasts the live site serves were generated; None if it serves none (404).
-    Anything else (an error page, a timeout, a body without the field) is retried, then raises:
-    an unknown live site is not a reason to deploy over it."""
+    Anything else (an error page, a timeout, a body without the field) is retried, then raises
+    Unreadable."""
     get = get or _http_get
     problem = "no answer"
     for attempt in range(tries):
@@ -104,16 +113,21 @@ def live_generated(url: str, *, get=None, tries: int = 4, wait: float = 15, slee
             problem = f"{type(exc).__name__}: {exc}"
         log.warning("event=live_read_error problem=%r attempt=%d", problem, attempt)
         sleep(wait)
-    raise NotNewest(f"cannot read what {url} serves ({problem}), so cannot tell it is older")
+    raise Unreadable(f"cannot read what {url} serves ({problem})")
 
 
 def check_newest(tree: Path, audit_dir: Path, url: str, **live_kw) -> dict:
     """Raise NotNewest if the live site or the audit log holds forecasts newer than this run's
-    tree; otherwise return the three times compared."""
+    tree; otherwise return the times compared (`live` is None when nothing is live or the site
+    could not be read, and `live_read` says which)."""
     from pipeline import audit
 
     ours = parse_utc(json.loads((tree / "status.json").read_text())["generated_at_utc"])
-    live = live_generated(url, **live_kw)
+    try:
+        live, live_read = live_generated(url, **live_kw), True
+    except Unreadable as exc:
+        log.warning("event=live_unreadable error=%s fallback=audit_log_only", exc)
+        live, live_read = None, False
     head = audit.head(audit_dir)
     recorded = parse_utc(head[1]["generated_at_utc"]) if head else None
     problems = []
@@ -128,8 +142,9 @@ def check_newest(tree: Path, audit_dir: Path, url: str, **live_kw) -> dict:
                         + ". An old run's deploy never goes out again; the next run deploys "
                         "the newest forecasts.")  # fmt: skip
     seen = {"ours": ours, "live": live, "recorded": recorded}
-    log.info("event=newest %s", " ".join(f"{k}={v and v.isoformat()}" for k, v in seen.items()))
-    return seen
+    log.info("event=newest live_read=%s %s", str(live_read).lower(),
+             " ".join(f"{k}={v and v.isoformat()}" for k, v in seen.items()))  # fmt: skip
+    return seen | {"live_read": live_read}
 
 
 def main(argv: list[str] | None = None) -> int:

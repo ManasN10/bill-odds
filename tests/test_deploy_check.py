@@ -123,10 +123,13 @@ def test_nothing_live_yet_and_an_empty_audit_log_allow_the_first_deploy(tree, tm
     assert len(calls) == 1
 
 
-def test_a_live_site_that_cannot_be_read_refuses_after_retries(tree, tmp_path):
-    """An unknown live site is no reason to deploy over it; the next run tries again."""
+def test_a_live_site_that_cannot_be_read_falls_back_to_the_audit_log(tree, tmp_path):
+    """An outage or a broken deploy must not stop the deploy that repairs it, but the audit log
+    still refuses an old run (it alone keeps older forecasts off the site)."""
     get, calls = live_status(502)
-    with pytest.raises(deploy.NotNewest, match="cannot read"):
-        deploy.check_newest(tree, tmp_path / "no-audit", "https://x.org", get=get,
-                            sleep=lambda s: 0, tries=3)  # fmt: skip
-    assert len(calls) == 3
+    seen = deploy.check_newest(tree, tmp_path / "no-audit", "https://x.org", get=get,
+                               sleep=lambda s: 0, tries=3)  # fmt: skip
+    assert len(calls) == 3 and seen["live_read"] is False and seen["live"] is None
+    audit_dir = audit_log(tmp_path, "2027-01-20T19:20:00Z")
+    with pytest.raises(deploy.NotNewest, match="audit log already holds"):
+        deploy.check_newest(tree, audit_dir, "https://x.org", get=get, sleep=lambda s: 0, tries=3)
