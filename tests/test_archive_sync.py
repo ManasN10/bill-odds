@@ -197,6 +197,29 @@ def test_gate_deploys_once_then_exits_early_until_new_data_arrives(raw, monkeypa
     assert (forced["deploy"], forced["reason"]) == ("true", "forced")
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "",
+        "http://x.vercel.app",  # not https
+        "https://x.vercel.app/path?q=1",
+        "https://x.vercel.app\nfingerprint=evil",  # a second line
+        "https://x.vercel.app\n",  # a trailing newline (a bare `$` would accept it)
+        "https://user@x.vercel.app",
+        "Vercel CLI 69.7.0\nhttps://x.vercel.app",  # a noisy capture of the CLI's output
+    ],
+)
+def test_the_deploy_marker_takes_only_a_plain_https_url(raw, url):
+    """The URL reaches the record job from the deploy job, which runs npm and Vercel code
+    (D-71): anything but one plain https origin is refused and no marker is written."""
+    store = MemoryStore()
+    assert gate.main(["mark", "--url", url, "--fingerprint", "f" * 64], store=store) == 1
+    assert store.objects == {}
+    ok = ["mark", "--url", "https://bill-odds-abc123-team.vercel.app", "--fingerprint", "f" * 64]
+    assert gate.main(ok, store=store) == 0
+    assert gate.marker_key("f" * 64) in store.objects
+
+
 def test_ci_pull_refuses_to_start_from_an_empty_bucket(raw):
     store = MemoryStore()
     assert sync.main(["pull", "--expect-archive"], store=store) == sync.EXIT_INTEGRITY

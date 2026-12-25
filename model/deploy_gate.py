@@ -29,6 +29,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -45,6 +46,10 @@ from ingest.archive_sync import (
 from model.publish import eastern_date
 
 DEPLOY_PREFIX = "_deploys/"
+# The URL `vercel deploy` prints, e.g. https://bill-odds-abc123-team.vercel.app. It reaches the
+# record job from the deploy job, which runs third-party code (D-71), so it must look like one
+# plain https origin before it is written into the bucket.
+URL_RE = re.compile(r"https://[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/?")
 log = logging.getLogger("model.deploy_gate")
 
 
@@ -144,6 +149,9 @@ def main(argv: list[str] | None = None, *, store: Store | None = None) -> int:
         write_outputs({"deploy": str(deploy).lower(), "fingerprint": fp, "reason": reason})
         return 0
 
+    if not URL_RE.fullmatch(args.url):
+        log.error("event=bad_url url=%r", args.url[:200])
+        return 1
     fp = args.fingerprint or current_fingerprint()
     record = {
         "fingerprint": fp,
