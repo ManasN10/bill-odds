@@ -11,14 +11,21 @@
 # - A rehearsal runs every step up to a finished, validated web tree and a local audit-log commit,
 #   and builds the site, but it cannot deploy, push to audit-log, attest, file issues, ping the
 #   dead-man's switch or touch the live site: the jobs that could are skipped, and the `run` job
-#   has read-only permissions and no Vercel or Healthchecks secret.
+#   has read-only permissions and no Vercel or Healthchecks secret. Its tree leaves the run job
+#   only for the site build, and is deleted as soon as that build is done.
 # - Publishing needs the input (or the variable) AND a frozen model that verifies. Asking to
 #   publish without one fails the run instead of quietly rehearsing.
 #
 # Order in a publishing run: the snapshot is pushed and attested before the site changes, so a
 # published number always has its audit record first (invariant 5). Every step is safe to rerun:
 # unchanged forecasts add no snapshot, and a deploy that failed leaves no marker, so the next run
-# deploys again.
+# deploys again. Re-running an old run's deploy is refused once anything newer is live or on the
+# record (pipeline/deploy.py check-newest, D-71).
+#
+# Secrets and third-party code (D-71): a step's code can read every secret its job was handed
+# (they sit in the runner's memory for the whole job), so the bucket keys (R2_*) go only to jobs
+# that run no npm or Vercel code. The site build has its own job with no secret, and the deploy
+# record its own job after the deploy.
 name: pipeline
 
 on:
@@ -71,8 +78,8 @@ jobs:
       held: ${{ steps.score.outputs.held }}
       audit_head: ${{ steps.audit.outputs.head }}
       run_digest: ${{ steps.run_digest.outputs.digest }}
-    # The bucket's keys go only to the steps that read or write the bucket, never job-wide:
-    # `npm ci` and the site build below run third-party install scripts.
+    # The bucket's keys go only to the steps that read or write the bucket, never job-wide. This
+    # job runs no npm or Vercel code at all (D-71): the site build is the `build` job.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -302,10 +309,11 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-      # Everything that leaves this job is fingerprinted and uploaded before any npm code runs:
-      # `npm ci` runs third-party install scripts, which could otherwise rewrite the forecasts
-      # the audit job signs, or the findings the report job files (the launch audit, D-67).
-      # The audit job recomputes the digest and refuses a run that does not match.
+      # Everything that leaves this job is fingerprinted here, before any npm code runs in the
+      # later jobs: `npm ci` runs third-party install scripts, and any job of the run may upload
+      # an artifact, so the forecasts the audit job signs could otherwise be swapped (the launch
+      # audit, D-67). The audit, deploy and record jobs recompute the digest and refuse a
+      # mismatch.
       - name: Digest of the run (before any npm code)
         id: run_digest
         if: steps.score.outputs.scored == 'true' && steps.mode.outputs.mode == 'publish'
@@ -314,16 +322,19 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "run digest $digest"
 
-      - name: Keep the run for the publish job
-        if: steps.score.outputs.scored == 'true' && steps.mode.outputs.mode == 'publish'
+      # A publish keeps the run for the audit, deploy and record jobs. A rehearsal's tree leaves
+      # only for the site build: the `forget` job deletes it right after, and it expires after a
+      # day if that job fails (no rehearsal forecasts are kept before go-live).
+      - name: Keep the run for the later jobs
+        if: steps.score.outputs.scored == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: run
           path: run/
-          retention-days: 7
+          retention-days: ${{ steps.mode.outputs.mode == 'publish' && 7 || 1 }}
           if-no-files-found: error
 
-      # Rehearsals keep only the findings (no forecasts leave the run before go-live).
+      # The findings are kept by every run, for the report job.
       - name: Keep the findings
         if: ${{ always() && hashFiles('run/findings.json') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -335,20 +346,6 @@ jobs:
             run/sanity.json
           retention-days: 7
           if-no-files-found: ignore
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.score.outputs.scored == 'true'
-        with:
-          node-version: "24"
-
-      # The site builds with this run's tree (every page parses its JSON with the contract).
-      # A rehearsal stops here; a publish builds again for Vercel in the publish job.
-      - name: Build the site with this run's data
-        if: steps.score.outputs.scored == 'true'
-        working-directory: web
-        run: |
-          rm -rf public/data && cp -R "$RUN_DIR/web/data" public/data
-          npm ci && npm test && npm run build
 
       - name: Summary
         if: always()
@@ -371,11 +368,62 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # The site builds with this run's tree (every page parses its JSON with the contract), in a job
+  # that holds no secret and can only read (D-71). A rehearsal stops here; a publish builds
+  # again for Vercel in the deploy job.
+  build:
+    needs: run
+    if: needs.run.outputs.scored == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: run
+          path: run
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Build the site with this run's data
+        working-directory: web
+        run: |
+          rm -rf public/data && cp -R "$RUN_DIR/web/data" public/data
+          npm ci && npm test && npm run build
+
+  # A rehearsal's forecasts are not published, so its tree is deleted once the site build has
+  # used it. No checkout and no code but the runner's own `gh`; its only right is deleting this
+  # run's artifacts.
+  forget:
+    needs: [run, build]
+    if: always() && needs.run.outputs.mode == 'rehearsal' && needs.run.outputs.scored == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # delete this run's `run` artifact
+    steps:
+      - name: Delete the rehearsal's tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          ids=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name == "run") | .id')
+          for id in $ids; do
+            gh api -X DELETE "repos/$REPO/actions/artifacts/$id"
+          done
+          echo "deleted the run artifact: ${ids:-none found}"
+
   # The audit record first, in a job that runs no npm or Vercel code: it alone holds the token
   # that can push to audit-log and the right to sign. Only Python packages from uv.lock run
-  # here.
+  # here. It waits for the site build, so a tree the site cannot build is never recorded.
   audit:
-    needs: run
+    needs: [run, build]
     if: needs.run.outputs.mode == 'publish' && needs.run.outputs.scored == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -445,8 +493,9 @@ jobs:
             ${{ steps.snapshot.outputs.head }}
             ${{ steps.snapshot.outputs.snapshot }}
 
-  # The site, after its audit record exists. Read-only token: npm ci and the Vercel build run
-  # third-party code, which must not reach audit-log or the signing identity.
+  # The site, after its audit record exists. Read-only token and no bucket key: npm ci and the
+  # Vercel build run third-party code, which must not reach audit-log, the signing identity or
+  # the private bucket (D-71). The deploy's record is the `record` job.
   deploy:
     needs: [run, audit]
     runs-on: ubuntu-24.04
@@ -454,6 +503,8 @@ jobs:
     environment: production
     permissions:
       contents: read
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -468,11 +519,31 @@ jobs:
           name: run
           path: run
 
+      - name: The run is the one fingerprinted before the site build
+        env:
+          EXPECTED: ${{ needs.run.outputs.run_digest }}
+        run: |
+          digest=$(cd run && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          if [ -z "$EXPECTED" ] || [ "$digest" != "$EXPECTED" ]; then
+            echo "::error::the run artifact ($digest) is not the one the run job fingerprinted ($EXPECTED)"
+            exit 1
+          fi
+
       - name: Put this run's tree in place
         run: |
           rm -rf web/public/data
           mv "$RUN_DIR/web/data" web/public/data
           uv run --frozen python -m pipeline.guard check --run-dir "$RUN_DIR" --tree web/public/data
+
+      # GitHub can re-run this job of an old run for as long as its artifact lasts. Before any
+      # third-party code runs, and again right before the deploy (the build takes minutes): the
+      # live site and the audit log must hold nothing newer than this run (P2, D-71).
+      - name: Nothing newer is live or on the record
+        run: |
+          git fetch --no-tags origin audit-log
+          git worktree add --detach "$RUNNER_TEMP/audit" FETCH_HEAD
+          uv run --frozen python -m pipeline.deploy check-newest --tree web/public/data \
+            --audit-dir "$RUNNER_TEMP/audit"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -493,6 +564,13 @@ jobs:
       - name: Build for Vercel (no token)
         run: npx --yes "$VERCEL_CLI" build --prod
 
+      - name: Still nothing newer (right before the deploy)
+        run: |
+          git -C "$RUNNER_TEMP/audit" fetch --no-tags origin audit-log
+          git -C "$RUNNER_TEMP/audit" checkout -q --detach FETCH_HEAD
+          uv run --frozen python -m pipeline.deploy check-newest --tree web/public/data \
+            --audit-dir "$RUNNER_TEMP/audit"
+
       - name: Deploy to production
         id: deploy
         env:
@@ -506,15 +584,51 @@ jobs:
       - name: The live site serves this run's files
         run: uv run --frozen python -m pipeline.deploy check-live --tree web/public/data
 
-      # Only now: a deploy that failed or never went live leaves no marker, and the next run
-      # deploys again.
+  # The deploy's record, in a job that runs no npm or Vercel code, since it holds the bucket's
+  # keys (W2, D-71). It takes only the URL from the deploy job, and checks again itself that the
+  # live site serves this run's files, so a re-run of an old record cannot mark a deploy that is
+  # no longer live. A deploy that failed or never went live leaves no marker, and the next run
+  # deploys again.
+  record:
+    needs: [run, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - run: uv sync --frozen
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: run
+          path: run
+
+      - name: The run is the one fingerprinted before the site build
+        env:
+          EXPECTED: ${{ needs.run.outputs.run_digest }}
+        run: |
+          digest=$(cd run && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          if [ -z "$EXPECTED" ] || [ "$digest" != "$EXPECTED" ]; then
+            echo "::error::the run artifact ($digest) is not the one the run job fingerprinted ($EXPECTED)"
+            exit 1
+          fi
+
+      - name: The live site still serves this run's files
+        run: uv run --frozen python -m pipeline.deploy check-live --tree "$RUN_DIR/web/data"
+
       - name: Record the deploy, its lag and the day's run
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          URL: ${{ steps.deploy.outputs.url }}
+          URL: ${{ needs.deploy.outputs.url }}
           FINGERPRINT: ${{ needs.run.outputs.fingerprint }}
           CADENCE: ${{ needs.run.outputs.cadence }}
         run: |
@@ -525,7 +639,7 @@ jobs:
           fi
 
   report:
-    needs: [run, audit, deploy]
+    needs: [run, build, forget, audit, deploy, record]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -551,18 +665,22 @@ jobs:
         id: outcome
         env:
           RUN_RESULT: ${{ needs.run.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          FORGET_RESULT: ${{ needs.forget.result }}
           AUDIT_RESULT: ${{ needs.audit.result }}
           DEPLOY_RESULT: ${{ needs.deploy.result }}
+          RECORD_RESULT: ${{ needs.record.result }}
           GATE_RUN: ${{ needs.run.outputs.run }}
         # Anything but success or skipped is a failure: a job that times out or loses its
         # runner ends "cancelled", and counting only "failure" closed the open issue and pinged
         # success after a run that published nothing (the launch audit, D-67). A tick the gate
         # skipped ran nothing, so it is idle: it neither opens nor clears the failure issue.
         run: |
-          detail="run: $RUN_RESULT; audit: $AUDIT_RESULT; deploy: $DEPLOY_RESULT"
+          detail="run: $RUN_RESULT; build: $BUILD_RESULT; forget: $FORGET_RESULT; audit: $AUDIT_RESULT; deploy: $DEPLOY_RESULT; record: $RECORD_RESULT"
           echo "detail=$detail" >> "$GITHUB_OUTPUT"
           failed=false
-          for result in "$RUN_RESULT" "$AUDIT_RESULT" "$DEPLOY_RESULT"; do
+          for result in "$RUN_RESULT" "$BUILD_RESULT" "$FORGET_RESULT" "$AUDIT_RESULT" \
+            "$DEPLOY_RESULT" "$RECORD_RESULT"; do
             case "$result" in
               success | skipped) ;;
               *) failed=true ;;
