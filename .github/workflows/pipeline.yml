@@ -470,6 +470,26 @@ jobs:
       - name: Only the frozen model's forecast may publish
         run: uv run --frozen python -m pipeline.guard check --run-dir "$RUN_DIR" --tree "$RUN_DIR/web/data"
 
+      # The grading rules are fixed before the first forecast that counts (D-10, D-71): no
+      # publish until audit-log holds the final pre-registration, and the code's copy is that
+      # text, plus only dated addenda at its end. The attestation below signs it with each
+      # snapshot, so its earliest signature is no later than the first published forecast's.
+      - name: The pre-registration is on the record
+        run: |
+          rec=audit/PREREGISTRATION.md
+          if [ ! -f "$rec" ]; then
+            echo "::error::audit-log has no PREREGISTRATION.md: commit the final version there before the first publish"
+            exit 1
+          fi
+          if head -n 5 "$rec" | grep -qi "status: draft"; then
+            echo "::error::the pre-registration on audit-log is still marked as a draft"
+            exit 1
+          fi
+          if ! head -c "$(wc -c < "$rec")" docs/PREREGISTRATION.md | cmp -s - "$rec"; then
+            echo "::error::docs/PREREGISTRATION.md does not begin with the recorded text"
+            exit 1
+          fi
+
       - name: Write and push the snapshot (never forced)
         id: snapshot
         env:
@@ -492,6 +512,7 @@ jobs:
           subject-path: |
             ${{ steps.snapshot.outputs.head }}
             ${{ steps.snapshot.outputs.snapshot }}
+            audit/PREREGISTRATION.md
 
   # The site, after its audit record exists. Read-only token and no bucket key: npm ci and the
   # Vercel build run third-party code, which must not reach audit-log, the signing identity or

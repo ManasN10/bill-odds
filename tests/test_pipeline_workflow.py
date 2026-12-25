@@ -203,6 +203,43 @@ def test_an_old_runs_deploy_never_puts_older_forecasts_back(wf):
         assert "fetch --no-tags origin audit-log" in script  # the audit log as it is now
 
 
+def test_no_publish_until_the_final_pre_registration_is_on_the_record(wf, tmp_path):
+    """C5 (D-71): the pre-registration said it was attested on audit-log, but nothing attested
+    it. The audit job now refuses before the push unless audit-log holds the final text and the
+    code's copy begins with it (dated addenda may follow), and it signs it with each snapshot."""
+    import os
+    import subprocess
+
+    audit = wf["jobs"]["audit"]
+    names = step_names(audit)
+    check = names.index("The pre-registration is on the record")
+    assert check < names.index("Write and push the snapshot (never forced)")
+    attest = next(s for s in audit["steps"] if "attest-build-provenance" in s.get("uses", ""))
+    assert "audit/PREREGISTRATION.md" in attest["with"]["subject-path"]
+
+    script = audit["steps"][check]["run"]
+    (tmp_path / "audit").mkdir()
+    (tmp_path / "docs").mkdir()
+    final = "# Pre-registration\n\n**Status: final, 2027-01-10.**\n\nRules.\n"
+
+    def ok(recorded: str | None, code: str) -> bool:
+        rec = tmp_path / "audit" / "PREREGISTRATION.md"
+        if recorded is None:
+            rec.unlink(missing_ok=True)
+        else:
+            rec.write_text(recorded)
+        (tmp_path / "docs" / "PREREGISTRATION.md").write_text(code)
+        run = subprocess.run(["bash", "-e", "-c", script], cwd=tmp_path, env=dict(os.environ))
+        return run.returncode == 0
+
+    assert not ok(None, final)  # nothing on the record
+    draft = final.replace("final, 2027-01-10", "DRAFT for the owner's review")
+    assert not ok(draft, draft)
+    assert ok(final, final)
+    assert ok(final, final + "\n## Addendum 1 (2027-02-01, before crossover)\nText.\n")
+    assert not ok(final, final.replace("Rules.", "Other rules."))
+
+
 def test_only_the_audit_checkout_keeps_its_token(wf):
     kept = []
     for name, job in wf["jobs"].items():
