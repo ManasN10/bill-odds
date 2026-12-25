@@ -908,6 +908,7 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 - 2026-12-24 · D-64 · Analytics and the why-card experiment as built, off without a PostHog key: typed events through a first-party proxy, local assignment before first paint, a Beta-Binomial readout fixed in advance. · built
 - 2026-12-24 · D-66 · Owner decisions on the overnight launch work: confirm button, 7:35 a.m. digest and local experiment assignment kept; movers draft as a never-failing workflow step; undated Bills/Members fields capped at the as-of day now; late actions logged in every run record; the pre-registration committed as a draft; no text features in v1.0; one release branch, `release-v1`, is what gets rehearsed. (D-65 is the text-feature backtest, kept on its research branch.) · owner
 - 2026-12-24 · D-67 · The 2025 session replayed through the live pipeline on this machine (`scripts/simulate_session.py`), with nine injected faults; it found two reconciliation bugs that would have held every 2027 publish, both fixed with tests. Report: `reports/simulation_2025.md`. · built
+- 2026-12-25 · D-71 · Owner answers to the daytime questions (5, 6, 7, 9, 10, 11, 14 accepted; 1-4, 12, 13 after launch); no job holds both the bucket keys and npm or Vercel code (W2); an old run's deploy never goes out again (P2); no publish until the final pre-registration is on audit-log, attested with each snapshot (C5); the first rehearsal's empty audit-log failure fixed. (D-68 to D-70 are on the ai-summaries, post-launch and text-embeddings branches.) · owner
 
 ### D-56 The live scorer (candidate, dry run) — decided 2026-12-22 (Phase 3.9)
 `python -m model.score_live --model candidate --dry-run [--as-of YYYY-MM-DD]` scores the live session the way v1.0 will, writing only to `data/_local/live/`. The `baseline2` path that the daily pipeline runs is unchanged: its output is byte-identical to the committed code's.
@@ -1200,3 +1201,52 @@ _(Append dated entries here: decision ID, change, reason, who approved.)_
 
 - **The launch audit's fixes (as built).** Independent reviewers read `release-v1` against `main` in eight areas and a second reviewer tried to disprove each finding. Each confirmed bug was fixed with a test that fails on the old code: the reconcile compares the clipped stage product; a docket row with no number and a renamed committee no longer stop the publish; summaries are shown without HTML entities; a cancelled job counts as a failure; a bill past the governor's deadline with no record is awaiting, not a miss; every URL-like analytics property is cut to its path; confirmations may use at most 40 of the day's 100 emails, an IPv6 /64 counts as one client, the visitor id is dropped once used, and unconfirmed sign-ups are deleted a week after their link expires; the status page's run time counts from the run's first step; the run is fingerprinted and uploaded before any npm code; the tree built on the last session day carries the daily stale limit; the day before crossover is guarded for late floor actions.
 - **The undated-field cap is per bill and per member (correcting D-66 as first built).** D-66's cap took, for each session, the newest Bills or Members version on or before the as-of day. A version written after the day then hid every bill that only it had: on a day a later download added bills, the live build's own assertion failed (`fact_bill_version`: 52 rows with no bill, Dec 18) and every publish would have stopped. Now each bill (and each member) reads its fields from its own newest version on or before the day. The training build is unchanged: digests of all 36 tables identical before and after (`scripts/table_digests.py --compare`), 66 of 66 nodes passing; `tests/test_asof_undated.py` 8 passed (slow).
+
+### D-71 Owner answers on the daytime questions, and the release fixes before the freeze — answers decided by owner 2026-12-25; the fixes are mine
+- **Owner answers (2026-12-25)** to the questions of the 2026-12-24 daytime run, numbered as there:
+  - *Accepted as recommended:*
+    - 5, the undated-field cap stays per bill and per member (D-67). A Last-Modified cap is added only if the first live week shows a re-dated field.
+    - 6, `status.json` stays at schema version 2; the new fields are additive.
+    - 7, operating order: `release-v1` is merged into `main` before `PIPELINE_LIVE` is set to `true`, so main's old daily schedule cannot overwrite a go-live publish (W3).
+    - 9, `docs/PREREGISTRATION.md` becomes the final, attested version before the first live run, instead of the site calling it a draft. The owner removes its draft status line, dates it, commits it on `release-v1`, and commits the same text as the first file on `audit-log`. The audit job now enforces this (C5, below).
+    - 10, `frictionless` as a dev dependency to validate the data package in CI. The data package lives on the `post-launch` branch (D-69), so the dependency is added there, with it, after launch; nothing changes on `release-v1`.
+    - 11, the dead-man's switch keeps its success ping on idle ticks, so silence means the scheduler stopped. This is already how the report job works; nothing changes.
+    - 14, no text features in v1.0 (D-65, D-70). A v1.1 after the session, if wanted, uses the TF-IDF arm with its topic score and is scored separately (invariant 4).
+  - *After launch:* 1-4 (AI summaries: the candidate models, the error bar, the cache location, the methodology text; D-68 stays switched off), 12 (the weekly LegiScan 2027 download), 13 (a read-only R2 token for the data-diff workflow).
+  - *Not answered:* 8 (E6). Turning on PostHog's "Discard client IP data" stays the owner's step before the PostHog key goes into Vercel. Analytics stay off until then (D-64).
+- **W2: no job holds both the bucket keys and npm or Vercel code.**
+  - *Why per job, not per step:* a step's code can read every secret its job was handed. The runner keeps them in memory for the whole job, which is how the 2025 compromise of a popular GitHub Action read secrets it was never given. So scoping a secret to one step only protects it from code in other jobs.
+  - *Before:* the deploy job wrote the deploy record to the private bucket after `npm ci` and the Vercel build had run in the same job. The run job built the site with `npm ci` after its own bucket steps.
+  - *As built:*
+    - The site build is its own job, `build`. It holds no secret and its token can only read.
+    - The deploy record is its own job, `record`, after the deploy. It runs only Python from `uv.lock`. It takes nothing from the deploy job but the URL: the URL is passed through an environment variable, and `deploy_gate mark` accepts only a single plain https origin. The job checks the run digest itself, then confirms on its own that the live site serves this run's files before it writes the marker.
+    - The audit job now waits for the build, so a tree the site cannot build is never recorded.
+  - *A trade-off, mine:* a rehearsal's tree now leaves the run job as an artifact for the build job. Before, it never left. A small `forget` job deletes it as soon as the build is done; its only right is `actions: write`, and it runs only the runner's `gh`. If that job fails, the artifact expires after a day. Publishing runs keep the run artifact for 7 days, as before.
+  - The deploy job now also checks the run digest, like the audit and record jobs. Any job of a run can upload an artifact, so the digest taken before any npm code is the thing every reader checks.
+- **P2: an old run's deploy never goes out again** (`pipeline/deploy.py check-newest`).
+  - *The problem:* GitHub can re-run the deploy job of an old run for as long as its artifact lasts. That would put the old run's forecasts back on the site over newer ones.
+  - *As built:* the deploy job compares this run's generation time with two others and refuses if either is newer:
+    - the head manifest of `audit-log`, the newest forecast on the record;
+    - the live site's `status.json`, what readers see now.
+  - *When it checks:* once before any third-party code runs, and again right before `vercel deploy`, since the build takes minutes.
+  - *Edge cases:*
+    - Equal times mean the same run, so retrying a deploy that failed still works.
+    - A 404 means nothing is live yet.
+    - If the live site cannot be read after four tries, the check warns and relies on the audit log alone, so a deploy can still repair a broken site.
+  - *Why the audit log alone is enough to keep older numbers off:* a newer run with different forecasts always writes a newer snapshot, and one with the same forecasts writes none. So what an old run would restore has the same numbers. The live check adds protection for the "Updated" time and the stale notice.
+  - *The record job is covered too:* it re-checks that the live site serves its run, so an old record re-run cannot write its marker or mark today's daily run.
+  - *Left as is:* `mark-daily` marks the Eastern day the record job runs. A record job re-run after midnight for the run that is still live would mark the new day. That is rare, harmless (that run is what is live) and visible in the run log.
+- **C5: the pre-registration is attested.** It said it was attested on `audit-log`, but nothing attested it.
+  - The audit job now refuses, before its push, unless `audit-log` holds `PREREGISTRATION.md`, the file's first lines carry no "Status: draft", and the code's `docs/PREREGISTRATION.md` begins with exactly that text. Only dated addenda may follow at its end, as the document allows, since `audit-log` never edits a file.
+  - The attestation step signs the file with each snapshot, so its earliest signature is no later than the first published forecast's.
+  - Rehearsals never reach the audit job, so this is first exercised by the first publish; a failure there publishes nothing.
+- **The first rehearsal from `release-v1`** (run 51842830751, 2026-12-25, started by the owner) stopped at "Check out the audit log".
+  - *Cause:* with no `audit-log` branch yet, a rehearsal starts from `git init`, and `verify --git` ran `git log HEAD` on a repository with no commit.
+  - *Fix:* a repository with no commit has no history to check (`check_history` returns 0). A publishing run still refuses to start without the real branch.
+  - *Local check:* the run job's later steps ran locally after the fix, with the bucket steps left out. Everything returned 0: lag-stats, scoring (511 bills, 82 forecasts), sanity, findings, the audit write, commit and verify, and movers. The site's 188 tests passed and the build succeeded with the run's tree.
+- **Tests that fail on the old code:**
+  - `tests/test_pipeline_workflow.py`: 17 of 33 fail on 1688799, among them every W2, P2 and C5 test.
+  - `tests/test_deploy_check.py`: the five check-newest tests.
+  - `tests/test_archive_sync.py`: the seven URL cases.
+  - `tests/test_audit_log.py`: the empty-repository rehearsal.
+  - actionlint and zizmor are clean on all three workflows.
